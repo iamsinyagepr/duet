@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr --emptyOutDir && node scripts/prerender.mjs",
+    "build:studio-preview": "node scripts/build-studio-preview.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

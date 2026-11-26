@@ -2,6 +2,7 @@ import { DocsShell, Layout } from "./components/Layout";
 import { DOC_PAGES } from "./routes/Docs";
 import { Home } from "./routes/Home";
 import { Reference } from "./routes/Reference";
+import { Templates } from "./routes/Templates";
 import { HOME, pageFor, type Page } from "./pages";
 
 const NOT_FOUND: Page = { path: "/404", title: "Not found | Flux", description: "There's no page at this address." };
@@ -10,6 +11,7 @@ export function App({ path }: { path: string }) {
   const page = pageFor(path) ?? NOT_FOUND;
   let body;
   if (page === HOME) body = <Home />;
+  else if (page.path === "/templates") body = <Templates />;
   else if (page.path === "/docs/reference")
     body = (
       <DocsShell page={page}>

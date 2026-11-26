@@ -1,0 +1,1778 @@
+[
+  {
+    "id": "bean-and-bloom",
+    "title": "Bean & Bloom café",
+    "description": "A warm café app on the full storefront flow: find the nearest branch, order from its menu, delivery or collection as the branch allows, and follow the order live.",
+    "premium": false,
+    "tags": [
+      "cafe",
+      "coffee",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#8a5a3c",
+      "primaryInk": "#ffffff",
+      "background": "#fbf6f1",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f1e6dc",
+      "text": "#2b1d14",
+      "textMuted": "#7a6556",
+      "border": "#e6d8cb"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "maison-crumb",
+    "title": "Maison Crumb bakery",
+    "description": "An elegant bakery app: a serif identity on the full storefront flow, with the shop's address and hours on its menu page and collection or delivery as each shop offers.",
+    "premium": true,
+    "tags": [
+      "bakery",
+      "collection",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#6b4e2e",
+      "primaryInk": "#fffaf2",
+      "background": "#fffaf2",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f4ead9",
+      "text": "#2a2118",
+      "textMuted": "#857463",
+      "border": "#e8dcc6"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "fire-slice",
+    "title": "Fire Slice pizza",
+    "description": "A bold dark pizzeria app built for delivery: the store's delivery fee, minimum order and prep time up front, and a cart bar that follows the customer.",
+    "premium": true,
+    "tags": [
+      "pizza",
+      "delivery",
+      "dark",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#ff4d1f",
+      "primaryInk": "#ffffff",
+      "background": "#141414",
+      "surface": "#1f1f1f",
+      "surfaceAlt": "#2a2a2a",
+      "text": "#f5f5f5",
+      "textMuted": "#a3a3a3",
+      "border": "#333333",
+      "warning": "#ffc21a"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "green-basket",
+    "title": "Green Basket grocer",
+    "description": "A bright grocery app: the chosen store's city, hours and delivery options up top, and produce three to a row.",
+    "premium": true,
+    "tags": [
+      "grocery",
+      "produce",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#2f7d32",
+      "primaryInk": "#ffffff",
+      "background": "#ffffff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#eef7ee",
+      "text": "#16301a",
+      "textMuted": "#5d7461",
+      "border": "#dbe8dc"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "kiri-sushi",
+    "title": "Kiri sushi bar",
+    "description": "A calm, premium sushi app in deep navy with a slide-out menu: the restaurant's rating and hours up front on the full storefront flow.",
+    "premium": true,
+    "tags": [
+      "sushi",
+      "restaurant",
+      "dark",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#e8c27a",
+      "primaryInk": "#0f1a26",
+      "background": "#0f1a26",
+      "surface": "#16263a",
+      "surfaceAlt": "#1d3049",
+      "text": "#eef2f6",
+      "textMuted": "#93a4b8",
+      "border": "#2a3f5a"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 1,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "sunrise-bakehouse",
+    "title": "Sunrise Bakehouse",
+    "description": "A soft peach bakery app: rounded cards, a friendly voice and fresh bakes from the nearest bakehouse.",
+    "premium": false,
+    "tags": [
+      "bakery",
+      "breakfast",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#e8774a",
+      "primaryInk": "#ffffff",
+      "background": "#fff8f3",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffe9dc",
+      "text": "#3a2418",
+      "textMuted": "#8a6a58",
+      "border": "#f3dccd",
+      "warning": "#f4b860"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "noodle-lab",
+    "title": "Noodle Lab",
+    "description": "A dark ramen bar app in red and black: capitals, sharp corners and bowls built to order.",
+    "premium": false,
+    "tags": [
+      "ramen",
+      "noodles",
+      "dark",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#e63946",
+      "primaryInk": "#ffffff",
+      "background": "#121212",
+      "surface": "#1c1c1c",
+      "surfaceAlt": "#262626",
+      "text": "#f1f1f1",
+      "textMuted": "#a0a0a0",
+      "border": "#3a3a3a",
+      "warning": "#ff9f1c"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "taco-fiesta",
+    "title": "Taco Fiesta",
+    "description": "A loud, bright taquería app: gradient banners, chunky tiles and tacos to your door.",
+    "premium": false,
+    "tags": [
+      "mexican",
+      "tacos",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#ff5a1f",
+      "primaryInk": "#ffffff",
+      "background": "#fffaf0",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffefd1",
+      "text": "#2b1b0f",
+      "textMuted": "#7a5c43",
+      "border": "#ffd9a8",
+      "warning": "#ffc93c"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "verde-salad-co",
+    "title": "Verde Salad Co.",
+    "description": "A clean green salad bar app: light surfaces, tidy grids and bowls packed with greens.",
+    "premium": false,
+    "tags": [
+      "salads",
+      "healthy",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#2f9e58",
+      "primaryInk": "#ffffff",
+      "background": "#f6fbf7",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e3f4e8",
+      "text": "#13301d",
+      "textMuted": "#58735f",
+      "border": "#d4e9da",
+      "warning": "#a3d977"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "smoke-and-grill",
+    "title": "Smoke & Grill",
+    "description": "A charcoal barbecue app with ember-orange accents: bold capitals and slow-smoked plates.",
+    "premium": false,
+    "tags": [
+      "bbq",
+      "grill",
+      "dark",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#ff7a18",
+      "primaryInk": "#1a1a1a",
+      "background": "#1a1a1a",
+      "surface": "#242424",
+      "surfaceAlt": "#2e2e2e",
+      "text": "#f5efe6",
+      "textMuted": "#b5a999",
+      "border": "#3b3b3b",
+      "warning": "#ffb347"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "petal-tea-room",
+    "title": "Petal Tea Room",
+    "description": "A pastel tea room app: serif italics, centred pages and gentle pink tones.",
+    "premium": false,
+    "tags": [
+      "tea",
+      "cafe",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#c8678e",
+      "primaryInk": "#ffffff",
+      "background": "#fff7fa",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fbe6ee",
+      "text": "#3d2430",
+      "textMuted": "#8c6877",
+      "border": "#f2d6e1",
+      "warning": "#e9a6c1"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "spice-route",
+    "title": "Spice Route",
+    "description": "A saffron and deep-red curry house app: rich colour, ruled lists and fragrant dishes.",
+    "premium": false,
+    "tags": [
+      "indian",
+      "curry",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#d1495b",
+      "primaryInk": "#ffffff",
+      "background": "#fffaf2",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fbead2",
+      "text": "#3b1f1a",
+      "textMuted": "#86625a",
+      "border": "#efd9c2",
+      "warning": "#edae49"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "harbour-fish",
+    "title": "Harbour Fish",
+    "description": "A navy and sea-teal seafood app: crisp outlines, spaced capitals and the day's catch.",
+    "premium": false,
+    "tags": [
+      "seafood",
+      "fish",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#1b998b",
+      "primaryInk": "#ffffff",
+      "background": "#f3f8fa",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e0eef1",
+      "text": "#0f2a3a",
+      "textMuted": "#55707f",
+      "border": "#c9dde3",
+      "warning": "#f6c85f"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "juice-junction",
+    "title": "Juice Junction",
+    "description": "A zesty juice bar app in lime and grape: pills, bold type and fresh-pressed cups.",
+    "premium": false,
+    "tags": [
+      "juice",
+      "smoothies",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#7b2ff7",
+      "primaryInk": "#ffffff",
+      "background": "#fbfff2",
+      "surface": "#ffffff",
+      "surfaceAlt": "#efffd0",
+      "text": "#22163b",
+      "textMuted": "#6b5b86",
+      "border": "#e2f5bd",
+      "warning": "#b8f400"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "burger-yard",
+    "title": "Burger Yard",
+    "description": "A yellow-on-black burger joint app: loud capitals, heavy blocks and stacked burgers.",
+    "premium": false,
+    "tags": [
+      "burgers",
+      "dark",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#ffcc00",
+      "primaryInk": "#111111",
+      "background": "#111111",
+      "surface": "#1d1d1d",
+      "surfaceAlt": "#2a2a2a",
+      "text": "#fafafa",
+      "textMuted": "#a6a6a6",
+      "border": "#333333",
+      "warning": "#ff6b00"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "dumpling-house",
+    "title": "Dumpling House",
+    "description": "A lantern-red and cream dumpling house app: centred headings, rounded steamers and baskets.",
+    "premium": false,
+    "tags": [
+      "chinese",
+      "dumplings",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#c1121f",
+      "primaryInk": "#fff8e7",
+      "background": "#fff8e7",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fbe9c9",
+      "text": "#3a1414",
+      "textMuted": "#8a5b4f",
+      "border": "#f0d8b0",
+      "warning": "#e9b44c"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "olive-and-vine",
+    "title": "Olive & Vine",
+    "description": "An olive-green Mediterranean app: serif headings, ruled menus and sun-washed tones.",
+    "premium": false,
+    "tags": [
+      "mediterranean",
+      "restaurant",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#6b7b3a",
+      "primaryInk": "#ffffff",
+      "background": "#faf8f1",
+      "surface": "#ffffff",
+      "surfaceAlt": "#efecdc",
+      "text": "#2b2a1e",
+      "textMuted": "#77745f",
+      "border": "#e2dcc6",
+      "warning": "#d8a144"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "sweet-scoop",
+    "title": "Sweet Scoop",
+    "description": "A mint and bubblegum ice-cream parlour app: round everything, playful and sweet.",
+    "premium": false,
+    "tags": [
+      "ice cream",
+      "dessert",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#ff6f91",
+      "primaryInk": "#ffffff",
+      "background": "#f3fffb",
+      "surface": "#ffffff",
+      "surfaceAlt": "#d9f7ee",
+      "text": "#2d1f2b",
+      "textMuted": "#7d6a77",
+      "border": "#c9efe3",
+      "warning": "#ffc75f"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "morning-crate",
+    "title": "Morning Crate",
+    "description": "A sky-blue breakfast app: open layouts, friendly cards and brunch delivered.",
+    "premium": false,
+    "tags": [
+      "breakfast",
+      "brunch",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#3a86ff",
+      "primaryInk": "#ffffff",
+      "background": "#f5f9ff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e3eeff",
+      "text": "#14213d",
+      "textMuted": "#5c6b85",
+      "border": "#d3e2fb",
+      "warning": "#ffbe0b"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "bento-box",
+    "title": "Bento Box",
+    "description": "A black-and-white minimal bento app: spaced capitals, thin lines and calm pages.",
+    "premium": false,
+    "tags": [
+      "japanese",
+      "minimal",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#111111",
+      "primaryInk": "#ffffff",
+      "background": "#ffffff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f2f2f2",
+      "text": "#111111",
+      "textMuted": "#6f6f6f",
+      "border": "#dddddd",
+      "warning": "#d62828"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "braai-corner",
+    "title": "Braai Corner",
+    "description": "An earthy, fire-lit braai app: warm browns, rugged type and meat off the coals.",
+    "premium": false,
+    "tags": [
+      "grill",
+      "south african",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#bc4b1e",
+      "primaryInk": "#fff6ea",
+      "background": "#fbf3e8",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f0e0c8",
+      "text": "#2e1d12",
+      "textMuted": "#7d6450",
+      "border": "#e5d1b3",
+      "warning": "#e3a82b"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "vegan-garden",
+    "title": "Vegan Garden",
+    "description": "A sage and clay plant-based kitchen app: soft shadows, centred calm and fresh bowls.",
+    "premium": false,
+    "tags": [
+      "vegan",
+      "plant-based",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#6a994e",
+      "primaryInk": "#ffffff",
+      "background": "#f8faf3",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e8efdc",
+      "text": "#1f2b16",
+      "textMuted": "#64705a",
+      "border": "#d8e2c8",
+      "warning": "#d58f5a"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "corner-deli",
+    "title": "Corner Deli",
+    "description": "A mustard and brown-paper deli app: typewriter type, ruled lists and stacked sandwiches.",
+    "premium": false,
+    "tags": [
+      "deli",
+      "sandwiches",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#c98b00",
+      "primaryInk": "#1d140a",
+      "background": "#fbf6ea",
+      "surface": "#fffdf6",
+      "surfaceAlt": "#f3e6c4",
+      "text": "#2a1e10",
+      "textMuted": "#7a6a50",
+      "border": "#e6d6ae",
+      "warning": "#d65a31"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "night-owl-diner",
+    "title": "Night Owl Diner",
+    "description": "A retro late-night diner app in teal and cherry on midnight blue: outlined cards and comfort food.",
+    "premium": false,
+    "tags": [
+      "diner",
+      "late night",
+      "dark",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#ff4d6d",
+      "primaryInk": "#ffffff",
+      "background": "#0f1b2d",
+      "surface": "#17263d",
+      "surfaceAlt": "#1f3250",
+      "text": "#eef3fb",
+      "textMuted": "#9fb0c8",
+      "border": "#2c4466",
+      "warning": "#2ec4b6"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  },
+  {
+    "id": "pantry-grocer",
+    "title": "Pantry Grocer",
+    "description": "A clean blue grocery app: practical tiles, clear prices and the week's essentials.",
+    "premium": false,
+    "tags": [
+      "grocery",
+      "essentials",
+      "full app"
+    ],
+    "colors": {
+      "primary": "#1d4ed8",
+      "primaryInk": "#ffffff",
+      "background": "#f7f9fc",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e6edfb",
+      "text": "#0f172a",
+      "textMuted": "#5b6478",
+      "border": "#d9e1f2",
+      "warning": "#f59e0b"
+    },
+    "entryPageId": "location",
+    "pageCount": 11,
+    "componentCount": 2,
+    "pages": [
+      {
+        "name": "Select location",
+        "path": "/select-location"
+      },
+      {
+        "name": "Select store",
+        "path": "/select-store"
+      },
+      {
+        "name": "Menu",
+        "path": "/stores/$storeId"
+      },
+      {
+        "name": "Product options",
+        "path": "/stores/$storeId/products/$productId"
+      },
+      {
+        "name": "Cart",
+        "path": "/stores/$storeId/cart"
+      },
+      {
+        "name": "Checkout",
+        "path": "/stores/$storeId/checkout"
+      },
+      {
+        "name": "Order history",
+        "path": "/orders"
+      },
+      {
+        "name": "Order tracking",
+        "path": "/orders/$orderId"
+      },
+      {
+        "name": "Account",
+        "path": "/account"
+      },
+      {
+        "name": "Addresses",
+        "path": "/addresses"
+      },
+      {
+        "name": "Password reset",
+        "path": "/reset-password"
+      }
+    ]
+  }
+]

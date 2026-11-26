@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Code } from "../components/Code";
+import { useEffect, useRef, useState } from "react";
+import { Code, highlightFlux } from "../components/Code";
+import { Icon } from "../components/Icon";
 import { GITHUB } from "../pages";
 
 const EXAMPLE = `
@@ -24,6 +25,7 @@ Build(
   ])
 )
 `;
+const ANIMATED_SOURCE = EXAMPLE.trim();
 
 const DISHES = [
   { name: "Shakshuka", note: "Eggs, tomato, harissa" },
@@ -31,68 +33,378 @@ const DISHES = [
   { name: "Malva pudding", note: "With custard" },
 ];
 
-/** The page above as it draws: the same three dishes, its button live. */
-function Preview() {
-  const [added, setAdded] = useState(0);
+type FeatureArtKind = "targets" | "checks" | "data";
+
+function FeatureArtwork({ kind }: { kind: FeatureArtKind }) {
   return (
-    <div className="preview" aria-label="The page, as Flux builds it">
-      <div className="preview-bar" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <span>localhost:5173/menu</span>
-      </div>
-      <div className="preview-body">
-        <strong style={{ fontSize: 22, letterSpacing: "-0.01em" }}>Today's menu</strong>
-        {DISHES.map((dish) => (
-          <div className="dish" key={dish.name}>
+    <svg className={`feature-art art-${kind}`} viewBox="0 0 110 86" aria-hidden="true">
+      {kind === "targets" && (
+        <>
+          <circle className="art-wash" cx="31" cy="43" r="31" />
+          <circle className="art-orbit" cx="31" cy="43" r="21" />
+          <circle className="art-fill" cx="31" cy="43" r="10" />
+          <circle className="art-core" cx="31" cy="43" r="3" />
+          <path className="art-draw" d="M55 43h38m-9-9 9 9-9 9" />
+          <circle className="art-dot" cx="91" cy="19" r="4" />
+          <circle className="art-dot" cx="91" cy="67" r="4" />
+        </>
+      )}
+      {kind === "checks" && (
+        <>
+          <path className="art-draw" d="M10 25h28M10 37h21M10 49h25" />
+          <circle className="art-wash" cx="75" cy="43" r="33" />
+          <circle className="art-fill" cx="75" cy="43" r="23" />
+          <path className="art-check" d="m64 43 8 8 15-18" />
+          <circle className="art-dot" cx="41" cy="63" r="3" />
+        </>
+      )}
+      {kind === "data" && (
+        <>
+          <circle className="art-wash" cx="55" cy="43" r="36" />
+          <path className="art-draw" d="m19 43 36-25 36 25-36 25-36-25Zm36-25v50m-36-25h72" />
+          <circle className="art-fill" cx="19" cy="43" r="7" />
+          <circle className="art-fill" cx="55" cy="18" r="7" />
+          <circle className="art-fill" cx="91" cy="43" r="7" />
+          <circle className="art-fill" cx="55" cy="68" r="7" />
+          <circle className="art-core" cx="55" cy="43" r="6" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function AnimatedSandbox() {
+  const [visibleLength, setVisibleLength] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const codeRef = useRef<HTMLPreElement>(null);
+  const source = ANIMATED_SOURCE.slice(0, visibleLength);
+  const title =
+    /Text\s*\(\s*child:\s*"((?:[^"\\]|\\.)*)"/.exec(source)?.[1]?.replace(/\\"/g, '"') ?? "Your page";
+  const buttonLabel =
+    /Button\s*\(\s*label:\s*"((?:[^"\\]|\\.)*)"/.exec(source)?.[1]?.replace(/\\"/g, '"') ?? "Add";
+  const hasList = /\bForEach\s*\(/.test(source);
+  const hasState = /\badded\s*:\s*Number\s*\(/.test(source);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => setReducedMotion(preference.matches);
+    updatePreference();
+    preference.addEventListener("change", updatePreference);
+    return () => preference.removeEventListener("change", updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setVisibleLength(ANIMATED_SOURCE.length);
+      return;
+    }
+
+    let cursor = 0;
+    let timeout = 0;
+    const typeNext = () => {
+      cursor = Math.min(cursor + 3, ANIMATED_SOURCE.length);
+      setVisibleLength(cursor);
+      if (cursor === ANIMATED_SOURCE.length) {
+        timeout = window.setTimeout(() => {
+          cursor = 0;
+          setVisibleLength(0);
+          timeout = window.setTimeout(typeNext, 350);
+        }, 1800);
+      } else {
+        timeout = window.setTimeout(typeNext, 30);
+      }
+    };
+
+    setVisibleLength(0);
+    timeout = window.setTimeout(typeNext, 500);
+    return () => window.clearTimeout(timeout);
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    if (codeRef.current) codeRef.current.scrollTop = reducedMotion ? 0 : codeRef.current.scrollHeight;
+  }, [visibleLength, reducedMotion]);
+
+  return (
+    <section className="sandbox" aria-label="Animated Flux code and live preview">
+      <div className="sandbox-grid">
+        <div className="sandbox-editor">
+          <div className="sandbox-toolbar">
             <span>
-              <b>{dish.name}</b>
-              <br />
-              <small>{dish.note}</small>
+              <i /> pages/menu.flx
             </span>
-            <button type="button" className="mini-button" onClick={() => setAdded((n) => n + 1)}>
-              Add
-            </button>
+            <div className="editor-toolbar-actions">
+              <span>Flux DSL</span>
+              <span className="writing-indicator">
+                <i aria-hidden="true" />
+                {reducedMotion ? "READY" : "WRITING"}
+              </span>
+            </div>
           </div>
-        ))}
-        <small style={{ color: "var(--muted)" }} aria-live="polite">
-          {added} in your order
-        </small>
+          <div
+            className="editor-surface"
+            role="img"
+            aria-label="Flux DSL is typed here while the live preview updates"
+          >
+            <pre ref={codeRef} className="editor-highlight animated-code" aria-hidden="true">
+              <code>
+                {highlightFlux(source)}
+                <span className="typing-cursor" />
+              </code>
+            </pre>
+          </div>
+          <div className="sandbox-editor-foot">
+            <span>Changes update the preview</span>
+            <a href="/docs/language">DSL guide ↗</a>
+          </div>
+        </div>
+
+        <div className="sandbox-output">
+          <div className="preview-bar">
+            <i />
+            <i />
+            <i />
+            <span>localhost:5173/menu</span>
+            <b>LIVE</b>
+          </div>
+          <div className="preview-body">
+            <strong className="preview-title">{title}</strong>
+            {hasList &&
+              DISHES.map((dish) => (
+                <div className="dish" key={dish.name}>
+                  <span>
+                    <b>{dish.name}</b>
+                    <br />
+                    <small>{dish.note}</small>
+                  </span>
+                  {/\bButton\s*\(/.test(source) && (
+                    <span className="mini-button static-preview-button" aria-hidden="true">
+                      <Icon name="plus" />
+                      {buttonLabel}
+                    </span>
+                  )}
+                </div>
+              ))}
+            {hasState && (
+              <small className="preview-count">0 in your order</small>
+            )}
+          </div>
+          <p className="sandbox-note">
+            Watch the live preview change as this Flux file is written.
+          </p>
+        </div>
       </div>
-    </div>
+    </section>
+  );
+}
+
+const STUDIO_CODE_LINES = [
+  { kind: "accent", text: 'Page(name: "Menu", route: Route(path: "/stores/$storeId"))' },
+  { kind: "", text: "" },
+  { kind: "accent", text: "usingServer(" },
+  { kind: "", text: "  cats < Page < Category > > (" },
+  { kind: "", text: "    src: Tenant.categories(store: route.storeId)," },
+  { kind: "", text: "  )" },
+  { kind: "", text: ")" },
+  { kind: "", text: "" },
+  { kind: "accent", text: "usingClient(" },
+  { kind: "", text: "  cart < Cart > (src: Client.cart())," },
+  { kind: "", text: "  store < Store > (src: Client.store())," },
+  { kind: "", text: "  products < Product[] > (src: Tenant.products(store: store.id))," },
+  { kind: "", text: ")" },
+  { kind: "", text: "" },
+  { kind: "accent", text: "State(" },
+  { kind: "", text: '  category: String(default: "*"),' },
+  { kind: "", text: '  query: String(default: ""),' },
+  { kind: "", text: ")" },
+  { kind: "", text: "" },
+  { kind: "accent", text: "Build(" },
+  { kind: "", text: "  search: SearchField(" },
+  { kind: "", text: '    state: "query",' },
+  { kind: "", text: '    ariaLabel: "Search the menu",' },
+  { kind: "", text: '    placeholder: "Search the menu",' },
+  { kind: "", text: "    style: Style(" },
+  { kind: "", text: "      background: Color.surface," },
+  { kind: "", text: "      border: Border(" },
+  { kind: "", text: "        width: 1," },
+  { kind: "", text: "        color: Color.border" },
+  { kind: "", text: "      )" },
+  { kind: "", text: "    )" },
+  { kind: "", text: "  )" },
+  { kind: "accent", text: ")" },
+];
+
+function StudioScreenshot() {
+  return (
+    <figure
+      className="studio-mockup"
+      role="img"
+      aria-label="Upskale Studio interface showing a storefront preview beside its Flux source editor"
+    >
+      <div className="studio-mockup-topbar">
+        <div className="studio-mockup-brand"><span>F</span> Upskale Studio</div>
+        <div className="studio-mockup-toplinks">
+          <span>◆ &nbsp;Studio</span>
+          <span>Usage</span>
+          <span>◐ &nbsp;Dark theme</span>
+        </div>
+        <div className="studio-mockup-search">⌕ &nbsp;Search Flux and the web</div>
+        <span className="studio-mockup-help">Help</span>
+        <span className="studio-mockup-avatar">K</span>
+      </div>
+      <div className="studio-mockup-toolbar">
+        <span className="studio-mockup-project">☰ &nbsp;menu.flx &nbsp;⌄</span>
+        <span className="studio-mockup-tool-separator" />
+        <span>＋</span><span>Inspect</span>
+        <span className="studio-mockup-device">▯</span>
+        <span className="studio-mockup-device">▯</span>
+        <span className="studio-mockup-device">▰</span>
+        <span className="studio-mockup-tool-separator" />
+        <span>▣</span><span>⌕</span><span>◐</span>
+        <span className="studio-mockup-toolbar-spacer" />
+        <span>▶</span><span>⋮</span>
+      </div>
+      <div className="studio-mockup-workspace">
+        <aside className="studio-mockup-rail" aria-hidden="true">
+          <span>‹</span><span>▦</span><span>☷</span><span>◫</span><span>✿</span><span>▣</span><span>◉</span><span>⚙</span>
+          <i />
+        </aside>
+        <div className="studio-mockup-preview">
+          <div className="studio-mockup-laptop">
+            <div className="studio-mockup-browser">
+              <div className="studio-mockup-browserbar">
+                <span>◉</span><span>‹</span><span>›</span>
+                <b>Sunday Kitchen Storefront</b><span>↻</span>
+              </div>
+              <div className="studio-mockup-store">
+                <div className="studio-mockup-store-nav">
+                  <b>Sunday Kitchen</b>
+                  <span>MENU&nbsp;&nbsp; ABOUT&nbsp;&nbsp; LOCATIONS&nbsp;&nbsp; CONTACT</span>
+                  <strong>ORDER NOW</strong>
+                </div>
+                <div className="studio-mockup-store-heading">
+                  <small>FRESH FROM OUR KITCHEN</small>
+                  <b>Sunday Kitchen Storefront</b>
+                  <span>Made fresh daily, with love.</span>
+                </div>
+                <div className="studio-mockup-menu">
+                  <div className="studio-mockup-categories">
+                    <b>All items</b><span>Breakfast</span><span>Lunch</span><span>Drinks</span>
+                  </div>
+                  <div className="studio-mockup-products">
+                    {[
+                      ["☕", "Breakfast bowl", "Fresh, seasonal and delicious"],
+                      ["🥐", "Sunday toast", "Sourdough, whipped butter"],
+                      ["🥗", "Garden salad", "Greens from our local farm"],
+                      ["🍰", "Daily bake", "Made fresh every morning"],
+                      ["🥑", "Avocado toast", "Chilli, lemon and herbs"],
+                      ["🍵", "House blend", "Coffee or tea, your way"],
+                    ].map(([icon, name, description]) => (
+                      <div className="studio-mockup-product" key={name}>
+                        <span className="studio-mockup-food">{icon}</span>
+                        <span><b>{name}</b><small>{description}</small></span>
+                        <strong>R 85</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="studio-mockup-laptop-base" />
+            <small className="studio-mockup-device-label">1470×956 / 33% / MacBook Air 13-inch</small>
+          </div>
+        </div>
+        <section className="studio-mockup-editor" aria-hidden="true">
+          <div className="studio-mockup-tabs"><b>menu.flx</b><span>+</span><span>Route</span><span>Data</span><span>SEO</span></div>
+          <div className="studio-mockup-code">
+            {STUDIO_CODE_LINES.map((line, index) => (
+              <div className="studio-mockup-code-line" key={index}>
+                <span className="studio-mockup-line-number">{index + 1}</span>
+                <code className={line.kind ? "is-block" : undefined}>{highlightFlux(line.text || "\u00a0")}</code>
+              </div>
+            ))}
+          </div>
+          <div className="studio-mockup-editor-status">
+            <span>F Format</span><span>−</span><span>Zoom</span><span>+</span><span>◉ Preview</span><span>Ln 1, Col 1</span>
+          </div>
+        </section>
+      </div>
+    </figure>
   );
 }
 
 export function Home() {
   return (
-    <>
+    <div className="home-page">
       <section className="hero">
-        <div className="wrap hero-grid">
-          <div>
+        <div className="wrap">
+          <div className="hero-intro">
             <span className="eyebrow">.flx · open source · MIT</span>
             <h1>
-              Write it once. Ship a <span className="hl">website</span> and an <span className="hl">app</span>.
+              Write it once.
+              <br />
+              Ship <span className="hl">everywhere.</span>
             </h1>
             <p className="lede">
-              Flux is a small, readable language for interfaces. One source compiles to a server-rendered React website and a
-              Flutter app, and a checker tells you what's wrong, and where, before either is built.
+              Flux is a small, readable language for interfaces. One source builds a server-rendered website and a Flutter app.
             </p>
             <div className="actions">
               <a className="button primary" href="/docs/getting-started">
+                <Icon name="arrow-right" />
                 Get started
               </a>
               <a className="button secondary" href={GITHUB}>
+                <Icon name="github" />
                 View on GitHub
               </a>
             </div>
-            <div className="install">
-              <Code lang="sh">{`$ npm create @upskale/flux@latest my-app`}</Code>
-            </div>
           </div>
-          <div className="pair">
-            <Code title="pages/menu.flx">{EXAMPLE}</Code>
-            <Preview />
+          <AnimatedSandbox />
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <div className="visual-editor-card">
+            <div>
+              <span className="eyebrow">FLUX DEV · LIVE SERVER</span>
+              <h2>Edit the page where you see it.</h2>
+              <p>
+                Start your site with <code>flux dev</code> and edit the running page directly. Select widgets, change their
+                properties, move them around, and save the result back to your <code>.flx</code> files.
+              </p>
+              <Code lang="sh">{`$ npx flux dev`}</Code>
+              <a className="button primary" href="/docs/getting-started#visual-editing">
+                <Icon name="edit" />
+                Explore visual editing
+              </a>
+            </div>
+            <div className="visual-editor-tools" aria-label="Flux live editor tools">
+              <div>
+                <span className="visual-editor-mark">F</span>
+                <strong>Page editor</strong>
+                <small>Running locally</small>
+              </div>
+              <p>
+                <kbd>E</kbd>
+                <span>Edit the page</span>
+                <small>Select and change widgets</small>
+              </p>
+              <p>
+                <kbd>T</kbd>
+                <span>Page tree</span>
+                <small>Find widgets in the layout</small>
+              </p>
+              <p>
+                <kbd>Drag</kbd>
+                <span>Move and wrap</span>
+                <small>Rearrange widgets on the page</small>
+              </p>
+              <p>
+                <kbd>Ctrl ↵</kbd>
+                <span>Save to .flx</span>
+                <small>The browser updates on rebuild</small>
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -106,6 +418,7 @@ export function Home() {
           </p>
           <div className="cards">
             <div className="card">
+              <FeatureArtwork kind="targets" />
               <h3>Two targets, one source</h3>
               <p>
                 <code>flux build --target web</code> writes a TanStack Start site, rendered on the server with its SEO in the HTML.{" "}
@@ -113,6 +426,7 @@ export function Home() {
               </p>
             </div>
             <div className="card">
+              <FeatureArtwork kind="checks" />
               <h3>Checked as you type</h3>
               <p>
                 An unknown widget, a misspelt token, a parameter that's missing, data read before it's fetched: each comes with a
@@ -121,6 +435,7 @@ export function Home() {
               <Code lang="text">{`pages/home.flx:11:43: error: Unknown token: FontSize.huge`}</Code>
             </div>
             <div className="card">
+              <FeatureArtwork kind="data" />
               <h3>Typed data from any API</h3>
               <p>
                 Declare what a page reads, <code>dish&lt;Product&gt;</code>, and where from. The website fetches it on its server and
@@ -164,9 +479,11 @@ $ npx flux dev`}</Code>
           </p>
           <div className="actions" style={{ marginTop: 20 }}>
             <a className="button secondary" href="/docs/editors">
+              <Icon name="book" />
               Editor support
             </a>
             <a className="button secondary" href="/docs/reference">
+              <Icon name="code" />
               Widget reference
             </a>
           </div>
@@ -179,11 +496,13 @@ $ npx flux dev`}</Code>
             <strong>Flux runs Upskale Studio.</strong> Every page and storefront built in Studio is written in Flux, and the same
             compiler builds them.
           </p>
+          <StudioScreenshot />
           <a className="button secondary" href="https://upskalelabs.dev/products/studio">
+            <Icon name="sparkles" />
             See Upskale Studio
           </a>
         </div>
       </div>
-    </>
+    </div>
   );
 }

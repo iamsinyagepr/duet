@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flux template preview</title>
+    <!-- Transparent from the first paint, in the site's scheme (main.tsx keeps it in step). -->
+    <style>html, body { background: transparent; }</style>
+    <script>
+      try {
+        var site = window.parent !== window ? window.parent.document.documentElement.getAttribute("data-theme") : null;
+        var dark = site === "dark" || (site !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      } catch (error) {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-DsJC4eEF.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/style-B_wgNcQL.css">
+  </head>
+  <body>
+    <div id="preview-root"></div>
+  </body>
+</html>
