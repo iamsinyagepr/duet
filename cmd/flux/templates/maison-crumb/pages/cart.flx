@@ -1,0 +1,39 @@
+Page(name: "Cart", route: Route(path: "/stores/$storeId/cart"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Scaffold(
+    appBar: BakeryHeader(),
+    body: ScrollView(label: "Cart", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 20, y: 12), children: [
+    Text(child: "YOUR SELECTION", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted),
+    Text(child: "Your basket", size: FontSize.xxl, fontFamily: "Georgia", lineHeight: 1.05),
+    Divider(),
+    ForEach(items: cart.lines, as: "line", child: Column(gap: Space.sm, children: [
+      Row(gap: Space.md, children: [Expanded(child: Text(child: "${line.quantity} × ${line.name}", size: FontSize.lg, fontFamily: "Georgia")), Text(child: formatMoney(line.line_total_cents), fontFamily: "Georgia")]),
+      Wrap(spacing: Space.sm, children: [ForEach(items: line.choices, as: "choice", child: Text(child: choice, size: FontSize.sm, fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted))]),
+      Row(gap: Space.lg, children: [
+        Box(padding: Insets(y: 4), onTap: ChangeCartLine(line: line.id, by: -1), ariaLabel: "One fewer", child: Text(child: "one fewer", size: FontSize.sm, fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.primary)),
+        Box(padding: Insets(y: 4), onTap: ChangeCartLine(line: line.id, by: 1), ariaLabel: "One more", child: Text(child: "one more", size: FontSize.sm, fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.primary)),
+        Box(padding: Insets(y: 4), onTap: RemoveCartLine(line: line.id), ariaLabel: "Remove", child: Text(child: "remove", size: FontSize.sm, fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.textMuted))
+      ]),
+      Divider()
+    ]), empty: Text(child: "Your basket is empty.", fontFamily: "Georgia", fontStyle: FontStyle.italic)),
+    If(condition: cart.count > 0, then: Column(gap: Space.md, children: [
+      Divider(),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(child: "Subtotal", fontFamily: "Georgia", weight: FontWeight.bold), Text(child: formatMoney(cart.total_cents), fontFamily: "Georgia", weight: FontWeight.bold)]),
+      Button(label: "CONTINUE", fullWidth: true, onTap: Navigate(to: Route.checkout))
+    ])),
+    Button(label: "Return to the shop", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: BakeryTabs()),
+  )
+)

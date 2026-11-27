@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/iamsinyagepr/flux/cdsl"
 	"github.com/iamsinyagepr/flux/project"
 )
 
@@ -57,8 +58,42 @@ func runMigrate(args []string) error {
 	if err != nil {
 		return err
 	}
-	if renamed == 0 {
-		fmt.Println("nothing to migrate: no .cdsl files here")
+	// Names Flux has replaced (cdsl.Renamed), in every .flx.
+	updated := 0
+	err = filepath.WalkDir(target, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case "node_modules", ".git", ".flux", "dist":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, project.Ext) {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		next := cdsl.RenameSource(string(raw))
+		if next == string(raw) {
+			return nil
+		}
+		if err := os.WriteFile(path, []byte(next), 0o644); err != nil {
+			return err
+		}
+		fmt.Printf("%s: renamed what Flux has renamed\n", path)
+		updated++
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if renamed == 0 && updated == 0 {
+		fmt.Println("nothing to migrate: no .cdsl files, and no names Flux has replaced")
 	}
 	return nil
 }

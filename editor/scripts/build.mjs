@@ -56,6 +56,19 @@ await build({
         b.onLoad({ filter: /.*/, namespace: "virtual" }, () => ({ contents: styles, loader: "text" }));
       },
     },
+    {
+      // StudioIcon loads react-icons' whole Material set when a page draws
+      // one outside the curated icons (MaterialIcons.local_pizza). The
+      // overlay draws Studio's controls, never the page, so it doesn't:
+      // inlined, the set would double its size.
+      name: "no-material-set",
+      setup(b) {
+        b.onResolve({ filter: /^react-icons\/md$/ }, (args) =>
+          args.kind === "dynamic-import" ? { path: "material-set", namespace: "empty" } : undefined,
+        );
+        b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "export {};", loader: "js" }));
+      },
+    },
   ],
 });
 

@@ -96,6 +96,63 @@ export function subscribe(onChange: () => void): () => void {
   return () => events.close();
 }
 
+// --- Claude ------------------------------------------------------------------------
+//
+// The person's own Claude Code, run by flux dev in the project's folder
+// (cmd/flux/claude.go): a message at a time, its reply streamed back here.
+
+export interface ClaudeStatus {
+  claude: string | null;
+  node: string | null;
+  signedIn: boolean | null;
+}
+
+export function claudeStatus(): Promise<ClaudeStatus> {
+  return call<ClaudeStatus>("/claude/status");
+}
+
+/** Writes the session's instructions, the language's reference and Claude Code's settings into .flux/claude/. */
+export async function claudePrepare(context: string, reference: { path: string; content: string }[], settings: string): Promise<string> {
+  const answer = await call<{ folder: string }>("/claude/prepare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ context, reference, settings: JSON.parse(settings) }),
+  });
+  return answer.folder;
+}
+
+export async function claudeSend(message: string, options: { mode: string; effort: string; model: string }, resume?: string): Promise<void> {
+  await call("/claude/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, ...options, resume: resume ?? "" }),
+  });
+}
+
+export async function claudePost(action: "cancel" | "terminal" | "sign-in"): Promise<void> {
+  await call("/claude/" + action, { method: "POST" });
+}
+
+/** Claude's replies as they stream: each line of stream-json, then the reply's end. */
+export function claudeEvents(onEvent: (event: Record<string, unknown>) => void, onEnd: (code: number | null) => void): () => void {
+  const events = new EventSource(`${base}/claude/events?t=${encodeURIComponent(token)}`);
+  events.addEventListener("event", (message) => {
+    try {
+      onEvent(JSON.parse((message as MessageEvent<string>).data));
+    } catch {
+      // Not a line Claude Code wrote.
+    }
+  });
+  events.addEventListener("end", (message) => {
+    try {
+      onEnd(JSON.parse((message as MessageEvent<string>).data).code ?? null);
+    } catch {
+      onEnd(null);
+    }
+  });
+  return () => events.close();
+}
+
 /** Saves the theme dialog's changes into flux.json: its theme, the project's name and description. */
 export async function saveConfig(theme: StudioConfig, name: string, description: string): Promise<void> {
   await call("/config", {

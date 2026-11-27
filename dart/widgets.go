@@ -26,6 +26,15 @@ func when(condition bool, code func() string) string {
 }
 
 func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
+	// hover:, pressed:, focused: the Box built again as its state changes.
+	if cdsl.HasStateStyles(node) {
+		aliases := make(map[string]string, len(s.aliases)+1)
+		for k, v := range s.aliases {
+			aliases[k] = v
+		}
+		aliases[cdsl.StatesName] = "states"
+		return "StudioStates(builder: (context, states) => " + e.widgetCall(cdsl.WithStateStyles(node), scope{options: s.options, aliases: aliases}) + ")"
+	}
 	a := node.Args
 	has := a.Has
 	ex := func(name string) string { return e.expr(a.Get(name), s) }
@@ -56,7 +65,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		e.addDependency(custom)
 		options := allOptions(custom.analysis)
 		actions := map[string]bool{}
-		allowed := []string{"variant"}
+		allowed := []string{"variant", "child"}
 		for _, option := range options {
 			if option.Name == "ActionOption" {
 				actions[optionName(option)] = true
@@ -70,7 +79,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		}
 		var values, handlers []string
 		for _, name := range a.Keys() {
-			if name != "variant" && !actions[name] {
+			if name != "variant" && name != "child" && !actions[name] {
 				values = append(values, q(name)+": "+ex(name))
 			}
 		}
@@ -84,6 +93,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			when(sh.variants && has("variant"), func() string { return "variant: " + ex("variant") }),
 			when(sh.options && len(values) > 0, func() string { return "options: {" + strings.Join(values, ", ") + "}" }),
 			when(sh.actions && len(handlers) > 0, func() string { return "actions: {" + strings.Join(handlers, ", ") + "}" }),
+			when(sh.child && has("child"), func() string { return "child: " + e.widget(a.Get("child"), s) }),
 		)
 		if named != "" {
 			return custom.className + "(" + named + ")"
@@ -95,6 +105,30 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 	case "Empty":
 		e.args(node, "")
 		return "const SizedBox.shrink()"
+	case "Custom":
+		// The project's own widget: lib/custom/<name>.dart, given values and onEvent.
+		e.args(node, "name values onEvent")
+		name := cdsl.LiteralValue(a.Get("name")).String()
+		if !customName.MatchString(name) {
+			e.fail(node, "Custom's name is its files' name, capitalised: custom/Confetti.dart.")
+		}
+		seen := false
+		for _, existing := range e.customs {
+			seen = seen || existing == name
+		}
+		if !seen {
+			e.customs = append(e.customs, name)
+		}
+		return name + "(" + join(", ",
+			when(has("values"), func() string {
+				return "values: Map<String, dynamic>.from((" + ex("values") + " as Map?) ?? const {})"
+			}),
+			when(has("onEvent"), func() string { return "onEvent: " + e.callback(a.Get("onEvent"), s) }),
+		) + ")"
+	case "Outlet":
+		// What the component was given (child:), where it goes.
+		e.args(node, "")
+		return "(" + field("child") + " ?? const SizedBox.shrink())"
 
 	case skeletonText:
 		align := ""
@@ -352,8 +386,148 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		}
 		return "Positioned(" + named + separator + " child: " + child() + ")"
 
+	case "Video":
+		e.args(node, "src poster autoplay loop muted controls label")
+		flag := func(name string) string {
+			return when(has(name), func() string { return name + ": studioTruthy(" + ex(name) + ")" })
+		}
+		return "StudioVideo(" + join(", ",
+			"src: studioText("+ex("src")+")",
+			when(has("poster"), func() string { return "poster: studioText(" + ex("poster") + ")" }),
+			flag("autoplay"), flag("loop"), flag("muted"), flag("controls"),
+			when(has("label"), func() string { return "label: studioText(" + ex("label") + ")" }),
+		) + ")"
+	case "Audio":
+		e.args(node, "src title")
+		return "StudioAudio(" + join(", ",
+			"src: studioText("+ex("src")+")",
+			when(has("title"), func() string { return "title: studioText(" + ex("title") + ")" }),
+		) + ")"
+	case "Svg":
+		e.args(node, "src width height label")
+		return "StudioSvg(" + join(", ",
+			"src: studioText("+ex("src")+")",
+			when(has("width"), func() string { return "width: " + number("width") }),
+			when(has("height"), func() string { return "height: " + number("height") }),
+			when(has("label"), func() string { return "label: studioText(" + ex("label") + ")" }),
+		) + ")"
+	case "Markdown":
+		e.args(node, "text color")
+		return "StudioMarkdown(" + join(", ",
+			"text: studioText("+ex("text")+")",
+			when(has("color"), func() string { return "color: studioPaint(" + ex("color") + ")" }),
+		) + ")"
+	case "Chart":
+		e.args(node, "values labels type color height label")
+		return "StudioChart(" + join(", ",
+			"values: "+ex("values"),
+			when(has("labels"), func() string { return "labels: " + ex("labels") }),
+			when(has("type"), func() string { return "type: studioText(" + ex("type") + ")" }),
+			when(has("color"), func() string { return "color: studioPaint(" + ex("color") + ")" }),
+			when(has("height"), func() string { return "height: " + number("height") }),
+			when(has("label"), func() string { return "label: studioText(" + ex("label") + ")" }),
+		) + ")"
+	case "Dialog":
+		e.args(node, "open title child onClose dismissible")
+		return "StudioDialog(" + join(", ",
+			"open: studioTruthy("+ex("open")+")",
+			when(has("title"), func() string { return "title: studioText(" + ex("title") + ")" }),
+			when(has("onClose"), func() string { return "onClose: " + e.callback(a.Get("onClose"), s) }),
+			when(has("dismissible"), func() string { return "dismissible: studioTruthy(" + ex("dismissible") + ")" }),
+			"child: "+child(),
+		) + ")"
+	case "Menu":
+		e.args(node, "label items")
+		items := a.Get("items")
+		if items == nil || items.Kind != cdsl.List {
+			e.fail(node, "A Menu's items are a list of MenuItem(label:, onTap:).")
+		}
+		entries := make([]string, len(items.Items))
+		for i, item := range items.Items {
+			if !item.IsCall("MenuItem") {
+				e.fail(item, "A Menu's items are MenuItem(label:, onTap:).")
+			}
+			e.args(item, "label onTap disabled")
+			entry := "StudioMenuEntry(label: studioText(" + e.expr(item.Arg("label"), s) + "), onTap: " + e.handler(item.Arg("onTap"), s)
+			if item.Arg("disabled") != nil {
+				entry += ", enabled: !studioTruthy(" + e.expr(item.Arg("disabled"), s) + ")"
+			}
+			entries[i] = entry + ")"
+		}
+		return "StudioMenu(label: studioText(" + ex("label") + "), items: [" + strings.Join(entries, ", ") + "])"
+	case "MenuItem":
+		e.fail(node, "A MenuItem goes in a Menu's items.")
+	case "Accordion":
+		e.args(node, "title child open")
+		open := "false"
+		if has("open") {
+			open = "studioTruthy(" + ex("open") + ")"
+		}
+		return "ExpansionTile(title: Text(studioText(" + ex("title") + ")), initiallyExpanded: " + open + ", shape: const Border(), collapsedShape: const Border(), tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 12), expandedCrossAxisAlignment: CrossAxisAlignment.start, children: [" + child() + "])"
+	case "Table":
+		e.args(node, "headers rows striped")
+		return "StudioTable(" + join(", ",
+			when(has("headers"), func() string { return "headers: " + ex("headers") }),
+			"rows: "+ex("rows"),
+			when(has("striped"), func() string { return "striped: studioTruthy(" + ex("striped") + ")" }),
+		) + ")"
+	case "Progress":
+		e.args(node, "value color label")
+		return "StudioProgress(" + join(", ",
+			when(has("value"), func() string { return "value: " + ex("value") }),
+			when(has("color"), func() string { return "color: studioPaint(" + ex("color") + ")" }),
+			when(has("label"), func() string { return "label: studioText(" + ex("label") + ")" }),
+		) + ")"
+	case "Spinner":
+		e.args(node, "size color label")
+		return "StudioSpinner(" + join(", ",
+			when(has("size"), func() string { return "size: " + number("size") }),
+			when(has("color"), func() string { return "color: studioPaint(" + ex("color") + ")" }),
+			when(has("label"), func() string { return "label: studioText(" + ex("label") + ")" }),
+		) + ")"
+	case "Skeleton":
+		e.args(node, "width height radius")
+		return "StudioSkeletonShape(" + join(", ",
+			when(has("width"), func() string { return "width: " + number("width") }),
+			when(has("height"), func() string { return "height: " + number("height") }),
+			when(has("radius"), func() string { return "radius: " + number("radius") }),
+		) + ")"
+	case "Avatar":
+		e.args(node, "src name size")
+		return "StudioAvatar(" + join(", ",
+			when(has("src"), func() string { return "src: studioText(" + ex("src") + ")" }),
+			when(has("name"), func() string { return "name: studioText(" + ex("name") + ")" }),
+			when(has("size"), func() string { return "size: " + number("size") }),
+		) + ")"
+	case "Link":
+		e.args(node, "label to color")
+		return "StudioLink(" + join(", ",
+			"label: studioText("+ex("label")+")",
+			"to: "+ex("to"),
+			when(has("color"), func() string { return "color: studioPaint(" + ex("color") + ")" }),
+		) + ")"
+	case "Tooltip":
+		e.args(node, "message child")
+		return "Tooltip(message: studioText(" + ex("message") + "), child: " + child() + ")"
+	case "Redirect":
+		e.args(node, "to when")
+		redirect := "StudioRedirect(to: " + ex("to")
+		if has("when") {
+			redirect += ", when: studioTruthy(" + ex("when") + ")"
+		}
+		return redirect + ")"
+	case "Every":
+		e.args(node, "seconds onTick")
+		return "StudioEvery(seconds: studioNumber(" + ex("seconds") + "), onTick: " + e.callback(a.Get("onTick"), s) + ")"
+	case "Shortcut":
+		e.args(node, "key onPress child")
+		shortcut := "StudioShortcut(keys: studioText(" + ex("key") + "), onPress: " + e.callback(a.Get("onPress"), s)
+		if has("child") {
+			shortcut += ", child: " + child()
+		}
+		return shortcut + ")"
 	case "Box":
-		e.args(node, "child padding margin alignment background gradient radius border shadow shape width height minWidth minHeight maxWidth maxHeight aspectRatio rotate scale opacity clip onTap ariaLabel id")
+		e.args(node, "child padding margin alignment background gradient radius border shadow shape width height minWidth minHeight maxWidth maxHeight aspectRatio rotate scale opacity clip onTap onLongPress onHover onAppear transition ariaLabel id")
 		code := child()
 		// Its id marks it for ScrollTo. Inside the box, so the box keeps the
 		// type its Row or Column lays out by (StudioFill).
@@ -394,12 +568,33 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		})
 		border := when(has("border"), func() string { return "border: " + ex("border") + "," })
 		shadow := when(has("shadow"), func() string { return "boxShadow: studioBoxShadow(" + ex("shadow") + ")," })
-		code = "Container(" + size + sizeSep + "\n          " + constraints + "\n          " + padding +
+		// transition: each change animated.
+		animated := when(has("transition"), func() string {
+			return "duration: Duration(milliseconds: studioInt(" + ex("transition") + ")), curve: Curves.easeOut, "
+		})
+		container := "Container("
+		if animated != "" {
+			container = "AnimatedContainer(" + animated
+		}
+		code = container + size + sizeSep + "\n          " + constraints + "\n          " + padding +
 			"\n          " + margin + "\n          " + alignment + "\n          " + transform +
 			"\n          clipBehavior: " + clip + ",\n          decoration: BoxDecoration(" + background +
 			"\n            " + gradient + shape + radius + border + shadow + "), child: " + code + ")"
 		if has("opacity") {
-			code = "Opacity(opacity: " + number("opacity") + ".clamp(0.0, 1.0), child: " + code + ")"
+			opacity := "Opacity("
+			if animated != "" {
+				opacity = "AnimatedOpacity(" + animated
+			}
+			code = opacity + "opacity: " + number("opacity") + ".clamp(0.0, 1.0), child: " + code + ")"
+		}
+		// Hover, a long press, coming on screen.
+		if has("onHover") || has("onLongPress") || has("onAppear") {
+			code = "StudioEvents(" + join(", ",
+				when(has("onHover"), func() string { return "onHover: " + e.callback(a.Get("onHover"), s) }),
+				when(has("onLongPress"), func() string { return "onLongPress: " + e.callback(a.Get("onLongPress"), s) }),
+				when(has("onAppear"), func() string { return "onAppear: " + e.callback(a.Get("onAppear"), s) }),
+				"child: "+code,
+			) + ")"
 		}
 		if has("onTap") {
 			code = "StudioTap(" + join(", ",
@@ -513,10 +708,13 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		return "StudioGoogleMap(" + strings.Join(named, ", ") + ")"
 
 	case "ScrollView":
-		e.args(node, "child direction padding label")
+		e.args(node, "child direction padding label onScrollEnd")
 		direction := when(has("direction"), func() string { return "scrollDirection: " + ex("direction") + "," })
 		padding := when(has("padding"), func() string { return "padding: studioInsets(" + ex("padding") + ")," })
 		code := "SingleChildScrollView(" + direction + padding + " child: " + child() + ")"
+		if has("onScrollEnd") {
+			code = "StudioScrollEnd(onEnd: " + e.callback(a.Get("onScrollEnd"), s) + ", child: " + code + ")"
+		}
 		if has("label") {
 			return "Semantics(label: studioText(" + ex("label") + "), child: " + code + ")"
 		}
@@ -580,8 +778,8 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		}
 		return code
 
-	case "TextField", "SearchField":
-		e.args(node, "state name label ariaLabel placeholder helperText type value rows required disabled minLength maxLength min max clearable onChanged onSubmitted "+
+	case "TextField", "SearchField", "Slider":
+		e.args(node, "state name label ariaLabel placeholder helperText type value rows required disabled minLength maxLength min max step clearable onChanged onSubmitted onFocus onBlur "+
 			"background color border radius padding fontSize labelColor helperColor placeholderColor focusColor")
 		state := cdsl.LiteralValue(a.Get("state"))
 		set := ""
@@ -611,7 +809,13 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 				return "name: studioText(" + ex("state") + ")"
 			}),
 			when(node.Name == "SearchField", func() string { return "search: true" }),
-			when(has("type"), func() string { return "type: studioText(" + ex("type") + ")" }),
+			func() string {
+				if node.Name == "Slider" {
+					return "type: " + q("range")
+				}
+				return when(has("type"), func() string { return "type: studioText(" + ex("type") + ")" })
+			}(),
+			when(has("step"), func() string { return "step: studioNumber(" + ex("step") + ")" }),
 			when(has("label"), func() string { return "label: studioText(" + ex("label") + ")" }),
 			when(has("ariaLabel"), func() string { return "semanticLabel: studioText(" + ex("ariaLabel") + ")" }),
 			when(has("placeholder"), func() string { return "hint: studioText(" + ex("placeholder") + ")" }),
@@ -638,9 +842,52 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			when(set != "" || action != "", func() string { return "onChanged: (event) { " + set + " " + action + " }" }),
 			when(has("onSubmitted"), func() string { return "onSubmitted: " + e.callback(a.Get("onSubmitted"), s) }),
 		)
-		return "StudioTextInput(" + named + ")"
+		input := "StudioTextInput(" + named + ")"
+		// Coming into and going out of the field.
+		if has("onFocus") || has("onBlur") {
+			focus, blur := "(event) {}", "(event) {}"
+			if has("onFocus") {
+				focus = e.callback(a.Get("onFocus"), s)
+			}
+			if has("onBlur") {
+				blur = e.callback(a.Get("onBlur"), s)
+			}
+			return "Focus(canRequestFocus: false, skipTraversal: true, onFocusChange: (focused) => (focused ? " + focus + " : " + blur + ")(<String, dynamic>{}), child: " + input + ")"
+		}
+		return input
 
-	case "Checkbox":
+	case "FileInput":
+		// A file the visitor picks (the Library's StudioFileInput, file_picker).
+		e.args(node, "state name label ariaLabel helperText accept maxSize required disabled onChanged")
+		state := cdsl.LiteralValue(a.Get("state"))
+		set := ""
+		if state.Truthy() {
+			set = "setState(() { localState[" + q(state.String()) + "] = studioRead(event, ['input', 'value']); });"
+		}
+		action := e.action(a.Get("onChanged"), s)
+		return "StudioFileInput(" + join(", ",
+			when(state.Truthy(), func() string { return "controlled: true, value: localState[" + q(state.String()) + "]" }),
+			when(has("name") || has("state"), func() string {
+				if has("name") {
+					return "name: studioText(" + ex("name") + ")"
+				}
+				return "name: studioText(" + ex("state") + ")"
+			}),
+			when(has("label") || has("ariaLabel"), func() string {
+				if has("label") {
+					return "label: studioText(" + ex("label") + ")"
+				}
+				return "label: studioText(" + ex("ariaLabel") + ")"
+			}),
+			when(has("helperText"), func() string { return "helper: studioText(" + ex("helperText") + ")" }),
+			when(has("accept"), func() string { return "accept: studioText(" + ex("accept") + ")" }),
+			when(has("maxSize"), func() string { return "maxSize: studioNumber(" + ex("maxSize") + ")" }),
+			when(has("disabled"), func() string { return "enabled: !studioTruthy(" + ex("disabled") + ")" }),
+			when(has("required"), func() string { return "required: studioTruthy(" + ex("required") + ")" }),
+			when(set != "" || action != "", func() string { return "onChanged: (event) { " + set + " " + action + " }" }),
+		) + ")"
+
+	case "Checkbox", "Switch":
 		e.args(node, "state name label value required disabled helperText onChanged")
 		state := cdsl.LiteralValue(a.Get("state"))
 		set := ""
@@ -671,6 +918,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			when(has("disabled"), func() string { return "enabled: !studioTruthy(" + ex("disabled") + ")" }),
 			when(has("required"), func() string { return "required: studioTruthy(" + ex("required") + ")" }),
 			when(set != "" || action != "", func() string { return "onChanged: (event) { " + set + " " + action + " }" }),
+			when(node.Name == "Switch", func() string { return "toggle: true" }),
 		) + ")"
 
 	case "Embed":

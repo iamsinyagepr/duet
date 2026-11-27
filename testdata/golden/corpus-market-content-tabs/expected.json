@@ -9,40 +9,7 @@
    "path": "lib/pages/main.dart"
   }
  ],
- "diagnostics": [
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 225,
-   "to": 520,
-   "message": "Tabs uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 270,
-   "to": 341,
-   "message": "Tab uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 349,
-   "to": 425,
-   "message": "Tab uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 433,
-   "to": 513,
-   "message": "Tab uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  }
- ],
+ "diagnostics": [],
  "files": [
   {
    "name": "pubspec.yaml",

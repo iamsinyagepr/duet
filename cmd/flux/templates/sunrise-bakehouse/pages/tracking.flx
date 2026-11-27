@@ -1,0 +1,38 @@
+Page(name: "Order tracking", route: Route(path: "/orders/$orderId"))
+
+usingClient(
+  order<Order>(src: Tenant.order(id: route.orderId)),
+  review<OrderReview>(src: Client.review()),
+)
+
+Build(
+  Scaffold(
+    appBar: SunriseBakehouseHeader(),
+    body: ScrollView(label: "Order tracking", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 24), children: [
+    Text(child: "In progress", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.primary, align: TextAlign.center),
+    If(condition: order != null, then: Column(gap: Space.lg, align: Align.center, children: [
+      Text(child: "Your bakes are on the way", size: FontSize.xxl, align: TextAlign.center),
+      Text(child: order.order_number, letterSpacing: 4, color: Color.primary),
+      If(condition: order.status == "cancelled" || order.status == "failed", then: Text(child: order.status == "pending" ? "Received" : order.status == "confirmed" ? "Confirmed" : order.status == "preparing" ? "Being prepared" : order.status == "ready" ? "Ready" : order.status == "out_for_delivery" ? "On its way" : order.status == "delivered" ? "Delivered" : order.status == "cancelled" ? "Cancelled" : "Not completed", letterSpacing: 2, color: Color.danger), else: Column(gap: Space.sm, align: Align.center, children: [
+        Column(gap: Space.xs, align: Align.center, children: [Box(shape: BoxShape.circle, width: 10, height: 10, background: (order.status == "pending" || order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Text(child: "RECEIVED", size: FontSize.xs, letterSpacing: 3, color: order.status == "pending" ? Color.primary : (order.status == "pending" || order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        Column(gap: Space.xs, align: Align.center, children: [Box(shape: BoxShape.circle, width: 10, height: 10, background: (order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Text(child: "CONFIRMED", size: FontSize.xs, letterSpacing: 3, color: order.status == "confirmed" ? Color.primary : (order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        Column(gap: Space.xs, align: Align.center, children: [Box(shape: BoxShape.circle, width: 10, height: 10, background: (order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Text(child: "PREPARING", size: FontSize.xs, letterSpacing: 3, color: order.status == "preparing" ? Color.primary : (order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        Column(gap: Space.xs, align: Align.center, children: [Box(shape: BoxShape.circle, width: 10, height: 10, background: (order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Text(child: "READY", size: FontSize.xs, letterSpacing: 3, color: order.status == "ready" ? Color.primary : (order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        If(condition: order.fulfilment_type == "delivery", then: Column(gap: Space.xs, align: Align.center, children: [Box(shape: BoxShape.circle, width: 10, height: 10, background: (order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Text(child: "ON ITS WAY", size: FontSize.xs, letterSpacing: 3, color: order.status == "out_for_delivery" ? Color.primary : (order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)])),
+        Column(gap: Space.xs, align: Align.center, children: [Box(shape: BoxShape.circle, width: 10, height: 10, background: (order.status == "delivered") ? Color.primary : Color.border), Text(child: "DELIVERED", size: FontSize.xs, letterSpacing: 3, color: order.status == "delivered" ? Color.primary : (order.status == "delivered") ? Color.text : Color.textMuted)])
+      ])),
+      Box(padding: Space.lg, radius: Radius.lg, border: Border(width: 1, color: Color.border), child: Column(gap: Space.sm, children: [ForEach(items: order.items, as: "line", child: Row(children: [Expanded(child: Text(child: "${line.product_name} × ${line.quantity}")), Text(child: formatMoney(line.line_total_cents), size: FontSize.sm, color: Color.textMuted)])), Row(children: [Expanded(child: Text(child: "TOTAL", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted)), Text(child: formatMoney(order.total_cents), color: Color.primary)])])),
+      If(condition: order.status == "pending" || order.status == "confirmed", then: Button(label: "Cancel order", style: ButtonStyle.ghost, onTap: CancelOrder())),
+      If(condition: order.status == "delivered" && review == null, then: Wrap(spacing: Space.sm, children: [
+        Text(child: "Rate your food"),
+        Button(label: "5 stars", style: ButtonStyle.secondary, size: Size.sm, onTap: SubmitReview(foodRating: 5)),
+        Button(label: "4 stars", style: ButtonStyle.ghost, size: Size.sm, onTap: SubmitReview(foodRating: 4)),
+      ])),
+      If(condition: review != null, then: Text(child: "Thanks for your review: ${review.food_rating}/5", color: Color.textMuted))
+    ]), else: Text(child: "There is no order to follow yet.", size: FontSize.sm, color: Color.textMuted, align: TextAlign.center)),
+    Button(label: "All orders", style: ButtonStyle.ghost, onTap: Navigate(to: Route.orders))
+  ])]))
+    ])),
+  )
+)

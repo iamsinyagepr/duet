@@ -13,7 +13,7 @@
   {
    "code": "syntax",
    "severity": "error",
-   "message": "Expected a block of a page: usingServer, usingClient, State, Parts, Build.",
+   "message": "Expected a block of a page: usingServer, usingClient, State, Let, Parts, Build.",
    "from": 16,
    "to": 23,
    "documentId": ""

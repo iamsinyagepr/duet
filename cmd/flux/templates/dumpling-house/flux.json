@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A lantern-red and cream dumpling house app: centred headings, rounded steamers and baskets.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#c1121f",
+      "primaryInk": "#fff8e7",
+      "background": "#fff8e7",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fbe9c9",
+      "text": "#3a1414",
+      "textMuted": "#8a5b4f",
+      "border": "#f0d8b0",
+      "warning": "#e9b44c"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

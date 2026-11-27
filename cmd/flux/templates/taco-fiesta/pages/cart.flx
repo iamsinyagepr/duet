@@ -1,0 +1,32 @@
+Page(name: "Cart", route: Route(path: "/stores/$storeId/cart"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Scaffold(
+    appBar: TacoFiestaHeader(),
+    body: ScrollView(label: "Cart", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(child: "Your order", size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, fontFamily: "Trebuchet MS", lineHeight: 1.15)), Badge(label: "${cart.count} items", tone: Tone.primary)]),
+    ForEach(items: cart.lines, as: "line", child: Box(padding: Space.sm, radius: Radius.md, border: Border(width: 1, color: Color.border), child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Expanded(child: Column(gap: Space.xs, children: [Text(child: line.name, weight: FontWeight.semibold, fontFamily: "Trebuchet MS"), Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [ForEach(items: line.choices, as: "choice", child: Badge(label: choice, tone: Tone.neutral))]), Text(child: formatMoney(line.line_total_cents), weight: FontWeight.bold, color: Color.primary)])),
+      Box(padding: Space.xs, radius: Radius.full, border: Border(width: 1, color: Color.border), child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Box(shape: BoxShape.circle, width: 30, height: 30, alignment: Anchor.center, onTap: ChangeCartLine(line: line.id, by: -1), ariaLabel: "One fewer", child: Icon(name: Icons.minus, size: Size.sm, color: Color.primary)),
+        Text(child: line.quantity, weight: FontWeight.bold),
+        Box(shape: BoxShape.circle, width: 30, height: 30, alignment: Anchor.center, background: Color.primary, onTap: ChangeCartLine(line: line.id, by: 1), ariaLabel: "One more", child: Icon(name: Icons.plus, size: Size.sm, color: Color.primaryInk))
+      ])),
+      Box(width: 30, height: 30, alignment: Anchor.center, onTap: RemoveCartLine(line: line.id), ariaLabel: "Remove", child: Icon(name: Icons.close, size: Size.sm, color: Color.textMuted))
+    ])), empty: Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Text(child: "Your order is empty.", weight: FontWeight.semibold, fontFamily: "Trebuchet MS"), Text(child: "Add something from the menu.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS")]))),
+    If(condition: cart.count > 0, then: Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Row(children: [Expanded(child: Text(child: "Items", fontFamily: "Trebuchet MS")), Text(child: cart.count)]), Row(children: [Expanded(child: Text(child: "Subtotal", weight: FontWeight.semibold, fontFamily: "Trebuchet MS")), Text(child: formatMoney(cart.total_cents), weight: FontWeight.semibold, fontFamily: "Trebuchet MS")]), Text(child: "Delivery and any tip are added at checkout.", color: Color.textMuted, fontFamily: "Trebuchet MS", size: FontSize.xs)]))),
+    If(condition: cart.count > 0, then: Row(gap: Space.sm, children: [Expanded(child: Button(label: "Keep shopping", style: ButtonStyle.secondary, onTap: Navigate(to: Route.menu))), Expanded(child: Button(label: "Checkout", onTap: Navigate(to: Route.checkout)))]), else: Button(label: "Start shopping", onTap: Navigate(to: Route.menu)))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: TacoFiestaTabs()),
+  )
+)

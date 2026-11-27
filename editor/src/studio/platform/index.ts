@@ -1,6 +1,10 @@
 // flux dev's stand-in for Studio's platform layer (upskaleapp/src/platform):
-// the editors only remember UI choices (a collapsed section, a last tab), in
-// the browser's storage. Blocked or full storage is never an error.
+// the editors remember UI choices (a collapsed section, a last tab) in the
+// browser's storage (blocked or full storage is never an error), and Claude
+// is the person's own Claude Code, which flux dev runs in the project's
+// folder (cmd/flux/claude.go) as Studio's desktop app does.
+import { claudeEvents, claudePost, claudePrepare, claudeSend, claudeStatus } from "../../host/channel";
+import type { ClaudeSessions, ClaudeStreamEvent } from "./types";
 export interface KeyValue {
   get(key: string): string | null;
   set(key: string, value: string): void;
@@ -35,4 +39,55 @@ export const storage: KeyValue = {
 
 export function isDesktop(): boolean {
   return false;
+}
+
+// --- Claude --------------------------------------------------------------------------
+
+type Listener<T> = (value: T) => void;
+const eventListeners = new Set<Listener<{ projectId: string; event: ClaudeStreamEvent }>>();
+const endListeners = new Set<Listener<{ projectId: string; code: number | null }>>();
+let stream: (() => void) | null = null;
+
+/** One stream from flux dev for every listener, opened with the first. */
+function listen() {
+  stream ??= claudeEvents(
+    (event) => eventListeners.forEach((listener) => listener({ projectId: "flux", event: event as unknown as ClaudeStreamEvent })),
+    (code) => endListeners.forEach((listener) => listener({ projectId: "flux", code })),
+  );
+}
+
+function adding<T>(set: Set<Listener<T>>, callback: Listener<T>): Promise<() => void> {
+  set.add(callback);
+  listen();
+  return Promise.resolve(() => void set.delete(callback));
+}
+
+const none = () => Promise.resolve(() => {});
+
+const claude: ClaudeSessions = {
+  status: () => claudeStatus(),
+  setup: () => Promise.reject(new Error("Install Claude Code from claude.com/code, then come back to this page.")),
+  signIn: () => claudePost("sign-in"),
+  onSetupLog: none,
+  onSetupEnd: none,
+  prepare: (_projectId, _files, context, reference, settings) => claudePrepare(context, reference, settings),
+  send: (_projectId, message, options, resume) => claudeSend(message, options, resume),
+  cancel: () => claudePost("cancel"),
+  openTerminal: () => claudePost("terminal"),
+  close: () => Promise.resolve(),
+  // Claude saves into the project itself: flux dev rebuilds, and the editor hears it as any change.
+  onFiles: none,
+  onEvent: (callback) => adding(eventListeners, callback),
+  onTurnEnd: (callback) => adding(endListeners, callback),
+  consolePrepare: () => Promise.reject(new Error("There's no console here.")),
+  onToolCall: none,
+  toolResult: () => Promise.resolve(),
+};
+
+/** What Studio's editors ask of the platform: Claude, and opening a link. */
+export function platform(): { claude?: ClaudeSessions; openExternal(url: string): Promise<void> } {
+  return {
+    claude,
+    openExternal: async (url) => void window.open(url, "_blank", "noopener,noreferrer"),
+  };
 }

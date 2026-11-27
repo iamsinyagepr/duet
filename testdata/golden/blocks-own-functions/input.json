@@ -1,0 +1,4 @@
+{
+ "name": "Own",
+ "source": "Component(id: \"test/edge\", name: \"Edge\", kind: Kind.section, description: \"Edge\")\nOptions(items<Product[]>())\nLet(\n  withVat: cents => cents * 1.15,\n  label: item => upper(item.name),\n  total: sum(map(options.items, p => withVat(p.display_price_cents))),\n)\nBuild(Column(children: [Text(child: formatMoney(withVat(1000))), Text(child: formatMoney(total)), ForEach(items: options.items, as: \"p\", child: Text(child: label(p)))]))\n"
+}

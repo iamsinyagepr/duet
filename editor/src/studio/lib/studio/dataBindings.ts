@@ -30,6 +30,16 @@ const schemas: Record<string, { fields: Record<string, BindingField> }> = {
       },
     },
   },
+  // Where one of a page's imports is: imports.dish.loading, .error, .empty.
+  ImportStatus: {
+    fields: {
+      loading: { type: "boolean", optional: false, description: "Whether it's being fetched (the browser's, or again after Refetch)." },
+      error: { type: "string", optional: true, description: "Why it couldn't be fetched, or null when it was." },
+      empty: { type: "boolean", optional: false, description: "Whether there's nothing in it: null, or an empty list or text." },
+      more: { type: "boolean", optional: false, description: "A paged import (pages:): whether there may be another page for LoadMore. False for any other." },
+      loadingMore: { type: "boolean", optional: false, description: "A paged import: whether LoadMore's next page is being fetched." },
+    },
+  },
   FormPreview: {
     fields: {
       values: {
@@ -265,6 +275,7 @@ const schemas: Record<string, { fields: Record<string, BindingField> }> = {
       signed_in: { type: "boolean", optional: false, description: "A customer is signed in." },
       signing_in: { type: "boolean", optional: false, description: "SignIn or SignUp is working." },
       error: { type: "string | null", optional: false, description: "Why the last SignIn or SignUp didn't take." },
+      user: { type: "json", optional: true, description: "Who's signed in, as the sign-in's API says (a project's own sign-in's me), or null." },
     },
   },
   // A cart line, as package:upskale_storefront's CartLine.toJson names it.
@@ -544,9 +555,11 @@ export const rootBindingTypes: BindingScope = {
   title: "string",
   form: "FormPreview",
   input: "InputEvent",
-  // What an action is sent: a value (a component's ActionOption, a field), or
-  // a GoogleMap marker that was tapped (id, title, latitude, longitude).
-  event: ["value", "id", "title", "latitude", "longitude"],
+  // What an action is sent: a value (a component's ActionOption, a field, a
+  // Request's answer: any shape, read as deep as it goes), a GoogleMap
+  // marker that was tapped (id, title, latitude, longitude), or why a
+  // Request failed (error, and the answer's status).
+  event: { value: "json", id: "unknown", title: "unknown", latitude: "unknown", longitude: "unknown", error: "string", status: "number" },
 };
 
 /**
@@ -668,6 +681,11 @@ export function referenceType(
     fields = fields.slice(1);
     if (type === "unknown") return fields.length ? undefined : "unknown";
   } else type = entry;
+  return fieldsType(type, fields);
+}
+/** The type of these fields, one inside the next, of a value of this type. */
+export function fieldsType(type: string | undefined, fields: string[]): string | undefined {
+  if (type === undefined) return undefined;
   for (const field of fields) {
     type = nonNull(type);
     // An external API's answer: any field, of any shape.
@@ -687,20 +705,47 @@ export function referenceType(
   }
   return type;
 }
+/** The functions that take x => … as their second argument. */
+export const LAMBDA_FUNCTIONS = new Set(["map", "filter", "find", "any", "all", "groupBy", "sort", "sum", "unique"]);
+/** The type of a list function's x => …'s item: its list's items' ("json", any, when that isn't known). */
+export function lambdaItemType(call: Extract<Expr, { type: "call" }>, scope: BindingScope): string {
+  return elementType(expressionType(call.positional[0], scope)) ?? "json";
+}
 export function expressionType(
   expr: Expr | undefined,
   scope: BindingScope,
 ): string | undefined {
   if (!expr) return undefined;
   if (expr.type === "ref") return referenceType(expr.name, scope);
-  if (expr.type === "index")
+  if (expr.type === "index") {
+    // A field by its name (items[0].name), or an item by its number.
+    if (expr.index.type === "literal" && typeof expr.index.value === "string" && !expr.index.segments)
+      return fieldsType(expressionType(expr.target, scope), [expr.index.value]);
     return elementType(expressionType(expr.target, scope));
+  }
   if (expr.type === "conditional")
     return expressionType(expr.yes, scope) ?? expressionType(expr.no, scope);
-  if (expr.type === "call" && ["take", "search", "filter"].includes(expr.name))
+  if (expr.type === "call" && ["take", "search", "filter", "reverse", "unique", "sort"].includes(expr.name))
     return expressionType(expr.positional[0], scope);
-  if (expr.type === "call" && expr.name === "first")
+  if (expr.type === "call" && (expr.name === "first" || expr.name === "last"))
     return elementType(expressionType(expr.positional[0], scope));
+  if (expr.type === "call" && expr.name === "split") return "string[]";
+  if (expr.type === "call" && expr.name === "find")
+    return elementType(expressionType(expr.positional[0], scope));
+  if (expr.type === "call" && expr.name === "map") {
+    const by = expr.positional[1];
+    const item = lambdaItemType(expr, scope);
+    const type =
+      by?.type === "lambda"
+        ? expressionType(by.body, { ...scope, [by.param]: item })
+        : by?.type === "literal" && typeof by.value === "string" && !by.segments
+          ? fieldsType(item, by.value.split("."))
+          : undefined;
+    return type ? type + "[]" : undefined;
+  }
+  // Groups and records: any field (what they hold isn't typed).
+  if (expr.type === "call" && expr.name === "groupBy") return "json[]";
+  if (expr.type === "record") return "json";
   if (expr.type === "list") {
     const type = expressionType(expr.items[0], scope);
     return type ? type + "[]" : undefined;

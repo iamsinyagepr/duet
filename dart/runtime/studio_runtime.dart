@@ -4,6 +4,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:upskale_storefront/upskale_storefront.dart';
@@ -95,6 +96,8 @@ class StudioStorefrontPlatform implements StudioPlatform {
         return const SizedBox.shrink();
       case 'SelectField':
         return StudioSelectField(arguments: arguments);
+      case 'RadioGroup':
+        return StudioSelectField(arguments: arguments, radios: true);
       case 'SelectOption':
         // Read by its SelectField; never drawn on its own.
         return const SizedBox.shrink();
@@ -292,6 +295,7 @@ class StudioStorefrontPlatform implements StudioPlatform {
             )
             .then((_) => notice('Thanks for your review.'), onError: (Object failure) => notice(studioErrorText(failure)));
         return;
+      case 'SaveAddress':
       case 'SavePreviewAddress':
         if (!storefront.connected) return notice('Connect this app to a store to save addresses.');
         final values = event['values'] is Map ? Map<String, dynamic>.from(event['values'] as Map) : event;
@@ -303,13 +307,21 @@ class StudioStorefrontPlatform implements StudioPlatform {
         return;
       case 'SignIn':
       case 'SignUp':
+        final account = studioAccount;
+        if (account != null) return _studioAccountSignIn(account, name == 'SignUp', arguments, event);
         _studioAuthenticate(storefront, name == 'SignUp', arguments, event, notice);
         return;
       case 'SignOut':
       case 'SignOutPreviewCustomer':
+        final account = studioAccount;
+        if (account != null) {
+          unawaited(account.signOut());
+          return;
+        }
         _StudioAuth.of(storefront).set(storefront, false, null);
         unawaited(storefront.session?.signOut());
         return;
+      case 'ResetPassword':
       case 'ResetPreviewPassword':
         // The tenant resets a password by email: a link to choose a new one.
         final values = event['values'] is Map ? Map<String, dynamic>.from(event['values'] as Map) : event;
@@ -492,7 +504,7 @@ class StudioButton extends StatelessWidget {
 
 /// Form: the named fields inside it (TextField, SearchField, SelectField)
 /// report their values here, and a SubmitButton sends them to onSubmit as
-/// the event's values, as PlaceOrder and SavePreviewAddress read them.
+/// the event's values, as PlaceOrder and SaveAddress read them.
 class StudioForm extends StatefulWidget {
   const StudioForm({super.key, this.id = '', this.onSubmit, this.onReset, this.builder});
   final String id;
@@ -603,8 +615,10 @@ class _StudioFormScope extends InheritedWidget {
 /// SelectField: a labelled dropdown of its SelectOptions, reporting its value
 /// to the form around it under its name.
 class StudioSelectField extends StatefulWidget {
-  const StudioSelectField({super.key, required this.arguments});
+  const StudioSelectField({super.key, required this.arguments, this.radios = false});
   final Map<String, dynamic> arguments;
+  /// A RadioGroup: each option shown, one chosen.
+  final bool radios;
   @override
   State<StudioSelectField> createState() => _StudioSelectFieldState();
 }
@@ -679,7 +693,30 @@ class _StudioSelectFieldState extends State<StudioSelectField> implements Studio
     final border = widget.arguments['border'];
     final radius = studioNumber(widget.arguments['radius'] ?? 9);
     final label = studioText(widget.arguments['label']);
-    final field = Container(
+    void choose(String? next) => setState(() {
+          value = next;
+          report();
+          if (error != null) validate();
+        });
+    final disabled = studioTruthy(widget.arguments['disabled']);
+    final Widget field = widget.radios
+        ? RadioGroup<String>(
+            groupValue: value,
+            onChanged: (next) {
+              if (!disabled) choose(next);
+            },
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              for (final option in choices)
+                InkWell(
+                  onTap: disabled ? null : () => choose(studioText(option['value'])),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Radio<String>(value: studioText(option['value']), enabled: !disabled),
+                    Flexible(child: Text(studioText(option['label']), style: studioFont(fontSize: 13, color: studioColor(context, 'text')))),
+                  ]),
+                ),
+            ]),
+          )
+        : Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: widget.arguments['background'] is Color
@@ -1069,9 +1106,11 @@ class _StudioTabsState extends State<StudioTabs> {
 /// its name; required means it has to be ticked.
 class StudioCheckbox extends StatefulWidget {
   const StudioCheckbox({super.key, this.value, this.controlled = false, this.label = '', this.name = '',
-      this.helper, this.enabled = true, this.required = false, this.onChanged});
+      this.helper, this.enabled = true, this.required = false, this.onChanged, this.toggle = false});
   final dynamic value;
   final bool controlled, enabled, required;
+  /// A Switch: drawn as a switch, the label first.
+  final bool toggle;
   final String label, name;
   final String? helper;
   final StudioAction? onChanged;
@@ -1140,15 +1179,20 @@ class _StudioCheckboxState extends State<StudioCheckbox> implements StudioFormFi
 
   @override
   Widget build(BuildContext context) {
-    final box = Row(mainAxisSize: MainAxisSize.min, children: [
-      Checkbox(value: checked, onChanged: widget.enabled ? (value) => change(value ?? false) : null),
-      Flexible(
-        child: Text(widget.label, style: studioFont(fontSize: 13, color: studioColor(context, 'text'))),
-      ),
-    ]);
+    final text = Text(widget.label, style: studioFont(fontSize: 13, color: studioColor(context, 'text')));
+    final box = widget.toggle
+        ? Row(children: [
+            Expanded(child: text),
+            Switch(value: checked, onChanged: widget.enabled ? (value) => change(value) : null),
+          ])
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            Checkbox(value: checked, onChanged: widget.enabled ? (value) => change(value ?? false) : null),
+            Flexible(child: text),
+          ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Semantics(
-        checked: checked,
+        checked: widget.toggle ? null : checked,
+        toggled: widget.toggle ? checked : null,
         label: widget.label,
         child: InkWell(onTap: widget.enabled ? () => change(!checked) : null, child: box),
       ),
@@ -1497,15 +1541,17 @@ Map<String, dynamic> studioAmbient(BuildContext context, Map<String, dynamic> bi
   // The storefront (package:upskale_storefront) answers for the store, menu,
   // cart and the open product's options, unless the app brings its own platform.
   final storefront = context.dependOnInheritedWidgetOfExactType<StudioStorefrontScope>()?.notifier;
-  if (storefront == null || values['_studio'] is StudioPlatform) return {...values, ...?imported};
+  if (storefront == null || values['_studio'] is StudioPlatform) return {..._studioWithAccount(context, values), ...?imported};
   final auth = _StudioAuth.of(storefront);
   _studioLoadOrders(storefront);
   return {
-    ...values,
-    ..._StudioBindingsCache.of(storefront).bindings(imported?['product'] ?? values['product']),
-    'signedIn': storefront.session?.signedIn ?? false,
-    'signingIn': auth.working,
-    'authError': auth.error,
+    ..._studioWithAccount(context, {
+      ...values,
+      ..._StudioBindingsCache.of(storefront).bindings(imported?['product'] ?? values['product']),
+      'signedIn': storefront.session?.signedIn ?? false,
+      'signingIn': auth.working,
+      'authError': auth.error,
+    }),
     ...?imported,
   };
 }
@@ -1550,7 +1596,12 @@ dynamic studioClient(BuildContext context, Map<String, dynamic> bindings, String
         'quote': state['quote'],
       };
     case 'session':
-      return {'signed_in': state['signedIn'] == true, 'signing_in': state['signingIn'] == true, 'error': state['authError']};
+      return {
+        'signed_in': state['signedIn'] == true,
+        'signing_in': state['signingIn'] == true,
+        'error': state['authError'],
+        'user': state['signedIn'] == true ? state['me'] : null,
+      };
     case 'choices':
       return {
         if (state['configuration'] is Map) ...Map<String, dynamic>.from(state['configuration'] as Map),
@@ -1663,6 +1714,150 @@ void _studioAuthenticate(Storefront storefront, bool signUp, Map<String, dynamic
         storefront.loadOrders().ignore();
       },
       onError: (Object failure) => auth.set(storefront, false, studioErrorText(failure)));
+}
+
+/// A project's own sign-in (flux.json's providers.auth), in place of the
+/// shop's: SignIn, SignUp and SignOut go to its API; signedIn, signingIn,
+/// authError and me read from here; an import with auth: true is sent with
+/// its token. The token is kept in secure storage, so it lasts.
+class StudioAccount extends ChangeNotifier {
+  StudioAccount({required this.signInUrl, this.signUpUrl = '', required this.meUrl, this.signOutUrl = '', this.tokenPath = 'token', this.userPath = ''});
+
+  /// Where an email and password are posted, and where an account is made.
+  final String signInUrl, signUpUrl;
+  /// Who the token is for (GET, with it as a bearer token).
+  final String meUrl;
+  /// Told when the visitor signs out (optional).
+  final String signOutUrl;
+  /// Where the sign-in answer keeps the token, and the user (optional: else me is asked).
+  final String tokenPath, userPath;
+
+  String? token;
+  Map<String, dynamic>? user;
+  bool working = false;
+  String? error;
+
+  static const _key = 'flux.session';
+  static const _storage = FlutterSecureStorage();
+
+  bool get signedIn => token != null && user != null;
+
+  void _set(bool working, String? error) {
+    this.working = working;
+    this.error = error;
+    notifyListeners();
+  }
+
+  /// The session kept from before, and who it's for.
+  Future<void> restore() async {
+    try {
+      token = await _storage.read(key: _key);
+      if (token == null) return;
+      user = await _me();
+    } catch (_) {
+      // Unreachable for now: still signed in, and asked again next time.
+    }
+    notifyListeners();
+  }
+
+  Map<String, String> get _headers => {'Accept': 'application/json', if (token != null) 'Authorization': 'Bearer ' + token!};
+
+  /// Who the token is for; signed out when the API says it's no longer good.
+  Future<Map<String, dynamic>?> _me() async {
+    final response = await http.get(Uri.parse(meUrl), headers: _headers).timeout(const Duration(seconds: 10));
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      token = null;
+      await _storage.delete(key: _key);
+      return null;
+    }
+    if (response.statusCode >= 400) throw StateError('The account answered ' + response.statusCode.toString() + '.');
+    final dynamic body = jsonDecode(response.body);
+    return body is Map ? Map<String, dynamic>.from(body) : null;
+  }
+
+  /// SignIn and SignUp: the email and password posted, the token kept.
+  Future<void> authenticate(bool signUp, String email, String password, String name) async {
+    if (working) return;
+    if (!email.contains('@')) return _set(false, 'Enter your email address.');
+    if (password.isEmpty) return _set(false, 'Enter your password.');
+    final url = signUp ? signUpUrl : signInUrl;
+    if (url.isEmpty) return _set(false, "This app doesn't make accounts.");
+    _set(true, null);
+    try {
+      final response = await http
+          .post(Uri.parse(url),
+              headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+              body: jsonEncode({'email': email, 'password': password, if (name.isNotEmpty) 'name': name}))
+          .timeout(const Duration(seconds: 15));
+      dynamic answer;
+      try {
+        answer = jsonDecode(response.body);
+      } catch (_) {
+        answer = null;
+      }
+      if (response.statusCode >= 400) {
+        throw StateError(_studioFailureText(answer) ??
+            (response.statusCode == 401 ? "That email and password don't match." : 'Signing in failed (' + response.statusCode.toString() + ').'));
+      }
+      final given = studioRead(answer, tokenPath.split('.'));
+      if (given == null || studioText(given).isEmpty) throw StateError('The sign-in answer has no token at ' + tokenPath + '.');
+      token = studioText(given);
+      final known = userPath.isEmpty ? null : studioRead(answer, userPath.split('.'));
+      user = known is Map ? Map<String, dynamic>.from(known) : await _me();
+      await _storage.write(key: _key, value: token);
+      _set(false, null);
+    } catch (failure) {
+      token = null;
+      user = null;
+      _set(false, failure is StateError ? failure.message : "Signing in couldn't reach the server.");
+    }
+  }
+
+  /// SignOut: the API told (when it asks to be), the token forgotten.
+  Future<void> signOut() async {
+    final was = _headers;
+    token = null;
+    user = null;
+    error = null;
+    notifyListeners();
+    await _storage.delete(key: _key);
+    if (signOutUrl.isNotEmpty) {
+      try {
+        await http.post(Uri.parse(signOutUrl), headers: was).timeout(const Duration(seconds: 10));
+      } catch (_) {
+        // Signed out here either way.
+      }
+    }
+  }
+}
+
+/// The app's own sign-in, when the project has one (main.dart sets it).
+StudioAccount? studioAccount;
+
+/// Pages rebuilt as the visitor signs in or out (main.dart, with studioAccount).
+class StudioAccountScope extends InheritedNotifier<StudioAccount> {
+  const StudioAccountScope({super.key, super.notifier, required super.child});
+}
+
+/// SignIn and SignUp with the project's own sign-in: the email, password and
+/// name given, or the enclosing form's.
+void _studioAccountSignIn(StudioAccount account, bool signUp, Map<String, dynamic> arguments, Map<String, dynamic> event) {
+  final values = event['values'] is Map ? Map<String, dynamic>.from(event['values'] as Map) : event;
+  String given(String key) => studioText(arguments[key] ?? values[key]).trim();
+  unawaited(account.authenticate(signUp, given('email'), studioText(arguments['password'] ?? values['password']), given('name')));
+}
+
+/// The bindings the project's own sign-in answers for, over the shop's.
+Map<String, dynamic> _studioWithAccount(BuildContext context, Map<String, dynamic> values) {
+  final account = context.dependOnInheritedWidgetOfExactType<StudioAccountScope>()?.notifier;
+  if (account == null) return values;
+  return {
+    ...values,
+    'signedIn': account.signedIn,
+    'signingIn': account.working,
+    'authError': account.error,
+    if (account.user != null) 'me': account.user,
+  };
 }
 
 /// The storefront's bindings, worked out once rather than on every read.
@@ -1796,7 +1991,247 @@ String studioRoute(dynamic route) {
     'location': '/select-location', 'stores': '/select-store'}[route] ?? studioText(route);
 }
 
+// Flux's functions over text, numbers, lists and dates, as Studio's preview
+// (fluxFunctions.ts) and the website (functions.ts) run them. Dates are ISO
+// text: '2026-11-22' (a day, at local midnight) or '2026-11-22T09:30:00Z'.
+const studioLibraryFunctions = {
+  'replace', 'split', 'trim', 'startsWith', 'endsWith', 'padStart',
+  'formatNumber', 'percent', 'abs',
+  'sum', 'last', 'reverse', 'unique', 'sort', 'map', 'find', 'any', 'all', 'groupBy',
+  'now', 'today', 'formatDate', 'addDays', 'daysBetween', 'timeAgo',
+};
+
+num _studioNumber(dynamic value) {
+  if (value is num) return value.isFinite ? value : 0;
+  if (value is String && value.trim().isNotEmpty) {
+    final parsed = num.tryParse(value.trim());
+    if (parsed != null && parsed.isFinite) return parsed;
+  }
+  return 0;
+}
+
+String _studioLibraryText(dynamic value) => value == null ? '' : value is String ? value : value is num || value is bool ? studioText(value) : '';
+
+/// What a list function reads of an item: a field ('price', or 'store.name'),
+/// what a function (x => x.price * 2) makes of it, or the item itself.
+dynamic _studioField(dynamic item, dynamic path) {
+  if (path is Function) return path(item);
+  if (path == null || path == '') return item;
+  return studioRead(item, _studioLibraryText(path).split('.'));
+}
+
+int _studioCompare(dynamic a, dynamic b) {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  if (a is num && b is num) return a.compareTo(b);
+  return _studioLibraryText(a).compareTo(_studioLibraryText(b));
+}
+
+/// 1234567.891 as '1,234,567.89': decimals places, commas between thousands.
+String studioFormatNumber(dynamic value, [dynamic decimals]) {
+  final places = _studioNumber(decimals).truncate().clamp(0, 10);
+  final n = _studioNumber(value);
+  final fixed = n.abs().toStringAsFixed(places);
+  final parts = fixed.split('.');
+  final whole = parts[0];
+  final grouped = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(',');
+    grouped.write(whole[i]);
+  }
+  final sign = n < 0 && num.parse(fixed) != 0 ? '-' : '';
+  return sign + grouped.toString() + (parts.length > 1 ? '.' + parts[1] : '');
+}
+
+const _studioMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _studioDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+bool _studioIsDay(String text) => RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$').hasMatch(text);
+
+/// A date's text as a DateTime: a day at local midnight, a moment as it says.
+DateTime? _studioDate(dynamic value) {
+  final given = _studioLibraryText(value).trim();
+  if (given.isEmpty) return null;
+  if (_studioIsDay(given)) {
+    final parts = given.split('-').map(int.parse).toList();
+    return DateTime(parts[0], parts[1], parts[2]);
+  }
+  return DateTime.tryParse(given)?.toLocal();
+}
+
+String _studioTwo(int n) => n.toString().padLeft(2, '0');
+
+String _studioDayText(DateTime date) => date.year.toString() + '-' + _studioTwo(date.month) + '-' + _studioTwo(date.day);
+
+/// A date as a pattern says: yyyy yy MMMM MMM MM M dd d EEEE EEE HH H hh h
+/// mm ss a, and 'quoted' words as they are; 'd MMM yyyy' without one.
+String studioFormatDate(dynamic value, [dynamic pattern]) {
+  final date = _studioDate(value);
+  if (date == null) return '';
+  final given = _studioLibraryText(pattern);
+  final source = given.isEmpty ? 'd MMM yyyy' : given;
+  const tokens = ['yyyy', 'yy', 'MMMM', 'MMM', 'MM', 'M', 'dd', 'd', 'EEEE', 'EEE', 'HH', 'H', 'hh', 'h', 'mm', 'ss', 'a'];
+  final out = StringBuffer();
+  var i = 0;
+  while (i < source.length) {
+    if (source[i] == "'") {
+      final end = source.indexOf("'", i + 1);
+      if (end < 0) {
+        out.write("'");
+        i++;
+        continue;
+      }
+      out.write(source.substring(i + 1, end));
+      i = end + 1;
+      continue;
+    }
+    final token = tokens.firstWhere((t) => source.startsWith(t, i), orElse: () => '');
+    if (token.isEmpty) {
+      out.write(source[i]);
+      i++;
+      continue;
+    }
+    out.write(_studioDateToken(date, token));
+    i += token.length;
+  }
+  return out.toString();
+}
+
+String _studioDateToken(DateTime date, String token) {
+  final hour12 = date.hour % 12 == 0 ? 12 : date.hour % 12;
+  switch (token) {
+    case 'yyyy': return date.year.toString();
+    case 'yy': return _studioTwo(date.year % 100);
+    case 'MMMM': return _studioMonths[date.month - 1];
+    case 'MMM': return _studioMonths[date.month - 1].substring(0, 3);
+    case 'MM': return _studioTwo(date.month);
+    case 'M': return date.month.toString();
+    case 'dd': return _studioTwo(date.day);
+    case 'd': return date.day.toString();
+    case 'EEEE': return _studioDays[date.weekday - 1];
+    case 'EEE': return _studioDays[date.weekday - 1].substring(0, 3);
+    case 'HH': return _studioTwo(date.hour);
+    case 'H': return date.hour.toString();
+    case 'hh': return _studioTwo(hour12);
+    case 'h': return hour12.toString();
+    case 'mm': return _studioTwo(date.minute);
+    case 'ss': return _studioTwo(date.second);
+  }
+  return date.hour < 12 ? 'AM' : 'PM';
+}
+
+/// '3 days ago', 'in 2 hours', 'just now': how long from now.
+String _studioTimeAgo(dynamic value, DateTime now) {
+  final date = _studioDate(value);
+  if (date == null) return '';
+  final seconds = (now.difference(date).inMilliseconds / 1000).round();
+  final ahead = seconds < 0;
+  final s = seconds.abs();
+  if (s < 45) return 'just now';
+  String say(int n, String unit) {
+    final words = n == 1 ? (unit == 'hour' ? 'an hour' : 'a ' + unit) : n.toString() + ' ' + unit + 's';
+    return ahead ? 'in ' + words : words + ' ago';
+  }
+  if (s < 3600) return say(math.max(1, (s / 60).round()), 'minute');
+  if (s < 86400) return say((s / 3600).round(), 'hour');
+  final days = (s / 86400).round();
+  if (days == 1) return ahead ? 'tomorrow' : 'yesterday';
+  if (days < 30) return say(days, 'day');
+  if (days < 365) return say((days / 30).round(), 'month');
+  return say((days / 365).round(), 'year');
+}
+
+/// Whether the library runs this call: one of its functions, or filter given a function.
+bool studioIsLibraryCall(String name, List<dynamic> args) =>
+    studioLibraryFunctions.contains(name) || (name == 'filter' && args.length > 1 && args[1] is Function);
+
+/// One of the library's functions, run on its arguments.
+dynamic studioLibraryFunction(String name, List<dynamic> args) {
+  final a = args.isNotEmpty ? args[0] : null;
+  final b = args.length > 1 ? args[1] : null;
+  final c = args.length > 2 ? args[2] : null;
+  final list = a is List ? a : const <dynamic>[];
+  String text(dynamic value) => _studioLibraryText(value);
+  int whole(dynamic value) => _studioNumber(value).truncate();
+  final now = DateTime.fromMillisecondsSinceEpoch(DateTime.now().millisecondsSinceEpoch);
+  switch (name) {
+    case 'replace': return a == null ? null : text(a).split(text(b)).join(text(c));
+    case 'split': return a == null ? <String>[] : text(a).split(text(b));
+    case 'trim': return a == null ? null : text(a).trim();
+    case 'startsWith': return text(a).startsWith(text(b));
+    case 'endsWith': return text(a).endsWith(text(b));
+    case 'padStart':
+      final pad = c == null || text(c).isEmpty ? ' ' : text(c);
+      final length = math.max(0, whole(b));
+      final padded = text(a);
+      if (padded.length >= length) return padded;
+      final fill = StringBuffer();
+      while (fill.length < length - padded.length) {
+        fill.write(pad);
+      }
+      return fill.toString().substring(0, length - padded.length) + padded;
+    case 'formatNumber': return studioFormatNumber(a, b);
+    case 'percent': return studioFormatNumber(_studioNumber(a) * 100, b) + '%';
+    case 'abs': return _studioNumber(a).abs();
+    case 'sum': return list.fold<num>(0, (total, item) => total + _studioNumber(_studioField(item, b)));
+    case 'last': return list.isNotEmpty ? list.last : null;
+    case 'map': return list.take(1000).map((item) => _studioField(item, b)).toList();
+    case 'filter': return list.where((item) => studioTruthy(_studioField(item, b))).take(200).toList();
+    case 'find':
+      for (final item in list) {
+        if (studioTruthy(_studioField(item, b))) return item;
+      }
+      return null;
+    case 'any': return list.any((item) => studioTruthy(_studioField(item, b)));
+    case 'all': return list.every((item) => studioTruthy(_studioField(item, b)));
+    case 'groupBy':
+      // [{key, items}], in the order each key first comes.
+      final groups = <String, Map<String, dynamic>>{};
+      for (final item in list) {
+        final key = _studioField(item, b);
+        final group = groups.putIfAbsent(jsonEncode(key), () => <String, dynamic>{'key': key, 'items': <dynamic>[]});
+        (group['items'] as List).add(item);
+      }
+      return groups.values.toList();
+    case 'reverse': return list.reversed.toList();
+    case 'unique':
+      final seen = <String>{};
+      return list.where((item) => seen.add(jsonEncode(_studioField(item, b)))).toList();
+    case 'sort':
+      // Stable: what compares equal keeps its order; an item without the field goes last.
+      final descending = c == true;
+      final order = List<int>.generate(list.length, (i) => i);
+      order.sort((x, y) {
+        final p = _studioField(list[x], b), q = _studioField(list[y], b);
+        final compared = p == null || q == null ? _studioCompare(p, q) : descending ? _studioCompare(q, p) : _studioCompare(p, q);
+        return compared != 0 ? compared : x - y;
+      });
+      return [for (final i in order) list[i]];
+    case 'now': return now.toUtc().toIso8601String();
+    case 'today': return _studioDayText(now);
+    case 'formatDate': return studioFormatDate(a, b);
+    case 'addDays':
+      final date = _studioDate(a);
+      if (date == null) return null;
+      final moved = DateTime(date.year, date.month, date.day + whole(b), date.hour, date.minute, date.second, date.millisecond);
+      return _studioIsDay(text(a).trim()) ? _studioDayText(moved) : moved.toUtc().toIso8601String();
+    case 'daysBetween':
+      final from = _studioDate(a), to = _studioDate(b);
+      if (from == null || to == null) return 0;
+      return (DateTime(to.year, to.month, to.day).difference(DateTime(from.year, from.month, from.day)).inHours / 24).round();
+    case 'timeAgo': return _studioTimeAgo(a, now);
+  }
+  return null;
+}
+
 dynamic studioFunction(BuildContext context, Map<String, dynamic> bindings, String name, List<dynamic> args) {
+  if (studioIsLibraryCall(name, args)) return studioLibraryFunction(name, args);
+  if (name == 't') return studioTranslate(context, args.isNotEmpty ? args[0] : null, args.length > 1 ? args[1] : null);
+  if (name == 'language') {
+    context.dependOnInheritedWidgetOfExactType<StudioLanguageScope>();
+    return studioLanguage.value;
+  }
   final a = args.isNotEmpty ? args[0] : null;
   final b = args.length > 1 ? args[1] : null;
   final c = args.length > 2 ? args[2] : null;
@@ -1861,6 +2296,154 @@ Color studioPaint(dynamic value) {
   }
   throw ArgumentError('Expected a Color or a six-digit hex color.');
 }
+/// The project's messages, by language then key (t("key")), set by main().
+Map<String, dynamic> studioMessages = const {};
+
+/// The language a project starts in when the device's has no messages.
+String studioDefaultLanguage = 'en';
+
+/// The language on screen: the device's, if the project has messages in it,
+/// else the project's; SetLanguage changes it and keeps it on the device.
+final studioLanguage = ValueNotifier<String>('en');
+
+const _studioLanguageKey = 'flux.language';
+
+/// The language to start in: one the device asks for (en-ZA asks for en
+/// too) that the project has messages in, else the project's own. A choice
+/// made with SetLanguage, kept on the device, wins once it's read.
+void studioStartLanguage() {
+  final have = studioMessages.keys.toList();
+  String? found;
+  for (final locale in WidgetsBinding.instance.platformDispatcher.locales) {
+    final tag = locale.toLanguageTag().toLowerCase();
+    found = have.where((language) => language.toLowerCase() == tag).firstOrNull ??
+        have.where((language) => language.toLowerCase() == locale.languageCode.toLowerCase()).firstOrNull;
+    if (found != null) break;
+  }
+  studioLanguage.value = found ?? studioDefaultLanguage;
+  _studioStateStorage.read(key: _studioLanguageKey).then((kept) {
+    if (kept != null && studioMessages.containsKey(kept)) studioLanguage.value = kept;
+  }, onError: (Object _) {});
+}
+
+/// SetLanguage: the app in another language, kept on the device.
+void studioSetLanguage(String language) {
+  studioLanguage.value = language;
+  unawaited(_studioWriteState(_studioLanguageKey, language));
+}
+
+/// Above the app: what calls t() is built again when the language changes.
+class StudioLanguageScope extends InheritedNotifier<ValueNotifier<String>> {
+  StudioLanguageScope({super.key, required super.child}) : super(notifier: studioLanguage);
+}
+
+/// A message in the language on screen, else the project's, else its key,
+/// its {name} placeholders filled from values (fluxMessages.ts's translate).
+String studioTranslate(BuildContext context, dynamic key, dynamic given) {
+  context.dependOnInheritedWidgetOfExactType<StudioLanguageScope>();
+  final name = studioText(key);
+  final values = given is Map ? given : const {};
+  dynamic table(String language) => studioMessages[language] is Map ? (studioMessages[language] as Map)[name] : null;
+  final message = table(studioLanguage.value) ?? table(studioDefaultLanguage);
+  if (message == null) return name;
+  String fill(String text) => text.replaceAllMapped(RegExp(r'\{([A-Za-z_][A-Za-z0-9_]*)\}'), (match) {
+        final value = values[match[1]];
+        return values.containsKey(match[1]) && value != null ? studioText(value) : match[0]!;
+      });
+  if (message is String) return fill(message);
+  if (message is Map) {
+    final count = values['count'];
+    final form = count == 0 && message['zero'] != null
+        ? message['zero']
+        : count == 1 && message['one'] != null
+            ? message['one']
+            : message['other'];
+    return fill(studioText(form));
+  }
+  return name;
+}
+
+/// Saved state (saved: true): kept between visits in the device's secure storage.
+const _studioStateStorage = FlutterSecureStorage();
+
+/// A page's or component's saved states, as they were left (those there are).
+Future<Map<String, dynamic>> studioLoadState(String owner, List<String> names) async {
+  final values = <String, dynamic>{};
+  for (final name in names) {
+    try {
+      final text = await _studioStateStorage.read(key: 'flux.state.' + owner + '.' + name);
+      if (text != null) values[name] = jsonDecode(text);
+    } catch (_) {
+      // Unreadable: it starts from its default.
+    }
+  }
+  return values;
+}
+
+/// Its saved states written as they are now.
+void studioSaveState(String owner, List<String> names, Map<String, dynamic> state) {
+  for (final name in names) {
+    unawaited(_studioWriteState('flux.state.' + owner + '.' + name, jsonEncode(state[name])));
+  }
+}
+
+Future<void> _studioWriteState(String key, String value) async {
+  try {
+    await _studioStateStorage.write(key: key, value: value);
+  } catch (_) {
+    // Not kept this time; the page goes on as it is.
+  }
+}
+
+/// OpenUrl: a web page in the browser, or the app an address is for
+/// (mailto:, tel:, sms:).
+void studioOpenUrl(BuildContext context, String address) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final uri = Uri.tryParse(address);
+  if (uri == null || !const ['http', 'https', 'mailto', 'tel', 'sms'].contains(uri.scheme)) {
+    messenger?.showSnackBar(SnackBar(content: Text("That address can't be opened: " + address)));
+    return;
+  }
+  launchUrl(uri, mode: LaunchMode.externalApplication).then((opened) {
+    if (!opened) messenger?.showSnackBar(const SnackBar(content: Text("Couldn't open it.")));
+  });
+}
+
+/// CopyText: on the clipboard, and said so.
+void studioCopyText(BuildContext context, String text, String message) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  Clipboard.setData(ClipboardData(text: text))
+      .then((_) => messenger?.showSnackBar(SnackBar(content: Text(message.isEmpty ? 'Copied.' : message))));
+}
+
+/// Share: without a share sheet of its own, the app copies what it'd share.
+void studioShare(BuildContext context, String title, String text, String url) {
+  studioCopyText(context, [text, url].where((part) => part.isNotEmpty).join(' '), 'Copied, ready to share.');
+}
+
+/// A List state with value added at its end.
+List<dynamic> studioAppend(dynamic list, dynamic value) => [if (list is List) ...list, value];
+
+/// A List state without its item at index (as it was, without one there).
+List<dynamic> studioRemoveAt(dynamic list, dynamic index) {
+  final items = list is List ? [...list] : <dynamic>[];
+  final at = index is num ? index.toInt() : -1;
+  if (at >= 0 && at < items.length) items.removeAt(at);
+  return items;
+}
+
+/// A List state with its item at key (a number) changed, or a Record
+/// state with its field key (a text) changed.
+dynamic studioUpdate(dynamic target, dynamic key, dynamic value) {
+  if (target is List) {
+    final items = [...target];
+    final at = key is num ? key.toInt() : -1;
+    if (at >= 0 && at < items.length) items[at] = value;
+    return items;
+  }
+  return <String, dynamic>{if (target is Map) ...target, studioText(key): value};
+}
+
 bool studioTruthy(dynamic value) => value != null && value != false && value != '' && value != 0;
 /// Shadow tokens (Shadow.sm/md/lg; none or anything else is no shadow), at
 /// the depths the Studio preview draws: [y offset, blur].
@@ -1936,7 +2519,7 @@ List<Widget> studioGaps(List<Widget> children, double gap, Axis axis) {
 }
 
 List<dynamic> studioItems(dynamic value, dynamic limit) => value is List
-    ? value.take(studioInt(limit).clamp(0, 100)).toList() : [];
+    ? value.take(studioInt(limit).clamp(0, 1000)).toList() : [];
 
 /// The Studio preview's own palette (its light fixture theme). Project Config
 /// overrides arrive through [StudioColors] on the app's ThemeData, so a
@@ -2223,6 +2806,709 @@ class _StudioAnimateState extends State<StudioAnimate> with SingleTickerProvider
 /// A tappable box. Taps bubble to enclosing boxes like a click in the
 /// preview (inner handler first), and when [fill] is set it takes the full
 /// width it's given — a block with width: 100% — sharing a row with others.
+/// A run of Markdown's text and how it's drawn.
+class StudioMarkdownSpan {
+  const StudioMarkdownSpan(this.text, {this.bold = false, this.italic = false, this.code = false, this.href});
+  final String text;
+  final bool bold, italic, code;
+  final String? href;
+}
+
+/// One of Markdown's blocks: h1, h2, h3 or p with spans; ul or ol with items.
+class StudioMarkdownBlock {
+  const StudioMarkdownBlock(this.kind, {this.spans = const [], this.items = const []});
+  final String kind;
+  final List<StudioMarkdownSpan> spans;
+  final List<List<StudioMarkdownSpan>> items;
+}
+
+final _studioMarkdownInline = RegExp(r'\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)');
+
+/// A line's spans (fluxMarkdown.ts's markdownSpans).
+List<StudioMarkdownSpan> studioMarkdownSpans(String line) {
+  final spans = <StudioMarkdownSpan>[];
+  var at = 0;
+  for (final match in _studioMarkdownInline.allMatches(line)) {
+    if (match.start > at) spans.add(StudioMarkdownSpan(line.substring(at, match.start)));
+    if (match[1] != null) {
+      spans.add(StudioMarkdownSpan(match[1]!, bold: true));
+    } else if (match[2] != null) {
+      spans.add(StudioMarkdownSpan(match[2]!, italic: true));
+    } else if (match[3] != null) {
+      spans.add(StudioMarkdownSpan(match[3]!, italic: true));
+    } else if (match[4] != null) {
+      spans.add(StudioMarkdownSpan(match[4]!, code: true));
+    } else {
+      spans.add(StudioMarkdownSpan(match[5]!, href: match[6]));
+    }
+    at = match.end;
+  }
+  if (at < line.length) spans.add(StudioMarkdownSpan(line.substring(at)));
+  return spans;
+}
+
+/// Markdown's blocks, in order (fluxMarkdown.ts's markdownBlocks).
+List<StudioMarkdownBlock> studioMarkdownBlocks(String source) {
+  final blocks = <StudioMarkdownBlock>[];
+  var paragraph = <String>[];
+  void flush() {
+    if (paragraph.isNotEmpty) blocks.add(StudioMarkdownBlock('p', spans: studioMarkdownSpans(paragraph.join(' '))));
+    paragraph = [];
+  }
+  final headingLine = RegExp(r'^(#{1,3})\s+(.*)$');
+  final bulletLine = RegExp(r'^[-*]\s+(.*)$');
+  final numberedLine = RegExp(r'^\d+[.)]\s+(.*)$');
+  for (final raw in source.replaceAll('\r\n', '\n').split('\n')) {
+    final line = raw.trim();
+    final heading = headingLine.firstMatch(line);
+    final bullet = bulletLine.firstMatch(line);
+    final numbered = numberedLine.firstMatch(line);
+    if (line.isEmpty) {
+      flush();
+    } else if (heading != null) {
+      flush();
+      blocks.add(StudioMarkdownBlock('h' + heading[1]!.length.toString(), spans: studioMarkdownSpans(heading[2]!)));
+    } else if (bullet != null || numbered != null) {
+      flush();
+      final kind = bullet != null ? 'ul' : 'ol';
+      final item = studioMarkdownSpans((bullet ?? numbered)![1]!);
+      if (blocks.isNotEmpty && blocks.last.kind == kind) {
+        blocks.last.items.add(item);
+      } else {
+        blocks.add(StudioMarkdownBlock(kind, items: [item]));
+      }
+    } else {
+      paragraph.add(line);
+    }
+  }
+  flush();
+  return blocks;
+}
+
+/// Markdown: headings, lists and paragraphs, with bold, italic, code and links.
+class StudioMarkdown extends StatelessWidget {
+  const StudioMarkdown({super.key, required this.text, this.color});
+  final String text;
+  final Color? color;
+
+  InlineSpan _span(BuildContext context, StudioMarkdownSpan span, TextStyle base) {
+    final href = span.href;
+    if (href != null) {
+      final outside = RegExp(r'^[a-z][a-z0-9+.-]*:', caseSensitive: false).hasMatch(href);
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.baseline,
+        baseline: TextBaseline.alphabetic,
+        child: InkWell(
+          onTap: () => outside ? studioOpenUrl(context, href) : studioNavigate(context, href),
+          child: Text(span.text, style: base.copyWith(color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline)),
+        ),
+      );
+    }
+    return TextSpan(
+      text: span.text,
+      style: base.copyWith(
+        fontWeight: span.bold ? FontWeight.w700 : null,
+        fontStyle: span.italic ? FontStyle.italic : null,
+        fontFamily: span.code ? 'monospace' : null,
+        backgroundColor: span.code ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08) : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = TextStyle(fontSize: 14, height: 1.5, color: color ?? studioColor(context, 'text'));
+    Widget line(List<StudioMarkdownSpan> spans, TextStyle style) =>
+        Text.rich(TextSpan(children: [for (final span in spans) _span(context, span, style)]));
+    final children = <Widget>[];
+    for (final block in studioMarkdownBlocks(text)) {
+      switch (block.kind) {
+        case 'h1':
+        case 'h2':
+        case 'h3':
+          final size = const {'h1': 24.0, 'h2': 20.0, 'h3': 17.0}[block.kind]!;
+          children.add(Semantics(header: true, child: line(block.spans, base.copyWith(fontSize: size, fontWeight: FontWeight.w700, height: 1.3))));
+        case 'ul':
+        case 'ol':
+          for (var i = 0; i < block.items.length; i++) {
+            children.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 22, child: Text(block.kind == 'ul' ? '•' : (i + 1).toString() + '.', style: base)),
+              Expanded(child: line(block.items[i], base)),
+            ]));
+          }
+        default:
+          children.add(line(block.spans, base));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 8), children[i]],
+      ],
+    );
+  }
+}
+
+/// Chart: values as bars (or a line), each under its label.
+class StudioChart extends StatelessWidget {
+  const StudioChart({super.key, required this.values, this.labels, this.type = 'bar', this.color, this.height = 180, this.label});
+  final dynamic values, labels;
+  final String type;
+  final Color? color;
+  final num height;
+  final String? label;
+  @override
+  Widget build(BuildContext context) {
+    final numbers = values is List ? [for (final value in values as List) value is num ? value.toDouble() : 0.0] : <double>[];
+    final names = labels is List ? [for (final name in labels as List) studioText(name)] : <String>[];
+    final paint = color ?? Theme.of(context).colorScheme.primary;
+    final said = [for (var i = 0; i < numbers.length; i++) (i < names.length ? names[i] + ': ' : '') + studioText(numbers[i])].join(', ');
+    final chart = Column(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+        height: height.toDouble(),
+        width: double.infinity,
+        child: CustomPaint(painter: _StudioChartPainter(numbers, type == 'line', paint, Theme.of(context).colorScheme.outlineVariant)),
+      ),
+      if (names.isNotEmpty)
+        Row(children: [
+          for (var i = 0; i < numbers.length; i++)
+            Expanded(
+              child: Text(i < names.length ? names[i] : '', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: studioColor(context, 'textMuted'))),
+            ),
+        ]),
+    ]);
+    return Semantics(
+      label: label ?? 'Chart',
+      value: said,
+      child: ExcludeSemantics(
+        child: LayoutBuilder(builder: (context, constraints) => constraints.hasBoundedWidth ? chart : SizedBox(width: 320, child: chart)),
+      ),
+    );
+  }
+}
+
+class _StudioChartPainter extends CustomPainter {
+  _StudioChartPainter(this.values, this.line, this.color, this.grid);
+  final List<double> values;
+  final bool line;
+  final Color color, grid;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final top = values.fold<double>(0, math.max);
+    final most = top > 0 ? top : 1.0;
+    final slot = size.width / values.length;
+    canvas.drawLine(Offset(0, size.height), Offset(size.width, size.height), Paint()..color = grid);
+    double y(double value) => size.height - (value.clamp(0, most) / most) * (size.height - 8);
+    if (line) {
+      final path = Path();
+      for (var i = 0; i < values.length; i++) {
+        final point = Offset(slot * i + slot / 2, y(values[i]));
+        if (i == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2.5);
+      for (var i = 0; i < values.length; i++) {
+        canvas.drawCircle(Offset(slot * i + slot / 2, y(values[i])), 3.5, Paint()..color = color);
+      }
+      return;
+    }
+    for (var i = 0; i < values.length; i++) {
+      final width = slot * 0.6;
+      final left = slot * i + (slot - width) / 2;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(Rect.fromLTRB(left, y(values[i]), left + width, size.height),
+            topLeft: const Radius.circular(4), topRight: const Radius.circular(4)),
+        Paint()..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StudioChartPainter old) => old.values != values || old.line != line || old.color != color;
+}
+
+/// Dialog: its child over the page while open is true. Tapping outside or
+/// the close button runs onClose (dismissible: false keeps it until the page
+/// closes it).
+class StudioDialog extends StatefulWidget {
+  const StudioDialog({super.key, required this.open, required this.child, this.title, this.onClose, this.dismissible = true});
+  final bool open, dismissible;
+  final String? title;
+  final StudioAction? onClose;
+  final Widget child;
+  @override
+  State<StudioDialog> createState() => _StudioDialogState();
+}
+
+class _StudioDialogState extends State<StudioDialog> {
+  final _portal = OverlayPortalController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.open) WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  @override
+  void didUpdateWidget(covariant StudioDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    if (widget.open && !_portal.isShowing) _portal.show();
+    if (!widget.open && _portal.isShowing) _portal.hide();
+  }
+
+  void _close() => widget.onClose?.call(<String, dynamic>{});
+
+  @override
+  Widget build(BuildContext context) => OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (overlayContext) {
+          final title = widget.title;
+          return Stack(children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: widget.dismissible ? _close : null,
+                child: const ColoredBox(color: Color(0x80000000)),
+              ),
+            ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Material(
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: Semantics(
+                      scopesRoute: true,
+                      namesRoute: true,
+                      label: title,
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (title != null || widget.dismissible)
+                            Row(children: [
+                              Expanded(
+                                child: Text(title ?? '', style: Theme.of(overlayContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                              ),
+                              if (widget.dismissible) IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: _close),
+                            ]),
+                          Flexible(child: SingleChildScrollView(child: widget.child)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]);
+        },
+        child: const SizedBox.shrink(),
+      );
+}
+
+/// One of a Menu's items.
+class StudioMenuEntry {
+  const StudioMenuEntry({required this.label, required this.onTap, this.enabled = true});
+  final String label;
+  final VoidCallback onTap;
+  final bool enabled;
+}
+
+/// Menu: a button that opens a short list of actions.
+class StudioMenu extends StatelessWidget {
+  const StudioMenu({super.key, required this.label, required this.items});
+  final String label;
+  final List<StudioMenuEntry> items;
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+        menuChildren: [
+          for (final item in items) MenuItemButton(onPressed: item.enabled ? item.onTap : null, child: Text(item.label)),
+        ],
+        builder: (context, controller, _) => OutlinedButton.icon(
+          onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+          icon: const Icon(Icons.expand_more, size: 18),
+          label: Text(label),
+        ),
+      );
+}
+
+/// Table: headers over rows, each row a list of values shown as text. Wider
+/// than the page, it scrolls sideways.
+class StudioTable extends StatelessWidget {
+  const StudioTable({super.key, this.headers, required this.rows, this.striped = false});
+  final dynamic headers, rows;
+  final bool striped;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final heads = headers is List ? [for (final head in headers as List) studioText(head)] : <String>[];
+    final body = rows is List ? [for (final row in rows as List) row is List ? [for (final cell in row) studioText(cell)] : [studioText(row)]] : <List<String>>[];
+    final width = [heads.length, for (final row in body) row.length].fold<int>(0, math.max);
+    if (width == 0) return const SizedBox.shrink();
+    List<String> padded(List<String> cells) => [...cells, for (var i = cells.length; i < width; i++) ''];
+    Widget cell(String text, {bool head = false}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text(text, style: TextStyle(fontSize: 13, fontWeight: head ? FontWeight.w600 : FontWeight.w400)),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Table(
+        defaultColumnWidth: const IntrinsicColumnWidth(),
+        border: TableBorder(horizontalInside: BorderSide(color: scheme.outlineVariant)),
+        children: [
+          if (heads.isNotEmpty)
+            TableRow(
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outline))),
+              children: [for (final head in padded(heads)) Semantics(header: true, child: cell(head, head: true))],
+            ),
+          for (var i = 0; i < body.length; i++)
+            TableRow(
+              decoration: striped && i.isOdd ? BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.04)) : null,
+              children: [for (final text in padded(body[i])) cell(text)],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Progress: a bar filled to value (0 to 1), or moving while it's unknown.
+class StudioProgress extends StatelessWidget {
+  const StudioProgress({super.key, this.value, this.color, this.label});
+  final dynamic value;
+  final Color? color;
+  final String? label;
+  @override
+  Widget build(BuildContext context) {
+    final known = value is num;
+    return Semantics(
+      label: label,
+      value: known ? ((value as num).clamp(0, 1) * 100).round().toString() + '%' : null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: LinearProgressIndicator(
+          value: known ? (value as num).clamp(0, 1).toDouble() : null,
+          minHeight: 6,
+          color: color ?? Theme.of(context).colorScheme.primary,
+          backgroundColor: (color ?? Theme.of(context).colorScheme.primary).withValues(alpha: 0.15),
+        ),
+      ),
+    );
+  }
+}
+
+/// Spinner: something's on its way.
+class StudioSpinner extends StatelessWidget {
+  const StudioSpinner({super.key, this.size = 24, this.color, this.label});
+  final num size;
+  final Color? color;
+  final String? label;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: label ?? 'Loading',
+        child: SizedBox(
+          width: size.toDouble(),
+          height: size.toDouble(),
+          child: CircularProgressIndicator(strokeWidth: (size / 10).clamp(1.5, 4).toDouble(), color: color ?? Theme.of(context).colorScheme.primary),
+        ),
+      );
+}
+
+/// Skeleton: where something will be, while it loads.
+class StudioSkeletonShape extends StatelessWidget {
+  const StudioSkeletonShape({super.key, this.width, this.height = 16, this.radius = 6});
+  final num? width;
+  final num height, radius;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: width?.toDouble(),
+        height: height.toDouble(),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(radius.toDouble()),
+        ),
+      );
+}
+
+/// Avatar: a picture in a circle, or the initials of a name without one.
+class StudioAvatar extends StatelessWidget {
+  const StudioAvatar({super.key, this.src = '', this.name = '', this.size = 40});
+  final String src, name;
+  final num size;
+  @override
+  Widget build(BuildContext context) {
+    final words = name.trim().split(RegExp(r'[ ]+')).where((word) => word.isNotEmpty).toList();
+    final initials = words.take(2).map((word) => word.substring(0, 1).toUpperCase()).join();
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: name.isEmpty ? null : name,
+      image: true,
+      child: CircleAvatar(
+        radius: size / 2,
+        backgroundColor: scheme.primary.withValues(alpha: 0.15),
+        foregroundImage: src.isEmpty ? null : NetworkImage(src),
+        child: Text(initials, style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600, fontSize: size * 0.4)),
+      ),
+    );
+  }
+}
+
+/// Link: words that go to a page (a path or a Route) or an address
+/// (https:, mailto:, tel:).
+class StudioLink extends StatelessWidget {
+  const StudioLink({super.key, required this.label, required this.to, this.color});
+  final String label;
+  final dynamic to;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) {
+    final address = to is String ? to as String : '';
+    final outside = RegExp(r'^[a-z][a-z0-9+.-]*:', caseSensitive: false).hasMatch(address);
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: () => outside ? studioOpenUrl(context, address) : studioNavigate(context, to),
+        child: Text(label, style: TextStyle(color: color ?? Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline)),
+      ),
+    );
+  }
+}
+
+/// A Box with hover:, pressed: or focused: styles: its builder is run again
+/// with {'hovered', 'pressed', 'focused'} as they change.
+class StudioStates extends StatefulWidget {
+  const StudioStates({super.key, required this.builder});
+  final Widget Function(BuildContext context, Map<String, dynamic> states) builder;
+  @override
+  State<StudioStates> createState() => _StudioStatesState();
+}
+
+class _StudioStatesState extends State<StudioStates> {
+  bool _hovered = false, _pressed = false, _focused = false;
+  void _set(VoidCallback change) => setState(change);
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) => _set(() => _focused = focused),
+        child: MouseRegion(
+          onEnter: (_) => _set(() => _hovered = true),
+          onExit: (_) => _set(() {
+            _hovered = false;
+            _pressed = false;
+          }),
+          child: Listener(
+            onPointerDown: (_) => _set(() => _pressed = true),
+            onPointerUp: (_) => _set(() => _pressed = false),
+            onPointerCancel: (_) => _set(() => _pressed = false),
+            child: widget.builder(context, <String, dynamic>{'hovered': _hovered, 'pressed': _pressed, 'focused': _focused}),
+          ),
+        ),
+      );
+}
+
+/// A Box's events: onHover (event.value true as the pointer comes over it,
+/// false as it leaves), onLongPress, and onAppear (once, when it first
+/// comes on screen).
+class StudioEvents extends StatefulWidget {
+  const StudioEvents({super.key, required this.child, this.onHover, this.onLongPress, this.onAppear});
+  final Widget child;
+  final StudioAction? onHover, onLongPress, onAppear;
+  @override
+  State<StudioEvents> createState() => _StudioEventsState();
+}
+
+class _StudioEventsState extends State<StudioEvents> {
+  bool _appeared = false;
+  ScrollPosition? _position;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.onAppear == null || _appeared) return;
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _position) {
+      _position?.removeListener(_check);
+      _position = position?..addListener(_check);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  /// Whether any of it is on screen yet: then onAppear, once.
+  void _check() {
+    if (!mounted || _appeared) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero);
+    final screen = MediaQuery.sizeOf(context);
+    if (top.dy > screen.height || top.dy + box.size.height < 0 || top.dx > screen.width || top.dx + box.size.width < 0) return;
+    _appeared = true;
+    _position?.removeListener(_check);
+    widget.onAppear?.call(<String, dynamic>{});
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var body = widget.child;
+    final hover = widget.onHover, press = widget.onLongPress;
+    if (press != null) body = GestureDetector(onLongPress: () => press(<String, dynamic>{}), child: body);
+    if (hover != null) {
+      body = MouseRegion(
+        onEnter: (_) => hover(<String, dynamic>{'value': true}),
+        onExit: (_) => hover(<String, dynamic>{'value': false}),
+        child: body,
+      );
+    }
+    return body;
+  }
+}
+
+/// A ScrollView's onScrollEnd: once each time it's scrolled to its end.
+class StudioScrollEnd extends StatefulWidget {
+  const StudioScrollEnd({super.key, required this.onEnd, required this.child});
+  final StudioAction onEnd;
+  final Widget child;
+  @override
+  State<StudioScrollEnd> createState() => _StudioScrollEndState();
+}
+
+class _StudioScrollEndState extends State<StudioScrollEnd> {
+  bool _atEnd = false;
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          final near = notification.metrics.extentAfter < 40;
+          if (near && !_atEnd) widget.onEnd(<String, dynamic>{});
+          _atEnd = near;
+          return false;
+        },
+        child: widget.child,
+      );
+}
+
+/// Redirect: somewhere else instead, while when is true, in the page's
+/// place (Back doesn't return to it). Draws nothing.
+class StudioRedirect extends StatefulWidget {
+  const StudioRedirect({super.key, required this.to, this.when = true});
+  final dynamic to;
+  final bool when;
+  @override
+  State<StudioRedirect> createState() => _StudioRedirectState();
+}
+
+class _StudioRedirectState extends State<StudioRedirect> {
+  bool _sent = false;
+  @override
+  void didUpdateWidget(covariant StudioRedirect oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.when) _sent = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.when && !_sent) {
+      _sent = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // In the page's place: a navigation that replaces.
+        _studioNavigating = true;
+        studioNavigate(context, widget.to);
+      });
+    }
+    return const SizedBox.shrink();
+  }
+}
+
+/// Every: onTick every so many seconds while it's on screen. Draws nothing.
+class StudioEvery extends StatefulWidget {
+  const StudioEvery({super.key, required this.seconds, required this.onTick});
+  final num seconds;
+  final StudioAction onTick;
+  @override
+  State<StudioEvery> createState() => _StudioEveryState();
+}
+
+class _StudioEveryState extends State<StudioEvery> {
+  Timer? _timer;
+  @override
+  void initState() {
+    super.initState();
+    final ms = (widget.seconds.clamp(1, 86400) * 1000).round();
+    _timer = Timer.periodic(Duration(milliseconds: ms), (_) => widget.onTick(<String, dynamic>{}));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Shortcut: onPress when its keys are pressed ("ctrl+k", "shift+/",
+/// "escape"), while it's on screen. ctrl is also the Mac's command key.
+/// Typing in a field doesn't count unless ctrl, alt or meta is held.
+class StudioShortcut extends StatefulWidget {
+  const StudioShortcut({super.key, required this.keys, required this.onPress, this.child});
+  final String keys;
+  final StudioAction onPress;
+  final Widget? child;
+  @override
+  State<StudioShortcut> createState() => _StudioShortcutState();
+}
+
+class _StudioShortcutState extends State<StudioShortcut> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handle);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handle);
+    super.dispose();
+  }
+
+  bool _handle(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final parts = widget.keys.toLowerCase().split('+').map((part) => part.trim()).toList();
+    final key = parts.isEmpty ? '' : parts.removeLast();
+    final keyboard = HardwareKeyboard.instance;
+    final ctrl = keyboard.isControlPressed || keyboard.isMetaPressed;
+    if (parts.contains('ctrl') != ctrl || parts.contains('alt') != keyboard.isAltPressed || parts.contains('shift') != keyboard.isShiftPressed) return false;
+    final typing = FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+    if (typing && !ctrl && !keyboard.isAltPressed) return false;
+    final label = event.logicalKey.keyLabel.toLowerCase();
+    final named = const {'esc': 'escape', 'return': 'enter', 'space': ' '}[key] ?? key;
+    if (label != named && !(named == 'escape' && event.logicalKey == LogicalKeyboardKey.escape) && !(named == 'enter' && event.logicalKey == LogicalKeyboardKey.enter)) return false;
+    widget.onPress(<String, dynamic>{});
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child ?? const SizedBox.shrink();
+}
+
 class StudioTap extends StatelessWidget implements StudioFill, StudioCapped {
   const StudioTap({super.key, required this.onTap, required this.child, this.fill = false, this.label, this.maxWidth});
   @override
@@ -2304,7 +3590,7 @@ class StudioTextInput extends StatefulWidget {
     this.rows, this.maxLength, this.semanticLabel,
     this.background, this.color, this.border, this.radius, this.padding,
     this.fontSize, this.labelColor, this.helperColor, this.placeholderColor,
-    this.focusColor, this.required = false, this.min, this.max, this.minLength});
+    this.focusColor, this.required = false, this.min, this.max, this.minLength, this.step});
   final dynamic value;
   final bool controlled;
   final String? label, hint, helper, semanticLabel;
@@ -2312,6 +3598,8 @@ class StudioTextInput extends StatefulWidget {
   final String name, type;
   final int? rows, maxLength, minLength;
   final num? min, max;
+  /// A Slider's (type range): the steps it moves in.
+  final num? step;
   final StudioAction? onChanged, onSubmitted;
   final Color? background, color, labelColor, helperColor, placeholderColor, focusColor;
   final BoxBorder? border;
@@ -2363,7 +3651,7 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
   }
   /// Like the preview: a number field reports a number, or null when empty.
   Map<String, dynamic> event(String value) => {'input': {
-    'value': widget.type == 'number' ? num.tryParse(value) : value,
+    'value': widget.type == 'number' || widget.type == 'range' ? num.tryParse(value) : value,
     'name': widget.name,
   }};
   /// Tells the form around it (if any) this field's value, under its name.
@@ -2389,8 +3677,75 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
     if (error != null) validate();
     widget.onChanged?.call(event(value));
   }
+  /// A date or time field: the platform's picker, the answer as ISO text
+  /// ('2026-11-22', '09:30').
+  Future<void> _pick() async {
+    final now = DateTime.now();
+    String? picked;
+    if (widget.type == 'date') {
+      final given = DateTime.tryParse(controller.text);
+      final day = await showDatePicker(context: context, initialDate: given ?? now, firstDate: DateTime(1900), lastDate: DateTime(2200));
+      if (day != null) {
+        picked = day.year.toString().padLeft(4, '0') + '-' + day.month.toString().padLeft(2, '0') + '-' + day.day.toString().padLeft(2, '0');
+      }
+    } else {
+      final parts = controller.text.split(':');
+      final given = parts.length >= 2
+          ? TimeOfDay(hour: int.tryParse(parts[0]) ?? now.hour, minute: int.tryParse(parts[1]) ?? now.minute)
+          : TimeOfDay.fromDateTime(now);
+      final time = await showTimePicker(context: context, initialTime: given);
+      if (time != null) picked = time.hour.toString().padLeft(2, '0') + ':' + time.minute.toString().padLeft(2, '0');
+    }
+    final value = picked;
+    if (value == null || !mounted) return;
+    setState(() => controller.text = value);
+    changed(value);
+  }
+
+  /// A Slider: a number between min and max (0 and 100 without them).
+  Widget _range(BuildContext context) {
+    final low = (widget.min ?? 0).toDouble(), high = (widget.max ?? 100).toDouble();
+    final current = (num.tryParse(controller.text) ?? low).toDouble().clamp(low, high);
+    final step = widget.step;
+    final divisions = step != null && step > 0 && high > low ? ((high - low) / step).round().clamp(1, 1000) : null;
+    final whole = step == null || step % 1 == 0;
+    final label = widget.label != null && widget.label!.isNotEmpty ? widget.label : null;
+    final slider = Slider(
+      value: current,
+      min: low,
+      max: high > low ? high : low + 1,
+      divisions: divisions,
+      label: studioText(whole ? current.round() : current),
+      activeColor: widget.focusColor,
+      onChanged: widget.enabled
+          ? (value) {
+              final text = studioText(whole ? value.round() : value);
+              setState(() => controller.text = text);
+              changed(text);
+            }
+          : null,
+    );
+    final semantic = widget.semanticLabel ?? label;
+    final body = semantic == null ? slider : Semantics(label: semantic, child: slider);
+    final labelled = label == null && widget.helper == null
+        ? body
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if (label != null)
+              Text(label, style: studioFont(fontSize: widget.fontSize ?? 13, fontWeight: FontWeight.w500,
+                  color: widget.labelColor ?? studioColor(context, 'text'))),
+            body,
+            if (widget.helper != null)
+              Text(widget.helper!, style: studioFont(fontSize: 11, color: widget.helperColor ?? studioColor(context, 'textMuted'))),
+          ]);
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.hasBoundedWidth ? labelled : SizedBox(width: 240, child: labelled),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.type == 'range') return _range(context);
+    final picking = widget.type == 'date' || widget.type == 'time';
     final theme = Theme.of(context);
     final given = widget.border;
     // The preview's field: 13px text, 11px x 12px padding, a 9px radius, a 1px
@@ -2409,6 +3764,8 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
     final field = TextField(
       controller: controller,
       enabled: widget.enabled,
+      readOnly: picking,
+      onTap: picking ? _pick : null,
       obscureText: widget.type == 'password',
       keyboardType: const {
         'email': TextInputType.emailAddress, 'number': TextInputType.numberWithOptions(decimal: true),
@@ -2430,7 +3787,7 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
         errorText: error,
         errorStyle: studioFont(fontSize: 11, color: studioColor(context, 'danger')),
         prefixIcon: widget.search ? const Icon(Icons.search) : null,
-        suffixIcon: clear,
+        suffixIcon: clear ?? (picking ? Icon(widget.type == 'date' ? Icons.calendar_today : Icons.schedule, size: 18) : null),
         border: outline(side),
         enabledBorder: outline(side),
         disabledBorder: outline(side),
@@ -2564,6 +3921,65 @@ Future<Map<String, dynamic>?> _studioWholeProduct(dynamic id) async {
 /// its server (GET /studio-data/<page>/<name>), which holds the key.
 String studioSiteUrl = '';
 
+/// A Request action, sent through the website's server
+/// (POST /studio-request/<id>) as the website sends it: the address, method
+/// and any secret stay there; the app gives only its values. onSuccess gets
+/// the answer as event['value']; onError event['error'] and event['status']
+/// (without one, the failure is a notice).
+void studioRequest(BuildContext context, String id, Map<String, dynamic> params, dynamic body,
+    void Function(Map<String, dynamic>)? onSuccess, void Function(Map<String, dynamic>)? onError,
+    Map<String, dynamic> event) {
+  void failed(String message, int status, [dynamic value]) {
+    if (onError != null) {
+      onError({...event, 'error': message, 'status': status, 'value': value});
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(studioSnackBar(context, message));
+    }
+  }
+  if (studioSiteUrl.isEmpty) {
+    failed("This app doesn't know its website's address, so it can't send this.", 0);
+    return;
+  }
+  final values = <String, String>{
+    for (final entry in params.entries) entry.key: entry.value == null ? '' : studioText(entry.value),
+  };
+  http
+      .post(Uri.parse(studioSiteUrl + '/studio-request/' + Uri.encodeComponent(id)),
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: jsonEncode({'params': values, 'body': body}))
+      .timeout(const Duration(seconds: 20))
+      .then((response) {
+    dynamic answer;
+    try {
+      answer = jsonDecode(response.body);
+    } catch (_) {
+      answer = null;
+    }
+    final status = answer is Map && answer['status'] is num ? (answer['status'] as num).toInt() : response.statusCode;
+    final value = answer is Map ? answer['value'] : null;
+    if (response.statusCode < 400 && status > 0 && status < 400) {
+      onSuccess?.call({...event, 'value': value, 'status': status});
+      return;
+    }
+    failed(_studioFailureText(value) ?? (status > 0 ? 'The request failed ($status).' : "The request couldn't be sent."), status, value);
+  }).catchError((_) {
+    failed("The request couldn't be sent.", 0);
+  });
+}
+
+/// An API's own words for what went wrong, when it gives them.
+String? _studioFailureText(dynamic value) {
+  if (value is String && value.trim().isNotEmpty && value.length < 300) return value.trim();
+  if (value is Map) {
+    for (final key in ['error', 'message', 'detail']) {
+      final found = value[key];
+      if (found is String && found.trim().isNotEmpty) return found.trim();
+      if (found is Map && found['message'] is String) return found['message'] as String;
+    }
+  }
+  return null;
+}
+
 /// Where one of an import's parameters comes from (the page's Data settings):
 /// route (a path param), query (a query string key), value, import (a path
 /// into an earlier import) or store (the app's store).
@@ -2589,7 +4005,13 @@ class StudioImport {
     this.params = const [],
     this.auth = false,
     this.client = '',
+    this.poll = 0,
+    this.pages,
   });
+  /// A list the API sends a page at a time (LoadMore asks for the next).
+  final StudioPages? pages;
+  /// Seconds between asking for it again while the page is open (0: never).
+  final int poll;
   final String name, path, url, select;
   /// The customer's own (Client.cart(), …): never fetched, the storefront's
   /// state as it is (studioClient), for an import after it to read.
@@ -2604,6 +4026,36 @@ class StudioImport {
   /// The {params} its address needs: without one it isn't fetched.
   Iterable<String> get required =>
       RegExp(r'\{([A-Za-z_][A-Za-z0-9_-]*)\}').allMatches(path.isNotEmpty ? path : url).map((match) => match[1]!);
+}
+
+/// How an API pages a list (Pages(...) in a page's data): by number, param
+/// counting up from start until a page has fewer than size items (or none);
+/// or by cursor, when next is set: the first page asked without param, each
+/// next with the answer's value at next, until there's none.
+class StudioPages {
+  const StudioPages(this.param, {this.start = 1, this.size = 0, this.next = ''});
+  final String param;
+  final int start, size;
+  final String next;
+}
+
+/// Nothing in it: null, an empty list or empty text (imports.dish.empty). A
+/// record is never empty, as on the website (it's sent only what's read of it).
+bool studioEmptyValue(dynamic value) {
+  if (value == null) return true;
+  if (value is String) return value.isEmpty;
+  if (value is Iterable) return value.isEmpty;
+  return false;
+}
+
+/// LoadMore: a paged import's next page, added to its end (StudioPageData).
+void studioLoadMore(BuildContext context, String name) {
+  context.findAncestorStateOfType<_StudioPageDataState>()?.loadMore(name);
+}
+
+/// Refetch: one of the page's imports asked for again (StudioPageData).
+void studioRefetch(BuildContext context, String name) {
+  context.findAncestorStateOfType<_StudioPageDataState>()?.refetch(name);
 }
 
 /// A page's imports, as its Flux reads them (studioAmbient), by name.
@@ -2644,9 +4096,11 @@ Map<String, dynamic>? studioImported(Map<String, dynamic>? data) {
 /// another's), and hands them to it by name. The page is drawn at once and
 /// again as each arrives; one that fails is left out.
 class StudioPageData extends StatefulWidget {
-  const StudioPageData({super.key, required this.page, required this.imports, required this.child});
+  const StudioPageData({super.key, required this.page, required this.imports, this.options = const {}, required this.child});
   final String page;
   final List<StudioImport> imports;
+  /// A component's options, for what it fetches itself (options.sku).
+  final Map<String, dynamic> options;
   final Widget child;
 
   @override
@@ -2657,6 +4111,25 @@ class _StudioPageDataState extends State<StudioPageData> {
   Map<String, dynamic> data = const {};
   String? loaded;
   bool loading = true;
+
+  /// poll: each import asked for again that often while the page is open.
+  final List<Timer> _polls = [];
+
+  @override
+  void initState() {
+    super.initState();
+    for (final item in widget.imports) {
+      if (item.poll > 0) _polls.add(Timer.periodic(Duration(seconds: item.poll), (_) => refetch(item.name)));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _polls) {
+      timer.cancel();
+    }
+    super.dispose();
+  }
 
   /// The app's store: the one it's built for, or the one the customer chose.
   String? get _store {
@@ -2675,50 +4148,192 @@ class _StudioPageDataState extends State<StudioPageData> {
     // The search params the Navigate that opened it gave (its route's arguments).
     final arguments = ModalRoute.of(context)?.settings.arguments;
     _search = arguments is Map ? Map<String, dynamic>.from(arguments) : const {};
-    final key = params.toString() + _search.toString() + (byStore ? '@' + (_store ?? '') : '');
+    // Imports sent with the project's own sign-in's token are asked again as it changes.
+    final signedIn = studioAccount != null && widget.imports.any((item) => item.auth);
+    if (signedIn) context.dependOnInheritedWidgetOfExactType<StudioAccountScope>();
+    final key = params.toString() + _search.toString() + (byStore ? '@' + (_store ?? '') : '') + (signedIn ? '#' + (studioAccount?.token ?? '') : '');
     if (key == loaded) return;
     loaded = key;
     _load(params, key);
   }
 
   Map<String, dynamic> _search = const {};
+  Map<String, dynamic> _routeParams = const {};
+
+  /// A component given other options asks again for what reads them.
+  @override
+  void didUpdateWidget(covariant StudioPageData oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final reads = widget.imports.expand((item) => item.params).where((param) => param.from == 'option').map((param) => param.value);
+    if (reads.any((name) => studioText(widget.options[name]) != studioText(oldWidget.options[name]))) {
+      final key = (loaded ?? '') + '~' + reads.map((name) => studioText(widget.options[name])).join(',');
+      loaded = key;
+      _load(_routeParams, key);
+    }
+  }
+
+  /// Where each import is, as the page reads it (imports.dish): loading,
+  /// error (why it failed, or null) and empty.
+  final Map<String, Map<String, dynamic>> _status = {};
+
+  void _mark(String name, {bool loading = false, String? error, dynamic value}) {
+    final paging = _paging[name];
+    _status[name] = {
+      'loading': loading,
+      'error': error,
+      'empty': error != null || studioEmptyValue(value),
+      'more': error == null && paging?['next'] != null,
+      'loadingMore': paging?['loadingMore'] == true,
+    };
+  }
+
+  /// Each paged import's next page (its param's value, or null when there's
+  /// none) and whether it's being fetched.
+  final Map<String, Map<String, dynamic>> _paging = {};
+
+  /// One page of a paged import: its items; where the next one is, in _paging.
+  Future<List<dynamic>> _page(StudioImport item, Map<String, String> values, String? at) async {
+    final pages = item.pages!;
+    final dynamic body = await _fetch(item, {...values, if (at != null) pages.param: at}, whole: true);
+    // The website's server sends a paged import as {items, next}.
+    final dynamic items = item.viaSite
+        ? (body is Map ? body['items'] : null)
+        : item.select.isEmpty
+            ? body
+            : studioRead(body, item.select.split('.'));
+    if (items is! List) throw StateError("A page of it isn't a list.");
+    String? following;
+    if (pages.next.isNotEmpty) {
+      final dynamic next = item.viaSite ? (body is Map ? body['next'] : null) : studioRead(body, pages.next.split('.'));
+      if (next != null && studioText(next).isNotEmpty) following = studioText(next);
+    } else if (items.isNotEmpty && (pages.size == 0 || items.length >= pages.size)) {
+      following = ((int.tryParse(at ?? '') ?? pages.start) + 1).toString();
+    }
+    _paging[item.name] = {'next': following, 'loadingMore': false};
+    return items;
+  }
+
+  /// A paged import's first page (or what isn't paged, whole).
+  Future<dynamic> _first(StudioImport item, Map<String, String> values) {
+    final pages = item.pages;
+    if (pages == null) return _fetch(item, values);
+    _paging.remove(item.name);
+    return _page(item, values, pages.next.isEmpty ? pages.start.toString() : null);
+  }
+
+  /// LoadMore: the next page of a paged import, added to its end.
+  Future<void> loadMore(String name) async {
+    final item = widget.imports.where((candidate) => candidate.name == name).firstOrNull;
+    final paging = _paging[name];
+    final String? at = paging?['next'];
+    if (item == null || paging == null || item.pages == null || at == null || paging['loadingMore'] == true) return;
+    final values = _valuesFor(item, data);
+    if (values == null) return;
+    paging['loadingMore'] = true;
+    _mark(name, value: data[name]);
+    setState(() => data = {...data, 'imports': {..._status}});
+    final key = loaded;
+    try {
+      final items = await _page(item, values, at);
+      if (!mounted || loaded != key) return;
+      final dynamic before = data[name];
+      final value = [if (before is List) ...before, ...items];
+      _mark(name, value: value);
+      setState(() => data = {...data, name: value, 'imports': {..._status}});
+    } catch (error) {
+      if (!mounted || loaded != key) return;
+      // The pages so far stay; the next can be asked for again.
+      _paging[name] = {'next': at, 'loadingMore': false};
+      _mark(name, error: _failure(error), value: data[name]);
+      setState(() => data = {...data, 'imports': {..._status}});
+    }
+  }
+
+  /// An import's parameters, from the route, the search params, an earlier
+  /// import (in next) or the app's store; null without what it needs.
+  Map<String, String>? _valuesFor(StudioImport item, Map<String, dynamic> next) {
+    final values = <String, String>{};
+    for (final param in item.params) {
+      final dynamic value = switch (param.from) {
+        'route' => _routeParams[param.value],
+        'query' => _search[param.value] ?? Uri.base.queryParameters[param.value] ?? param.fallback,
+        'import' => studioRead(next, param.value.split('.')),
+        'store' => _store,
+        'option' => widget.options[param.value],
+        _ => param.value,
+      };
+      if (value != null && studioText(value).isNotEmpty) values[param.name] = studioText(value);
+    }
+    return item.required.any((name) => values[name] == null) ? null : values;
+  }
+
+  /// Why an import couldn't be fetched, in words.
+  String _failure(Object error) {
+    if (error is TimeoutException) return 'It took too long to answer.';
+    if (error is StateError) return error.message;
+    return "It couldn't be reached.";
+  }
 
   Future<void> _load(Map<String, dynamic> routeParams, String key) async {
+    _routeParams = routeParams;
     if (!loading) setState(() => loading = true);
     var next = <String, dynamic>{};
     for (final item in widget.imports) {
       if (item.client.isNotEmpty) {
-        next = {...next, item.name: studioClient(context, const {}, item.client)};
+        final value = studioClient(context, const {}, item.client);
+        _mark(item.name, value: value);
+        next = {...next, item.name: value};
         continue;
       }
-      final values = <String, String>{};
-      for (final param in item.params) {
-        final dynamic value = switch (param.from) {
-          'route' => routeParams[param.value],
-          'query' => _search[param.value] ?? Uri.base.queryParameters[param.value] ?? param.fallback,
-          'import' => studioRead(next, param.value.split('.')),
-          'store' => _store,
-          _ => param.value,
-        };
-        if (value != null && studioText(value).isNotEmpty) values[param.name] = studioText(value);
-      }
+      final values = _valuesFor(item, next);
       // Without what it needs (no store chosen yet, say) it isn't asked for.
-      if (item.required.any((name) => values[name] == null)) {
+      if (values == null) {
+        _mark(item.name);
         next = {...next, item.name: null};
         continue;
       }
+      _mark(item.name, loading: true);
       try {
-        next = {...next, item.name: await _fetch(item, values)};
-      } catch (_) {
-        // Left out: the page shows what it can without it.
+        final value = await _first(item, values);
+        _mark(item.name, value: value);
+        next = {...next, item.name: value};
+      } catch (error) {
+        // The page shows what it can without it; imports.<name>.error says why.
+        _mark(item.name, error: _failure(error));
       }
       if (!mounted || loaded != key) return;
-      setState(() => data = next);
+      setState(() => data = {...next, 'imports': {..._status}});
     }
     if (mounted && loaded == key) setState(() => loading = false);
   }
 
-  Future<dynamic> _fetch(StudioImport item, Map<String, String> params) async {
+  /// Refetch: one import asked for again, the rest as they are.
+  Future<void> refetch(String name) async {
+    final item = widget.imports.where((candidate) => candidate.name == name).firstOrNull;
+    if (item == null) return;
+    if (item.client.isNotEmpty) {
+      final value = studioClient(context, const {}, item.client);
+      _mark(name, value: value);
+      setState(() => data = {...data, name: value, 'imports': {..._status}});
+      return;
+    }
+    final values = _valuesFor(item, data);
+    if (values == null) return;
+    _mark(name, loading: true);
+    setState(() => data = {...data, 'imports': {..._status}});
+    final key = loaded;
+    try {
+      final value = await _first(item, values);
+      _mark(name, value: value);
+      if (mounted && loaded == key) setState(() => data = {...data, name: value, 'imports': {..._status}});
+    } catch (error) {
+      _mark(name, error: _failure(error));
+      if (mounted && loaded == key) setState(() => data = {...data, 'imports': {..._status}});
+    }
+  }
+
+  /// One import fetched: the part it selects, or (whole) the answer as it is.
+  Future<dynamic> _fetch(StudioImport item, Map<String, String> params, {bool whole = false}) async {
     final used = <String>{};
     String fill(String template) => template.replaceAllMapped(RegExp(r'\{([A-Za-z_][A-Za-z0-9_-]*)\}'), (match) {
           used.add(match[1]!);
@@ -2740,17 +4355,35 @@ class _StudioPageDataState extends State<StudioPageData> {
     }
     final headers = <String, String>{'Accept': 'application/json'};
     if (item.auth) {
-      final token = Storefront.instance.session?.token;
+      // The project's own sign-in's token, or the shop customer's session.
+      final account = studioAccount;
+      final token = account != null ? account.token : Storefront.instance.session?.token;
       if (token == null || token.isEmpty) return null;
       headers['Authorization'] = 'Bearer ' + token;
     }
     final response = await http.get(address, headers: headers).timeout(const Duration(seconds: 10));
-    if (response.statusCode < 200 || response.statusCode >= 300) throw StateError('import failed: ' + response.statusCode.toString());
+    if (response.statusCode < 200 || response.statusCode >= 300) throw StateError('The data source answered ' + response.statusCode.toString() + '.');
     final dynamic body = jsonDecode(response.body);
     // The website's server has already picked out the selection.
-    return item.viaSite || item.select.isEmpty ? body : studioRead(body, item.select.split('.'));
+    return whole || item.viaSite || item.select.isEmpty ? body : studioRead(body, item.select.split('.'));
   }
 
   @override
-  Widget build(BuildContext context) => StudioPageDataScope(data: data, loading: loading, child: widget.child);
+  Widget build(BuildContext context) {
+    // A component's own data over its page's: what it's given to draw (a
+    // layout's child) still reads the page's.
+    final around = context.dependOnInheritedWidgetOfExactType<StudioPageDataScope>();
+    if (around == null) return StudioPageDataScope(data: data, loading: loading, child: widget.child);
+    final aroundImports = around.data['imports'];
+    final ownImports = data['imports'];
+    return StudioPageDataScope(
+      data: {
+        ...around.data,
+        ...data,
+        'imports': {if (aroundImports is Map) ...aroundImports, if (ownImports is Map) ...ownImports},
+      },
+      loading: loading || around.loading,
+      child: widget.child,
+    );
+  }
 }

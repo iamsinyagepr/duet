@@ -109,8 +109,100 @@ func stemOf(path string) string {
 var (
 	namespaceImport = regexp.MustCompile(`import\s+(?:type\s+)?\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s+"(?:\.\.?/)+studio/([\w.]+)"`)
 	namedImport     = regexp.MustCompile(`import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"(?:\.\.?/)+studio/([\w.]+)"`)
-	studioClass     = regexp.MustCompile(`\bstudio-[a-z0-9-]+`)
 )
+
+// wordByte is a byte of \w (regexp's \b is between one and anything else).
+func wordByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// identByte is a byte of a JavaScript name after its first: [\w$].
+
+// members are the names read as alias.name in content, as the pattern
+// \balias\.([A-Za-z_$][\w$]*) finds them, without a regexp per alias.
+func members(content, alias string) []string {
+	var out []string
+	needle := alias + "."
+	for from := 0; ; {
+		i := strings.Index(content[from:], needle)
+		if i < 0 {
+			return out
+		}
+		i += from
+		from = i + 1
+		if i > 0 && wordByte(content[i-1]) && wordByte(alias[0]) {
+			continue
+		}
+		start := i + len(needle)
+		end := start
+		if end < len(content) && (content[end] == '_' || content[end] == '$' || content[end] >= 'a' && content[end] <= 'z' || content[end] >= 'A' && content[end] <= 'Z') {
+			for end++; end < len(content) && identByte(content[end]); end++ {
+			}
+			out = append(out, content[start:end])
+		}
+	}
+}
+
+// studioClasses are the studio-… class names in content, as
+// \bstudio-[a-z0-9-]+ finds them.
+func studioClasses(content string) []string {
+	var out []string
+	for from := 0; ; {
+		i := strings.Index(content[from:], "studio-")
+		if i < 0 {
+			return out
+		}
+		i += from
+		from = i + 1
+		if i > 0 && wordByte(content[i-1]) {
+			continue
+		}
+		end := i + len("studio-")
+		for end < len(content) && (content[end] >= 'a' && content[end] <= 'z' || content[end] >= '0' && content[end] <= '9' || content[end] == '-') {
+			end++
+		}
+		if end > i+len("studio-") {
+			out = append(out, content[i:end])
+		}
+	}
+}
+
+// fileRuntime is what one generated file needs of the runtime: the modules
+// it names, and the studio-… classes it draws.
+type fileRuntime struct {
+	modules []string
+	classes []string
+}
+
+// runtimeCache is each generated file's fileRuntime, by its content: flux
+// dev rebuilds the whole site on every edit, and most files are as they were.
+var runtimeCache = struct {
+	sync.Mutex
+	byContent map[string]fileRuntime
+}{byContent: map[string]fileRuntime{}}
+
+// fileNeeds is a generated file's fileRuntime, worked out once per content.
+func (idx *runtimeIndex) fileNeeds(content string) fileRuntime {
+	runtimeCache.Lock()
+	known, ok := runtimeCache.byContent[content]
+	runtimeCache.Unlock()
+	if ok {
+		return known
+	}
+	ids := map[string]bool{}
+	idx.runtimeReferences(content, ids)
+	needs := fileRuntime{classes: studioClasses(content)}
+	for id := range ids {
+		needs.modules = append(needs.modules, id)
+	}
+	runtimeCache.Lock()
+	if len(runtimeCache.byContent) > 4000 {
+		runtimeCache.byContent = map[string]fileRuntime{}
+	}
+	runtimeCache.byContent[content] = needs
+	runtimeCache.Unlock()
+	return needs
+}
 
 // runtimeReferences are the runtime modules a generated file names: what it
 // imports from studio/<file> by name, and every alias.member of a
@@ -123,9 +215,8 @@ func (idx *runtimeIndex) runtimeReferences(content string, into map[string]bool)
 	}
 	for _, m := range namespaceImport.FindAllStringSubmatch(content, -1) {
 		alias, stem := m[1], m[2]
-		member := regexp.MustCompile(`\b` + regexp.QuoteMeta(alias) + `\.([A-Za-z_$][\w$]*)`)
-		for _, use := range member.FindAllStringSubmatch(content, -1) {
-			add(stem, use[1])
+		for _, name := range members(content, alias) {
+			add(stem, name)
 		}
 	}
 	for _, m := range namedImport.FindAllStringSubmatch(content, -1) {
@@ -150,8 +241,11 @@ func runtimeFor(generated []File) []File {
 	wanted := map[string]bool{}
 	classes := map[string]bool{}
 	for _, f := range generated {
-		idx.runtimeReferences(f.Content, wanted)
-		for _, c := range studioClass.FindAllString(f.Content, -1) {
+		needs := idx.fileNeeds(f.Content)
+		for _, id := range needs.modules {
+			wanted[id] = true
+		}
+		for _, c := range needs.classes {
 			classes[c] = true
 		}
 	}

@@ -1,11 +1,14 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/pageSource.ts). Edit it there, then npm run sync.
 import { CLIENT_RESOURCES, type ClientResource,
   MAX_IMPORTS,
+  SCHEMA_TYPE,
   TENANT_RESOURCES,
   declaredType,
   pageDataProblem,
   routeParams,
+  urlPlaceholders,
   type PageDataImport,
+  type PageDataPages,
   type PageDataParam,
   type PageSearchParam,
   type PageSeo,
@@ -80,6 +83,7 @@ function paramValue(
   earlier: Set<string>,
   name: string,
   problem: (node: Expr, message: string) => void,
+  component = false,
 ): Omit<PageDataParam, "name"> | undefined {
   const literal = literalValue(expr);
   if ((typeof literal === "string" && !(expr.type === "literal" && expr.segments)) || typeof literal === "number")
@@ -87,14 +91,17 @@ function paramValue(
   if (expr.type === "ref") {
     const [family, ...rest] = expr.name.split(".");
     const field = rest.join(".");
-    if (family === "route" && rest.length === 1) return { from: "route", value: field };
-    if (family === "query" && rest.length === 1) return { from: "query", value: field };
+    if (!component && family === "route" && rest.length === 1) return { from: "route", value: field };
+    if (!component && family === "query" && rest.length === 1) return { from: "query", value: field };
+    if (component && family === "options" && rest.length === 1) return { from: "option", value: field };
     if (expr.name === "site.store") return { from: "store" };
     if (earlier.has(family)) return { from: "import", value: expr.name };
   }
   problem(
     expr,
-    `${name} needs a value it can be fetched with: route.x (the path), query.x (the address), site.store, an earlier Data's field (such as dish.store_id) or a plain value.`,
+    component
+      ? `${name} needs a value it can be fetched with: options.x (what the component is given), site.store, an earlier Data's field or a plain value.`
+      : `${name} needs a value it can be fetched with: route.x (the path), query.x (the address), site.store, an earlier Data's field (such as dish.store_id) or a plain value.`,
   );
   return undefined;
 }
@@ -132,6 +139,8 @@ function readData(
   list: Expr,
   problem: (node: Expr, message: string) => void,
   search?: PageSearchParam[],
+  /** A component's own data: its params read its options, never the page's route. */
+  component = false,
 ): PageDataImport[] {
   if (list.type !== "list") {
     problem(list, "data is a list: data: [Data(...), ...].");
@@ -177,8 +186,12 @@ function readData(
           problem(value, `${from.name} has no parameter ${key}.`);
           continue;
         }
-        const read = paramValue(value, earlier, `${label}.${key}`, problem);
+        const read = paramValue(value, earlier, `${label}.${key}`, problem, component);
         if (read) params.push({ name: key, ...withFallback(read, search) });
+      }
+      if (component && TENANT_RESOURCES[resource].auth) {
+        problem(from, `${from.name} is the signed-in customer's: import it in the page, and give it to the component as an option.`);
+        continue;
       }
       entry = { name, source: "tenant", resource, ...(params.length && { params }) };
     } else if (from.name === "Http") {
@@ -194,15 +207,20 @@ function readData(
           continue;
         }
         const key = String(literalValue(param.args.name) ?? "");
-        const read = paramValue(param.args.value, earlier, `${label}.${key}`, problem);
+        const read = paramValue(param.args.value, earlier, `${label}.${key}`, problem, component);
         if (read) params.push({ name: key, ...withFallback(read, search) });
       }
+      const auth = from.args.auth === undefined ? undefined : literalValue(from.args.auth);
+      if (auth !== undefined && typeof auth !== "boolean") problem(from.args.auth!, "auth is true or false: whether it's sent with the signed-in visitor's token.");
+      if (auth === true && secret && (!header || header.toLowerCase() === "authorization"))
+        problem(from.args.auth!, "The visitor's token goes in Authorization: send the secret in another header (header: \"X-Api-Key\").");
       entry = {
         name,
         source: "external",
         url,
         ...(secret && { secret }),
         ...(header && { secretHeader: header }),
+        ...(auth === true && { auth: true }),
         ...(params.length && { params }),
       };
     } else {
@@ -211,6 +229,22 @@ function readData(
     }
     if (select) entry.select = select;
     if (fetch === "client") entry.fetch = "client";
+    if (item.args.poll) {
+      const poll = literalValue(item.args.poll);
+      if (typeof poll !== "number" || !Number.isInteger(poll) || poll < 5 || poll > 86400) problem(item.args.poll, "poll is how often, in seconds, the browser asks for it again while the page is open: 5 to 86400.");
+      else if (fetch !== "client" || entry.source === "client") problem(item.args.poll, "poll is for usingClient data from an API: the browser asks for it again while the page is open.");
+      else entry.poll = poll;
+    }
+    if (item.args.pages) {
+      const pages = readPages(item.args.pages, problem);
+      if (pages && (fetch !== "client" || entry.source !== "external"))
+        problem(item.args.pages, "pages is for usingClient data from an API (Http): the browser asks for a page at a time, LoadMore the next.");
+      else if (pages && entry.source === "external" && urlPlaceholders(entry.url ?? "").includes(pages.param))
+        problem(item.args.pages, `pages sends ${pages.param} in the address's query (?${pages.param}=2): leave {${pages.param}} out of the url.`);
+      else if (pages && entry.source === "external" && entry.params?.some((param) => param.name === pages.param))
+        problem(item.args.pages, `pages sends ${pages.param} itself: leave it out of params.`);
+      else if (pages) entry.pages = pages;
+    }
     // dish<Product>(...): what the page reads it as, held to its source.
     const typeArg = item.args.type;
     if (typeArg) {
@@ -231,6 +265,38 @@ function readData(
   return imports;
 }
 
+/** Pages(param:, start:, size:, next:): how an API pages a list, or undefined with a problem. */
+function readPages(node: Expr, problem: (node: Expr, message: string) => void): PageDataPages | undefined {
+  if (node.type !== "call" || node.name !== "Pages") {
+    problem(node, 'pages is Pages(param: "page") (numbered pages) or Pages(param: "cursor", next: "next_cursor") (a cursor).');
+    return undefined;
+  }
+  for (const key of Object.keys(node.args))
+    if (!["param", "start", "size", "next"].includes(key)) problem(node.args[key], `Pages has no ${key}: it takes param, start, size and next.`);
+  const param = literalValue(node.args.param);
+  if (typeof param !== "string" || !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(param)) {
+    problem(node.args.param ?? node, "Pages needs param: the query parameter each page is asked with (\"page\", \"cursor\").");
+    return undefined;
+  }
+  const pages: PageDataPages = { param };
+  const whole = (key: "start" | "size", min: number, max: number) => {
+    if (!node.args[key]) return;
+    const value = literalValue(node.args[key]);
+    if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max)
+      problem(node.args[key], `${key} is a whole number, ${min} to ${max}.`);
+    else pages[key] = value;
+  };
+  whole("start", 0, 1000000);
+  whole("size", 1, 1000);
+  if (node.args.next) {
+    const next = literalValue(node.args.next);
+    if (typeof next !== "string" || !next) problem(node.args.next, 'next is where the answer says the next page\'s cursor: a dotted path ("meta.next_cursor").');
+    else if (node.args.start) problem(node.args.start, "start is for numbered pages: a cursor's first page is asked without one.");
+    else pages.next = next;
+  }
+  return pages;
+}
+
 /** A query param with its search param's default, for when the address has none. */
 function withFallback(read: Omit<PageDataParam, "name">, search?: PageSearchParam[]): Omit<PageDataParam, "name"> {
   if (read.from !== "query") return read;
@@ -239,6 +305,20 @@ function withFallback(read: Omit<PageDataParam, "name">, search?: PageSearchPara
 }
 
 /** The route, data and SEO a page's source declares, with where each problem is. */
+/**
+ * A component's own data (its usingClient): the customer's own (Client.…),
+ * and what it fetches itself where it's drawn, from the business's API or
+ * another one, its params read from its options (options.sku).
+ */
+export function readComponentData(root: CallExpr | undefined): { data: PageDataImport[]; problems: PageFieldProblem[] } {
+  const problems: PageFieldProblem[] = [];
+  if (!root || root.name !== "Component" || !root.args.data) return { data: [], problems };
+  const problem = (node: Expr, message: string) => {
+    if (problems.length < 20) problems.push({ message, from: node.from, to: node.to });
+  };
+  return { data: readData(root.args.data, problem, undefined, true), problems };
+}
+
 export function readPageFields(source: string, root?: CallExpr): PageFields {
   root ??= parseSource(source).root;
   const fields: PageFields = { has: { route: false, data: false, seo: false }, data: [], problems: [] };
@@ -268,11 +348,19 @@ export function readPageFields(source: string, root?: CallExpr): PageFields {
       for (const key of ["title", "description", "image"] as const)
         if (seo.args[key]) out[key] = source.slice(seo.args[key].from, seo.args[key].to);
       const schema = seo.args.schema;
-      if (schema) {
+      if (schema?.type === "call" && schema.name === "Schema") {
+        // Any schema.org type, its fields a record over the page's data.
+        const kind = literalValue(schema.args.type);
+        if (typeof kind !== "string" || !SCHEMA_TYPE.test(kind) || !schema.args.values) problem(schema, "schema is Schema(type: \"Event\", values: { … }), Schema.product(of: dish) or Schema.restaurant(of: store).");
+        else {
+          out.schema = kind;
+          out.values = source.slice(schema.args.values.from, schema.args.values.to);
+        }
+      } else if (schema) {
         const kind = schema.type === "call" ? schemaNames[schema.name] : undefined;
         const subject = schema.type === "call" ? schema.args.of : undefined;
         if (!kind || subject?.type !== "ref" || subject.name.includes("."))
-          problem(schema, "schema is Schema.product(of: dish) or Schema.restaurant(of: store): what it describes, by its Data name.");
+          problem(schema, "schema is Schema(type: \"Event\", values: { … }), Schema.product(of: dish) or Schema.restaurant(of: store).");
         else {
           out.schema = kind;
           out.subject = subject.name;
@@ -326,7 +414,8 @@ function pathString(path: string): string {
 }
 
 export function dataText(item: PageDataImport): string {
-  const select = (item.select ? `, select: ${cdslString(item.select)}` : "") + (item.fetch === "client" ? `, fetch: "client"` : "");
+  const select =
+    (item.select ? `, select: ${cdslString(item.select)}` : "") + (item.fetch === "client" ? `, fetch: "client"` : "") + (item.poll ? `, poll: ${item.poll}` : "") + (item.pages ? `, pages: ${pagesText(item.pages)}` : "");
   if (item.source === "client") return `Data(name: ${cdslString(item.name)}, from: ${CLIENT}${item.resource}()${select})`;
   if (item.source === "tenant") {
     const args = (item.params ?? []).map((param) => `${param.name}: ${paramText(param)}`).join(", ");
@@ -336,6 +425,7 @@ export function dataText(item: PageDataImport): string {
     `url: ${cdslString(item.url ?? "")}`,
     ...(item.secret ? [`secret: ${cdslString(item.secret)}`] : []),
     ...(item.secretHeader ? [`header: ${cdslString(item.secretHeader)}`] : []),
+    ...(item.auth ? ["auth: true"] : []),
     ...(item.params?.length
       ? [`params: [${item.params.map((param) => `Param(name: ${cdslString(param.name)}, value: ${paramText(param)})`).join(", ")}]`]
       : []),
@@ -343,10 +433,22 @@ export function dataText(item: PageDataImport): string {
   return `Data(name: ${cdslString(item.name)}, from: Http(${args.join(", ")})${select})`;
 }
 
+export function pagesText(pages: PageDataPages): string {
+  const args = [`param: ${cdslString(pages.param)}`];
+  if (pages.start !== undefined) args.push(`start: ${pages.start}`);
+  if (pages.size !== undefined) args.push(`size: ${pages.size}`);
+  if (pages.next) args.push(`next: ${cdslString(pages.next)}`);
+  return `Pages(${args.join(", ")})`;
+}
+
 export function seoText(seo: PageSeo): string {
   const args = [
     ...(["title", "description", "image"] as const).filter((key) => seo[key]).map((key) => `${key}: ${seo[key]}`),
-    ...(seo.schema && seo.subject ? [`schema: Schema.${seo.schema === "Product" ? "product" : "restaurant"}(of: ${seo.subject})`] : []),
+    ...(seo.schema && seo.values
+      ? [`schema: Schema(type: ${JSON.stringify(seo.schema)}, values: ${seo.values})`]
+      : seo.schema && seo.subject
+        ? [`schema: Schema.${seo.schema === "Product" ? "product" : "restaurant"}(of: ${seo.subject})`]
+        : []),
     ...(["sitemap", "index"] as const).filter((key) => seo[key] !== undefined).map((key) => `${key}: ${seo[key]}`),
   ];
   return `Seo(${args.join(", ")})`;

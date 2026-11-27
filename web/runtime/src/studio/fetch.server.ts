@@ -17,6 +17,10 @@ export interface FetchSpec {
   secretHeader?: string;
   /** What the page reads of it (the compiler's), when not all of it. */
   fields?: Fields;
+  /** Paged (Pages(...)): sent as { items, next }, next read at this path for a cursor. */
+  pages?: { next?: string };
+  /** Sent with the visitor's token (the project's own sign-in): nothing without one. */
+  auth?: boolean;
 }
 
 /** A record's fields read: true for one read whole, else the fields read of it. */
@@ -56,7 +60,7 @@ function pick(value: unknown, path: string | undefined): unknown {
   return current ?? null;
 }
 
-export async function fetchSpec(spec: FetchSpec, params: Record<string, string>, tenantApi: string): Promise<any> {
+export async function fetchSpec(spec: FetchSpec, params: Record<string, string>, tenantApi: string, token: string | null = null): Promise<any> {
   // any: JSON from the network, read by the page as it comes.
   const used = new Set<string>();
   let address: URL;
@@ -74,9 +78,90 @@ export async function fetchSpec(spec: FetchSpec, params: Record<string, string>,
       const header = spec.secretHeader || "Authorization";
       headers[header] = header.toLowerCase() === "authorization" ? "Bearer " + secret : secret;
     }
+    if (spec.auth) {
+      // The visitor's own: nothing while nobody's signed in.
+      if (!token) return spec.pages ? { items: [], next: null } : null;
+      headers.Authorization = "Bearer " + token;
+    }
   }
   const response = await fetch(address, { headers, signal: AbortSignal.timeout(8000) });
   if (response.status === 404) throw new Error("404: not found");
   if (!response.ok) throw new Error(`The data source answered ${response.status}.`);
-  return pick(await response.json(), spec.select);
+  const body = await response.json();
+  // A page of a paged list: its items, and the next page's cursor when it has one.
+  if (spec.pages) return { items: pick(body, spec.select), next: spec.pages.next ? pick(body, spec.pages.next) : null };
+  return pick(body, spec.select);
+}
+
+/**
+ * A Request action, as the website's server holds it: where it goes and how
+ * (written in the project's source, never given by the browser), and any
+ * key, from the website's environment (SECRET_<NAME>).
+ */
+export interface RequestSpec {
+  url: string;
+  method: string;
+  secret?: string;
+  secretHeader?: string;
+  /** The body as multipart/form-data: each FileInput's file a file part, the rest text fields. */
+  multipart?: boolean;
+}
+
+/** A FileInput's value: a file, its bytes in base64. */
+function isFile(value: unknown): value is { name: string; type?: string; data: string } {
+  return !!value && typeof value === "object" && typeof (value as { name?: unknown }).name === "string" && typeof (value as { data?: unknown }).data === "string";
+}
+
+/** A Request's body as a form upload: files as files, records as JSON, the rest as text. */
+function multipartBody(body: unknown): FormData {
+  const form = new FormData();
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("A multipart Request's body is a record: form.values, or a list of Param.");
+  for (const [name, value] of Object.entries(body as Record<string, unknown>)) {
+    if (value == null) continue;
+    if (isFile(value)) form.append(name, new Blob([Buffer.from(value.data, "base64")], { type: value.type || "application/octet-stream" }), value.name);
+    else form.append(name, typeof value === "object" ? JSON.stringify(value) : String(value));
+  }
+  return form;
+}
+
+/** What a Request got back: the answer's status, and its body (JSON when it is). */
+export interface RequestAnswer {
+  status: number;
+  value: unknown;
+}
+
+/**
+ * Sends a Request: its address's {params} filled in (the rest in its query),
+ * its body as JSON (none for a GET), any secret in its header. The body and
+ * params are the page's values; everything else is the spec's.
+ */
+export async function sendRequest(spec: RequestSpec, params: Record<string, string>, body: unknown): Promise<RequestAnswer> {
+  const used = new Set<string>();
+  const address = new URL(fill(spec.url, params, used));
+  for (const [name, value] of Object.entries(params)) if (!used.has(name)) address.searchParams.set(name, value);
+  const method = (spec.method || "post").toUpperCase();
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (spec.secret) {
+    const secret = process.env["SECRET_" + spec.secret];
+    if (!secret) throw new Error(`The website's secret ${spec.secret} isn't set.`);
+    const header = spec.secretHeader || "Authorization";
+    headers[header] = header.toLowerCase() === "authorization" ? "Bearer " + secret : secret;
+  }
+  const init: RequestInit = { method, headers, signal: AbortSignal.timeout(15000) };
+  if (body !== undefined && method !== "GET") {
+    if (spec.multipart) init.body = multipartBody(body);
+    else {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+  }
+  const response = await fetch(address, init);
+  const text = await response.text();
+  let value: unknown = text || null;
+  try {
+    value = text ? JSON.parse(text) : null;
+  } catch {
+    // Not JSON: the text as it came.
+  }
+  return { status: response.status, value };
 }

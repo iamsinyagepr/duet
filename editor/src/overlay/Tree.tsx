@@ -1,6 +1,8 @@
 // The page's tree: each page and component on screen and the widgets it's
 // built from (Studio's sourceTree), in a panel that floats beside the page.
-// Hovering a widget outlines it on the page; clicking selects it there.
+// Hovering a widget outlines it on the page; clicking selects it there;
+// right-clicking opens its context menu (Ctrl+right-click, its properties),
+// the way to a widget that draws nothing to point at.
 import { useMemo, useState } from "react";
 import { MdChevronRight, MdClose, MdExpandMore } from "react-icons/md";
 import { sourceTree, type SourceTreeNode } from "../studio/lib/studio/sourceTree";
@@ -34,6 +36,7 @@ export function Tree({
   selected,
   onHover,
   onSelect,
+  onMenu,
   onClose,
 }: {
   documents: TreeDocument[];
@@ -41,6 +44,7 @@ export function Tree({
   selected: Mark[];
   onHover(mark: Mark | undefined): void;
   onSelect(mark: Mark, add: boolean): void;
+  onMenu(mark: Mark, x: number, y: number, properties: boolean): void;
   onClose(): void;
 }) {
   const [closed, setClosed] = useState<Set<string>>(new Set());
@@ -80,6 +84,11 @@ export function Tree({
             onFocus={() => onHover(mark)}
             onBlur={() => onHover(undefined)}
             onClick={(event) => onSelect(mark, event.shiftKey || event.ctrlKey || event.metaKey)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onMenu(mark, event.clientX, event.clientY, event.ctrlKey || event.metaKey);
+            }}
           >
             {node.label}
           </button>

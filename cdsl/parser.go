@@ -198,9 +198,9 @@ func lex(src []uint16, offset int) []Token {
 			pair = js.FromUnits(src[p : p+2])
 		}
 		switch {
-		case pair == "??" || pair == "||" || pair == "&&" || pair == "==" || pair == "!=" || pair == "<=" || pair == ">=":
+		case pair == "??" || pair == "||" || pair == "&&" || pair == "==" || pair == "!=" || pair == "<=" || pair == ">=" || pair == "=>":
 			p += 2
-		case strings.ContainsRune("()[],:.?+-*/%!<>", rune(c)) && c < 0x80:
+		case strings.ContainsRune("()[]{},:.?+-*/%!<>", rune(c)) && c < 0x80:
 			p++
 		default:
 			fail(`Unexpected character "`+js.FromUnits(src[p:p+1])+`".`, start+offset, start+offset+1)
@@ -266,10 +266,25 @@ func (p *parser) expression(min int) *Expr {
 		fail("Maximum expression depth is 64.", p.peek().From, p.peek().To)
 	}
 	left := p.primary()
-	for p.accept("[") {
-		index := p.expression(0)
-		end := p.expect("]")
-		left = &Expr{Kind: Index, Target: left, IndexExpr: index, From: left.From, To: end.To}
+	for {
+		if p.accept("[") {
+			index := p.expression(0)
+			end := p.expect("]")
+			left = &Expr{Kind: Index, Target: left, IndexExpr: index, From: left.From, To: end.To}
+			continue
+		}
+		// A member after a call or an index (last(orders).total, items[0].name)
+		// reads that field, as items[0]["name"] would.
+		if p.peek().Text != "." || left.Kind == Ref {
+			break
+		}
+		p.take()
+		name := p.take()
+		if name.Kind != NameToken {
+			fail("Expected a name after the dot.", name.From, name.To)
+		}
+		key := &Expr{Kind: Literal, Value: js.StringValue(name.Text), From: name.From, To: name.To}
+		left = &Expr{Kind: Index, Target: left, IndexExpr: key, From: left.From, To: name.To}
 	}
 	for precedence[p.peek().Text] > min {
 		op := p.take().Text
@@ -310,6 +325,44 @@ func (p *parser) primary() *Expr {
 		}
 		end := p.expect("]")
 		return &Expr{Kind: List, Items: items, From: token.From, To: end.To}
+	}
+	if token.Text == "{" && token.Kind == SymbolToken {
+		entries := &Args{}
+		for p.peek().Text != "}" {
+			key := p.take()
+			// A name, or quoted text for a key that isn't one ("@type").
+			name := key.Text
+			if key.Kind == StringToken {
+				quoted := p.str(key)
+				if quoted.Kind != Literal || quoted.Segments != nil || quoted.Value.Kind() != js.String || quoted.Value.Str() == "" {
+					fail("A record's quoted key is plain text.", key.From, key.To)
+				}
+				name = quoted.Value.Str()
+			} else if key.Kind != NameToken || strings.Contains(key.Text, ".") {
+				fail("A record's entries are name: value.", key.From, key.To)
+			}
+			if name == "__proto__" || name == "constructor" || name == "prototype" {
+				fail("This name is not available.", key.From, key.To)
+			}
+			if entries.Has(name) {
+				fail("Duplicate entry: "+name, key.From, key.To)
+			}
+			p.expect(":")
+			entries.set(name, p.expression(0))
+			if entries.Len() > 100 {
+				fail("A record has at most 100 entries.", token.From, p.peek().To)
+			}
+			if !p.accept(",") {
+				break
+			}
+		}
+		end := p.expect("}")
+		return &Expr{Kind: Record, Args: entries, From: token.From, To: end.To}
+	}
+	if token.Kind == NameToken && p.peek().Text == "=>" && !strings.Contains(token.Text, ".") {
+		p.take()
+		body := p.expression(0)
+		return &Expr{Kind: Lambda, Name: token.Text, Child: body, From: token.From, To: body.To}
 	}
 	if token.Kind == NumberToken {
 		n, _ := strconv.ParseFloat(token.Text, 64)

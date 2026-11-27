@@ -9,40 +9,7 @@
    "path": "lib/pages/main.dart"
   }
  ],
- "diagnostics": [
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 298,
-   "to": 519,
-   "message": "SelectField uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 361,
-   "to": 411,
-   "message": "SelectOption uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 413,
-   "to": 467,
-   "message": "SelectOption uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 469,
-   "to": 517,
-   "message": "SelectOption uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  }
- ],
+ "diagnostics": [],
  "files": [
   {
    "name": "pubspec.yaml",

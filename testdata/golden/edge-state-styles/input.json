@@ -1,0 +1,4 @@
+{
+ "name": "state-styles",
+ "source": "Component(dsl: 1, id: \"test/state-styles\", name: \"state-styles\", kind: Kind.section, description: \"Golden case\",\n  states: [BoolState(name: \"dim\", default: false)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: Row(children: [Box(width: 120, padding: Space.md, background: Color.surface, radius: Radius.md, opacity: 0.9, transition: 150, hover: Style(background: Color.surfaceAlt, scale: 1.02), pressed: Style(scale: 0.98, opacity: 1), focused: Style(border: Border(width: 2, color: Color.primary)), onTap: ShowMessage(message: \"hi\"), ariaLabel: \"Card\", child: Text(child: \"Card\")), Box(transition: 300, opacity: state.dim ? 0.5 : 1, child: Text(child: \"Fades\"))]))])"
+}

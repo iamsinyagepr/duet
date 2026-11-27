@@ -1,0 +1,15 @@
+Component(
+  id: "sunrise-bakehouse/nav",
+  name: "SunriseBakehouseTabs",
+  kind: Kind.navigation,
+  description: "The app's bottom navigation: menu, cart, orders and account",
+)
+
+Build(
+  Column(children: [Divider(), Box(padding: Insets(x: 12, y: 12), background: Color.background, child: Row(children: [
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "MENU", size: FontSize.xs, letterSpacing: 2, color: isCurrentRoute(Route.menu) ? Color.text : Color.textMuted), Box(width: 20, height: 2, background: isCurrentRoute(Route.menu) ? Color.primary : Color.background)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "CART", size: FontSize.xs, letterSpacing: 2, color: isCurrentRoute(Route.cart) ? Color.text : Color.textMuted), Box(width: 20, height: 2, background: isCurrentRoute(Route.cart) ? Color.primary : Color.background)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "ORDERS", size: FontSize.xs, letterSpacing: 2, color: isCurrentRoute(Route.orders) ? Color.text : Color.textMuted), Box(width: 20, height: 2, background: isCurrentRoute(Route.orders) ? Color.primary : Color.background)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.account), ariaLabel: "Account", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "ACCOUNT", size: FontSize.xs, letterSpacing: 2, color: isCurrentRoute(Route.account) ? Color.text : Color.textMuted), Box(width: 20, height: 2, background: isCurrentRoute(Route.account) ? Color.primary : Color.background)])))
+  ]))])
+)

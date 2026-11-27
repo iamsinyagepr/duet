@@ -6,7 +6,7 @@ export function narrow(items: MenuItem[], query: string): MenuItem[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return items;
   return flatten(items)
-    .filter(({ item, path }) => [...path, item.label, item.hint ?? ""].join(" ").toLowerCase().includes(needle))
+    .filter(({ item, path }) => [...path, item.label, item.hint ?? "", item.keywords ?? ""].join(" ").toLowerCase().includes(needle))
     .map(({ item, path }) => ({ ...item, section: undefined, hint: path.length ? path.join(" › ") : item.hint }));
 }
 

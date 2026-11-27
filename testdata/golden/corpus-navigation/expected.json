@@ -9,32 +9,7 @@
    "path": "lib/pages/main.dart"
   }
  ],
- "diagnostics": [
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 676,
-   "to": 1350,
-   "message": "Drawer uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 737,
-   "to": 818,
-   "message": "TriggerButton uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 1425,
-   "to": 1498,
-   "message": "Image uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  }
- ],
+ "diagnostics": [],
  "files": [
   {
    "name": "pubspec.yaml",

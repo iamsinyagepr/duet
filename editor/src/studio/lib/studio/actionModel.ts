@@ -51,8 +51,8 @@ export const ACTION_CHOICES: ActionChoice[] = [
   { name: "SubmitForm", label: "Submit a form", group: "Forms" },
   { name: "RemoveAddress", label: "Remove an address", group: "Account" },
   { name: "ResetForm", label: "Reset a form", group: "Forms" },
-  { name: "SavePreviewAddress", label: "Save the address", group: "Forms" },
-  { name: "ResetPreviewPassword", label: "Update the password", group: "Forms" },
+  { name: "SaveAddress", label: "Save the address", group: "Forms" },
+  { name: "ResetPassword", label: "Send a password reset link", group: "Forms" },
   { name: "PayOrder", label: "Pay for an online order", group: "Cart and orders" },
   { name: "SignIn", label: "Sign in", group: "Account" },
   { name: "SignUp", label: "Create an account", group: "Account" },
@@ -63,7 +63,7 @@ export const ACTION_CHOICES: ActionChoice[] = [
   { name: "Actions", label: "Several actions in order", group: "Component" },
 ];
 // And older names still in pages, edited as before though no longer offered.
-const KNOWN = new Set([...ACTION_CHOICES.map((choice) => choice.name), "SignOutPreviewCustomer"]);
+const KNOWN = new Set([...ACTION_CHOICES.map((choice) => choice.name), "SignOutPreviewCustomer", "SavePreviewAddress", "ResetPreviewPassword"]);
 
 /** A parameter of an action, in the registry's order. */
 export function actionParameters(name: string): { name: string; type: string; required: boolean }[] {

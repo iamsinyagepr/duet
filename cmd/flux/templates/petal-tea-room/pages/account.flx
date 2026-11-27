@@ -1,0 +1,20 @@
+Page(name: "Account", route: Route(path: "/account"))
+
+usingClient(
+  me<Me>(src: Tenant.me()),
+)
+
+Build(
+  Scaffold(
+    appBar: PetalTeaRoomHeader(),
+    body: ScrollView(label: "Account", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 56, height: 56, alignment: Anchor.center, border: Border(width: 1, color: Color.text), child: Text(child: "PT", size: FontSize.lg, fontFamily: "Georgia")), Expanded(child: Column(gap: Space.xs, children: [Text(child: me.is_anonymous ? "Welcome back" : me.display_name, size: FontSize.xl, weight: FontWeight.regular, fontStyle: FontStyle.italic, fontFamily: "Georgia", align: TextAlign.center, lineHeight: 1.15), Text(child: me.is_anonymous ? "Save your details for next time." : me.email, size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia")]))]),
+    Divider(),
+    Box(padding: Insets(y: 10), onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Row(children: [Expanded(child: Text(child: "Orders", fontFamily: "Georgia")), Icon(name: Icons.chevronRight, size: Size.sm, color: Color.textMuted)])), Divider(), Box(padding: Insets(y: 10), onTap: Navigate(to: Route.addresses), ariaLabel: "Addresses", child: Row(children: [Expanded(child: Text(child: "Addresses", fontFamily: "Georgia")), Icon(name: Icons.chevronRight, size: Size.sm, color: Color.textMuted)])), Divider(), Box(padding: Insets(y: 10), onTap: Navigate(to: Route.resetPassword), ariaLabel: "Password", child: Row(children: [Expanded(child: Text(child: "Password", fontFamily: "Georgia")), Icon(name: Icons.chevronRight, size: Size.sm, color: Color.textMuted)])), Divider(),
+    If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOut()))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: PetalTeaRoomTabs()),
+  )
+)

@@ -43,6 +43,12 @@ export function newComponentSource(name: string, description: string): string {
 )
 `;
 }
+/** Whether a component's source draws what it's given (an Outlet). */
+function drawsOutlet(node: Expr | undefined): boolean {
+  if (!node) return false;
+  if (node.type === "call" && node.name === "Outlet") return true;
+  return childrenOf(node).some(drawsOutlet);
+}
 export function componentReferences(
   sources: Record<string, string> = {},
 ): Map<string, ReferenceEntry> {
@@ -51,6 +57,8 @@ export function componentReferences(
       const root = parseSource(source).root;
       const options = root?.args.options;
       const parameters: Record<string, string> = { variant: "String" };
+      // A layout, a frame: what it's given goes where its Outlet is.
+      if (drawsOutlet(root)) parameters.child = "Widget";
       const required: string[] = [];
       const variants =
         root?.args.variants?.type === "list"

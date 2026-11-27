@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A clean blue grocery app: practical tiles, clear prices and the week's essentials.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#1d4ed8",
+      "primaryInk": "#ffffff",
+      "background": "#f7f9fc",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e6edfb",
+      "text": "#0f172a",
+      "textMuted": "#5b6478",
+      "border": "#d9e1f2",
+      "warning": "#f59e0b"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

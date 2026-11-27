@@ -1,0 +1,25 @@
+Page(name: "Account", route: Route(path: "/account"))
+
+usingClient(
+  me<Me>(src: Tenant.me()),
+)
+
+Build(
+  Scaffold(
+    appBar: SpiceRouteHeader(),
+    body: ScrollView(label: "Account", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Box(padding: Space.xl, radius: Radius.sm, background: Color.primary, child: Column(gap: Space.xs, children: [Text(child: "Your account", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.primaryInk, fontFamily: "Palatino Linotype"), Text(child: me.is_anonymous ? "Namaste" : me.display_name, size: FontSize.xxl, weight: FontWeight.bold, color: Color.primaryInk, fontFamily: "Palatino Linotype")])),
+    Text(child: me.is_anonymous ? "Save your details for next time." : me.email, size: FontSize.sm, color: Color.textMuted, fontFamily: "Palatino Linotype"),
+    Grid(cols: 2, gap: Space.sm, children: [
+      Box(padding: Space.lg, radius: Radius.sm, background: Color.surfaceAlt, onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Column(gap: Space.sm, children: [Icon(name: Icons.orders, color: Color.primary), Text(child: "Orders", weight: FontWeight.semibold, fontFamily: "Palatino Linotype")])),
+      Box(padding: Space.lg, radius: Radius.sm, background: Color.surfaceAlt, onTap: Navigate(to: Route.addresses), ariaLabel: "Addresses", child: Column(gap: Space.sm, children: [Icon(name: Icons.location, color: Color.primary), Text(child: "Addresses", weight: FontWeight.semibold, fontFamily: "Palatino Linotype")])),
+      Box(padding: Space.lg, radius: Radius.sm, background: Color.surfaceAlt, onTap: Navigate(to: Route.resetPassword), ariaLabel: "Password", child: Column(gap: Space.sm, children: [Icon(name: Icons.settings, color: Color.primary), Text(child: "Password", weight: FontWeight.semibold, fontFamily: "Palatino Linotype")])),
+      Box(padding: Space.lg, radius: Radius.sm, background: Color.surfaceAlt, onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.sm, children: [Icon(name: Icons.home, color: Color.primary), Text(child: "Menu", weight: FontWeight.semibold, fontFamily: "Palatino Linotype")]))
+    ]),
+    If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOut()))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: SpiceRouteTabs()),
+  )
+)

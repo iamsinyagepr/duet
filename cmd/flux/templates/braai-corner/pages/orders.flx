@@ -1,0 +1,19 @@
+Page(name: "Order history", route: Route(path: "/orders"))
+
+usingClient(
+  orders<Order[]>(src: Tenant.history()),
+)
+
+Build(
+  Scaffold(
+    appBar: BraaiCornerHeader(),
+    body: ScrollView(label: "Order history", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "YOUR ORDERS", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 1, fontFamily: "Trebuchet MS", lineHeight: 1.15),
+    ForEach(items: orders, as: "past", child: Box(padding: Space.md, radius: Radius.sm, background: Color.surfaceAlt, onTap: OpenOrder(order: past.id), ariaLabel: "Order ${past.order_number}", child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(shape: BoxShape.circle, width: 40, height: 40, alignment: Anchor.center, background: Color.surfaceAlt, child: Icon(name: Icons.clock, color: Color.primary)), Expanded(child: Column(gap: Space.xs, children: [Text(child: past.order_number, weight: FontWeight.semibold, fontFamily: "Trebuchet MS"), Text(child: past.status == "pending" ? "Received" : past.status == "confirmed" ? "Confirmed" : past.status == "preparing" ? "Being prepared" : past.status == "ready" ? "Ready" : past.status == "out_for_delivery" ? "On its way" : past.status == "delivered" ? "Delivered" : past.status == "cancelled" ? "Cancelled" : "Not completed", size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS")])), Text(child: formatMoney(past.total_cents), weight: FontWeight.semibold, fontFamily: "Trebuchet MS"), Icon(name: Icons.chevronRight, size: Size.sm, color: Color.textMuted)])), empty: Text(child: "Nothing on the coals yet.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS")),
+    Button(label: "Order something", onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: BraaiCornerTabs()),
+  )
+)

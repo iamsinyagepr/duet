@@ -1,0 +1,16 @@
+{
+ "name": "Component data",
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: BadStock())])"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": "",
+ "componentSources": {
+  "BadStock": "Component(id: \"custom/bad-stock\", name: \"BadStock\", kind: Kind.section, description: \"Reads what a component cannot\")\n\nusingClient(\n  stock<Json>(src: Http(url: \"https://api.example.com/stock/{sku}\", params: [Param(name: \"sku\", value: route.sku)])),\n  me<Me>(src: Tenant.me()),\n)\n\nBuild(Text(child: \"x\"))\n"
+ }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A retro late-night diner app in teal and cherry on midnight blue: outlined cards and comfort food.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#ff4d6d",
+      "primaryInk": "#ffffff",
+      "background": "#0f1b2d",
+      "surface": "#17263d",
+      "surfaceAlt": "#1f3250",
+      "text": "#eef3fb",
+      "textMuted": "#9fb0c8",
+      "border": "#2c4466",
+      "warning": "#2ec4b6"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

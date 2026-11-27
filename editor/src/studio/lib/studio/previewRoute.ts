@@ -146,5 +146,7 @@ export function resolvePreviewTarget(
     }
     if (matches) return { pageId: page.id, params };
   }
-  return null;
+  // An address no page has: the not-found page (Route(path: "*")), when there is one.
+  const missing = pages.find((page) => page.path === "*");
+  return missing ? { pageId: missing.id, params: {} } : null;
 }

@@ -1,0 +1,33 @@
+Page(name: "Cart", route: Route(path: "/stores/$storeId/cart"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Scaffold(
+    appBar: PizzaHeader(),
+    body: ScrollView(label: "Cart", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Text(child: "YOUR CART", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 1, lineHeight: 1), If(condition: cart.count > 0, then: Box(padding: Insets(x: 10, y: 4), radius: Radius.full, background: Color.primary, child: Text(child: cart.count, weight: FontWeight.bold, color: Color.primaryInk)))]),
+    Box(width: 56, height: 6, radius: Radius.full, background: Color.primary),
+    ForEach(items: cart.lines, as: "line", child: Box(padding: Space.md, radius: Radius.lg, background: Color.surface, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Column(gap: Space.xs, align: Align.center, children: [
+        Box(width: 32, height: 32, radius: Radius.sm, alignment: Anchor.center, background: Color.primary, onTap: ChangeCartLine(line: line.id, by: 1), ariaLabel: "One more", child: Icon(name: Icons.plus, size: Size.sm, color: Color.primaryInk)),
+        Text(child: line.quantity, size: FontSize.lg, weight: FontWeight.bold),
+        Box(width: 32, height: 32, radius: Radius.sm, alignment: Anchor.center, background: Color.surfaceAlt, onTap: ChangeCartLine(line: line.id, by: -1), ariaLabel: "One fewer", child: Icon(name: Icons.minus, size: Size.sm))
+      ]),
+      Expanded(child: Column(gap: Space.xs, children: [Text(child: line.name, weight: FontWeight.bold), Wrap(spacing: Space.xs, children: [ForEach(items: line.choices, as: "choice", child: Text(child: choice, size: FontSize.xs, color: Color.textMuted))]), Text(child: formatMoney(line.line_total_cents), weight: FontWeight.bold, color: Color.primary)])),
+      Box(width: 36, height: 36, alignment: Anchor.center, onTap: RemoveCartLine(line: line.id), ariaLabel: "Remove", child: Icon(name: Icons.close, color: Color.textMuted))
+    ])), empty: Text(child: "Your cart's cold. Add a pizza.", weight: FontWeight.bold)),
+    If(condition: cart.count > 0, then: Box(onTap: Navigate(to: Route.checkout), ariaLabel: "Checkout", child: Box(padding: Insets(x: 18, y: 16), radius: Radius.lg, gradient: Gradient(from: Color.primary, to: Color.warning, begin: Anchor.left, end: Anchor.right), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.center, children: [Text(child: "CHECKOUT", weight: FontWeight.bold, letterSpacing: 2, color: Color.primaryInk), Text(child: formatMoney(cart.total_cents), weight: FontWeight.bold, size: FontSize.lg, color: Color.primaryInk)])))),
+    Button(label: "ADD MORE", style: ButtonStyle.secondary, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: PizzaTabs()),
+  )
+)

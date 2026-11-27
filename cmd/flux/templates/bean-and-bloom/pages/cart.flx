@@ -1,0 +1,34 @@
+Page(name: "Cart", route: Route(path: "/stores/$storeId/cart"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Scaffold(
+    appBar: CafeHeader(),
+    body: ScrollView(label: "Cart", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Column(gap: Space.xs, align: Align.center, children: [Text(child: "Your order", size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, align: TextAlign.center)]),
+    ForEach(items: cart.lines, as: "line", child: Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.md, children: [Row(gap: Space.sm, children: [Expanded(child: Column(gap: Space.xs, children: [Text(child: line.name, weight: FontWeight.bold, fontStyle: FontStyle.italic), Wrap(spacing: Space.xs, children: [ForEach(items: line.choices, as: "choice", child: Text(child: choice, size: FontSize.xs, color: Color.textMuted))])])), Text(child: formatMoney(line.line_total_cents), weight: FontWeight.semibold)]),
+      Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Box(shape: BoxShape.circle, width: 36, height: 36, alignment: Anchor.center, background: Color.surfaceAlt, onTap: ChangeCartLine(line: line.id, by: -1), ariaLabel: "One fewer", child: Icon(name: Icons.minus, size: Size.sm, color: Color.primary)),
+        Text(child: line.quantity, weight: FontWeight.bold),
+        Box(shape: BoxShape.circle, width: 36, height: 36, alignment: Anchor.center, background: Color.surfaceAlt, onTap: ChangeCartLine(line: line.id, by: 1), ariaLabel: "One more", child: Icon(name: Icons.plus, size: Size.sm, color: Color.primary)),
+        Spacer(),
+        Button(label: "Remove", style: ButtonStyle.ghost, size: Size.sm, onTap: RemoveCartLine(line: line.id))
+      ])])), empty: Column(gap: Space.sm, align: Align.center, children: [Box(shape: BoxShape.circle, width: 56, height: 56, alignment: Anchor.center, background: Color.surfaceAlt, child: Icon(name: Icons.cart, color: Color.primary)), Text(child: "Nothing brewing yet.", color: Color.textMuted, align: TextAlign.center)])),
+    If(condition: cart.count > 0, then: Column(gap: Space.md, children: [
+      Box(padding: Insets(x: 20, y: 14), radius: Radius.full, background: Color.surfaceAlt, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(child: "Subtotal"), Text(child: formatMoney(cart.total_cents), weight: FontWeight.bold)])),
+      Button(label: "Go to checkout", fullWidth: true, onTap: Navigate(to: Route.checkout))
+    ])),
+    Button(label: "Keep browsing", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: CafeTabs()),
+  )
+)

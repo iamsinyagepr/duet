@@ -1,0 +1,15 @@
+Component(
+  id: "olive-and-vine/nav",
+  name: "OliveAndVineTabs",
+  kind: Kind.navigation,
+  description: "The app's bottom navigation: menu, cart, orders and account",
+)
+
+Build(
+  Box(padding: Insets(x: 8, y: 10), background: Color.primary, child: Row(children: [
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.home, color: Color.primaryInk), Box(shape: BoxShape.circle, width: 6, height: 6, background: isCurrentRoute(Route.menu) ? Color.primaryInk : Color.primary)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.cart, color: Color.primaryInk), Box(shape: BoxShape.circle, width: 6, height: 6, background: isCurrentRoute(Route.cart) ? Color.primaryInk : Color.primary)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.orders, color: Color.primaryInk), Box(shape: BoxShape.circle, width: 6, height: 6, background: isCurrentRoute(Route.orders) ? Color.primaryInk : Color.primary)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.account), ariaLabel: "Account", child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.user, color: Color.primaryInk), Box(shape: BoxShape.circle, width: 6, height: 6, background: isCurrentRoute(Route.account) ? Color.primaryInk : Color.primary)])))
+  ]))
+)

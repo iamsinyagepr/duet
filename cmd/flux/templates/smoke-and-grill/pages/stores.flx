@@ -1,0 +1,25 @@
+Page(name: "Select store", route: Route(path: "/select-store"))
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+  stores<StoreSearch>(src: Client.stores()),
+)
+
+Build(
+  Scaffold(
+    appBar: SmokeAndGrillHeader(),
+    body: ScrollView(label: "Select store", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "CHOOSE YOUR PIT", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 2, fontFamily: "Arial Black", lineHeight: 1.15),
+    Box(width: 56, height: 6, radius: Radius.full, background: Color.primary),
+    If(condition: location.set, then: Box(onTap: Navigate(to: Route.location), ariaLabel: "Change location", child: Row(gap: Space.xs, children: [Icon(name: Icons.location, size: Size.sm, color: Color.primary), Text(child: location.label, fontFamily: "Arial Black", weight: FontWeight.bold)]))),
+    SearchField(ariaLabel: "Search stores", placeholder: "Store name or food", onChanged: SearchStores(query: input.value), background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.sm),
+    If(condition: stores.loading, then: Text(child: "Finding stores...", size: FontSize.sm, color: Color.textMuted)),
+    ForEach(items: stores.results, as: "shop", child: Box(radius: Radius.sm, background: Color.surface, border: Border(width: 1, color: Color.border), onTap: ChooseStore(store: shop), ariaLabel: shop.name, child: Column(children: [
+      Box(padding: Space.md, child: Column(gap: Space.xs, children: [Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(child: shop.name, weight: FontWeight.semibold, fontFamily: "Arial Black", size: FontSize.lg)), Badge(label: shop.is_open ? "Open now" : "Closed", tone: shop.is_open ? Tone.success : Tone.neutral)]), Text(child: shop.description, size: FontSize.sm, color: Color.textMuted, fontFamily: "Arial Black")])),
+      Box(padding: Insets(x: 16, y: 10), background: Color.primary, child: Text(child: "ORDER HERE", size: FontSize.sm, weight: FontWeight.bold, color: Color.primaryInk, fontFamily: "Arial Black"))
+    ])), empty: Column(gap: Space.sm, children: [Text(child: "No stores found here yet.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Arial Black"), Button(label: "Show every store", style: ButtonStyle.secondary, onTap: SearchStores(query: ""))]))
+  ])]))
+    ])),
+  )
+)

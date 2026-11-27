@@ -16,6 +16,15 @@ var googleMapSource string
 //go:embed library/lottie.dart
 var lottieSource string
 
+//go:embed library/media.dart
+var mediaSource string
+
+//go:embed library/svg.dart
+var svgSource string
+
+//go:embed library/files.dart
+var filesSource string
+
 // LibraryItem is one of the Library's Dart files.
 type LibraryItem struct {
 	// Path is the file in the app: lib/studio_library/<name>.dart.
@@ -31,6 +40,9 @@ type LibraryItem struct {
 var Library = []LibraryItem{
 	{"lib/studio_library/google_map.dart", regexp.MustCompile(`\bStudioGoogleMap\(`), "  google_maps_flutter: ^2.12.1", googleMapSource},
 	{"lib/studio_library/lottie.dart", regexp.MustCompile(`\bStudioLottie\(`), "  lottie: ^3.3.1", lottieSource},
+	{"lib/studio_library/media.dart", regexp.MustCompile(`\bStudio(?:Video|Audio)\(`), "  video_player: ^2.10.0", mediaSource},
+	{"lib/studio_library/svg.dart", regexp.MustCompile(`\bStudioSvg\(`), "  flutter_svg: ^2.2.0", svgSource},
+	{"lib/studio_library/files.dart", regexp.MustCompile(`\bStudioFileInput\(`), "  file_picker: ^13.4.1", filesSource},
 }
 
 // UsedLibrary is the library files a compilation's files use.

@@ -1,0 +1,19 @@
+Page(name: "Addresses", route: Route(path: "/addresses"))
+
+usingClient(
+  addresses<Address[]>(src: Tenant.addresses()),
+)
+
+Build(
+  Scaffold(
+    appBar: PizzaHeader(),
+    body: ScrollView(label: "Addresses", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "DROP-OFF SPOTS", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 1, lineHeight: 1),
+    Box(width: 56, height: 6, radius: Radius.full, background: Color.primary),
+    ForEach(items: addresses, as: "saved", child: Box(padding: Space.md, radius: Radius.lg, background: Color.surface, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 6, height: 40, radius: Radius.full, background: saved.is_default ? Color.warning : Color.primary), Expanded(child: Column(gap: Space.xs, children: [Text(child: saved.label, weight: FontWeight.bold), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted)])), Box(width: 36, height: 36, alignment: Anchor.center, onTap: RemoveAddress(address: saved.id), ariaLabel: "Remove", child: Icon(name: Icons.close, color: Color.textMuted))])), empty: Text(child: "NO SPOTS SAVED.", weight: FontWeight.bold)),
+    Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, child: Column(gap: Space.md, children: [Text(child: "ADD ONE", size: FontSize.sm, weight: FontWeight.bold, letterSpacing: 2, color: Color.primary), Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, background: Color.surface, border: Border(width: 2, color: Color.border), radius: Radius.md), TextField(name: "address", label: "Address", required: true, maxLength: 200, background: Color.surface, border: Border(width: 2, color: Color.border), radius: Radius.md), SubmitButton(label: "SAVE IT", fullWidth: true)]))]))
+  ])]))
+    ])),
+  )
+)

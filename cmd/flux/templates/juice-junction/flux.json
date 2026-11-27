@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A zesty juice bar app in lime and grape: pills, bold type and fresh-pressed cups.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#7b2ff7",
+      "primaryInk": "#ffffff",
+      "background": "#fbfff2",
+      "surface": "#ffffff",
+      "surfaceAlt": "#efffd0",
+      "text": "#22163b",
+      "textMuted": "#6b5b86",
+      "border": "#e2f5bd",
+      "warning": "#b8f400"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

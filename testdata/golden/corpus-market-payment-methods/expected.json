@@ -9,32 +9,7 @@
    "path": "lib/pages/main.dart"
   }
  ],
- "diagnostics": [
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 465,
-   "to": 505,
-   "message": "Badge uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 556,
-   "to": 596,
-   "message": "Badge uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 651,
-   "to": 690,
-   "message": "Badge uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  }
- ],
+ "diagnostics": [],
  "files": [
   {
    "name": "pubspec.yaml",

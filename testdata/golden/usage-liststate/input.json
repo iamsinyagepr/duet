@@ -1,0 +1,4 @@
+{
+ "name": "usage",
+ "source": "Component(id: \"test/usage\", name: \"usage\", kind: Kind.section, description: \"Golden case\")\n\nState(rows: List(default: [{ name: \"Tea\", qty: 1 }]))\n\nBuild(\n  Text(child: \"x\")\n)\n"
+}

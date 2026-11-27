@@ -960,6 +960,28 @@
     "boolean"
    ]
   ],
+  "ImportStatus": [
+   [
+    "loading",
+    "boolean"
+   ],
+   [
+    "error",
+    "string"
+   ],
+   [
+    "empty",
+    "boolean"
+   ],
+   [
+    "more",
+    "boolean"
+   ],
+   [
+    "loadingMore",
+    "boolean"
+   ]
+  ],
   "InputEvent": [
    [
     "value",
@@ -1434,6 +1456,10 @@
    [
     "error",
     "string | null"
+   ],
+   [
+    "user",
+    "json"
    ]
   ],
   "ProductChoices": [
@@ -1495,13 +1521,15 @@
   ],
   [
    "event",
-   [
-    "value",
-    "id",
-    "title",
-    "latitude",
-    "longitude"
-   ]
+   {
+    "value": "json",
+    "id": "unknown",
+    "title": "unknown",
+    "latitude": "unknown",
+    "longitude": "unknown",
+    "error": "string",
+    "status": "number"
+   }
   ]
  ],
  "notImported": [

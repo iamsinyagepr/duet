@@ -1,7 +1,7 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/registry.ts). Edit it there, then npm run sync.
 import { declaredResourceType, TENANT_RESOURCES, type TenantResource } from "./pageData";
 import { iconNames } from "./projectConfig";
-/** Local preview reference. Runtime checks, completions and Docs share this catalog. */
+/** Flux's widgets, actions, functions and tokens: the checker, completions and the docs share this catalog. */
 export interface ReferenceEntry {
   name: string;
   group: string;
@@ -34,21 +34,21 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "AddConfiguredProduct",
     "Actions",
-    "Validate selected product choices and add the configured product to the local preview cart. No live write.",
+    "Check the product's chosen options and add it, as configured, to the cart.",
     "quantity: Number",
     "AddConfiguredProduct(quantity: state.quantity)",
   ),
   entry(
     "SubmitExampleOrder",
     "Actions",
-    "The older name for PlaceOrder; deliveryFee only sets the preview's example fee. Use PlaceOrder in new pages.",
+    "The older name for PlaceOrder (its deliveryFee is ignored). Use PlaceOrder in new pages.",
     "deliveryFee: Number",
     "SubmitExampleOrder(deliveryFee: 1500)",
   ),
   entry(
     "PlaceOrder",
     "Actions",
-    "Validate the checkout form and place the cart as an order with the checkout's tip, notes and payment method, then open tracking. With payment_method online, the order waits (status awaiting_payment, out of the kitchen's sight) and where to pay opens in the browser; PayOrder opens it again. The preview keeps the order local; a connected app sends it to the store.",
+    "Validate the checkout form and place the cart as an order with the checkout's tip, notes and payment method, then open tracking. With payment_method online, the order waits (status awaiting_payment, out of the kitchen's sight) and where to pay opens in the browser; PayOrder opens it again. Studio's preview keeps the order local; the website and the app send it to the store.",
     "fulfilment: String",
     'PlaceOrder(fulfilment: state.fulfilment)',
   ),
@@ -95,23 +95,37 @@ export const constructors: ReferenceEntry[] = [
     "SubmitReview(foodRating: state.food, deliveryRating: state.delivery)",
   ),
   entry(
+    "SaveAddress",
+    "Actions",
+    "Save the signed-in customer's address from the enclosing form's label and address fields, then say so.",
+    "",
+    "SaveAddress()",
+  ),
+  entry(
+    "ResetPassword",
+    "Actions",
+    "Send a password reset link to the enclosing form's email (or the signed-in customer's).",
+    "",
+    "ResetPassword()",
+  ),
+  entry(
     "SavePreviewAddress",
     "Actions",
-    "Save validated address form values in preview memory and reset the form.",
+    "The older name for SaveAddress: projects move to SaveAddress as they open (flux migrate).",
     "",
     "SavePreviewAddress()",
   ),
   entry(
     "ResetPreviewPassword",
     "Actions",
-    "Discard the entered password, reset the preview form and show confirmation.",
+    "The older name for ResetPassword: projects move to ResetPassword as they open (flux migrate).",
     "",
     "ResetPreviewPassword()",
   ),
   entry(
     "SignOutPreviewCustomer",
     "Actions",
-    "The older name for SignOut. Use SignOut in new pages.",
+    "The older name for SignOut: projects move to SignOut as they open (flux migrate).",
     "",
     "SignOutPreviewCustomer()",
   ),
@@ -146,7 +160,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "SearchPlaces",
     "Actions",
-    "Search addresses (three characters or more); the suggestions are read back as places, each with place_id and label. Offline previews suggest sample places.",
+    "Search addresses (three characters or more); the suggestions are read back as places, each with place_id and label. Without a connected store, sample places are suggested.",
     "query!: String",
     "SearchPlaces(query: input.value)",
   ),
@@ -232,20 +246,20 @@ export const constructors: ReferenceEntry[] = [
     "Component",
     "Structure",
     "The single root of a .flx file. Declares the data scope, options, reusable parts and variants. defaultVariant selects a variant ID or a Responsive/conditional rule; otherwise the first variant is used. Component placements can override this with variant.",
-    "dsl!: Number|id!: String|name!: String|kind!: Kind|description!: String|aiHints: String|options: List<Option>|data: List<Data>|states: List<State>|parts: List<Part>|defaultVariant: String|variants!: List<Variant>",
+    "dsl!: Number|id!: String|name!: String|kind!: Kind|description!: String|aiHints: String|options: List<Option>|data: List<Data>|states: List<State>|lets: List<Let>|parts: List<Part>|defaultVariant: String|variants!: List<Variant>",
     'Component(id: "studio/hello", name: "Hello", kind: Kind.section, description: "A welcome")\n\nBuild(\n  Text(child: "Hello world")\n)',
   ),
   entry(
     "Page",
     "Structure",
     "The root of a page file: where it lives (route), what it fetches (data), its head (seo), its own states, and what it builds. One build, no variants or options: those are a Component's. Its file name is its id; name is what the page list shows.",
-    "name!: String|route: Route|data: List<Data>|seo: Seo|states: List<State>|parts: List<Part>|build!: Widget",
+    "name!: String|route: Route|data: List<Data>|seo: Seo|states: List<State>|lets: List<Let>|parts: List<Part>|build!: Widget",
     'Page(name: "Dish", route: Route(path: "/dishes/$dish"))\n\nusingServer(\n  dish<Product>(src: Tenant.product(id: route.dish)),\n)\n\nBuild(\n  Scaffold(body: Text(child: dish.name))\n)',
   ),
   entry(
     "Variant",
     "Structure",
-    "A named layout. Choose it with Component.defaultVariant or a component placement's variant parameter. Rules can use screen size or state. Preview variant temporarily overrides the displayed layout for testing. Every variant builds one widget.",
+    "A named layout. Choose it with Component.defaultVariant or a component placement's variant parameter. Rules can use screen size or state. Studio's preview can show any variant to try it. Every variant builds one widget.",
     "id!: String|label!: String|build!: Widget|options: List<Option>",
     'Variants(\n  default: Variant(label: "Default", Build(Text(child: store.name))),\n  compact: Variant(label: "Compact", Build(Text(child: store.name, size: FontSize.sm))),\n)',
   ),
@@ -259,15 +273,15 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Scaffold",
     "Layout",
-    "A screen-height page layout. appBar and bottomNavigationBar stay visible while the body occupies the remaining height. Put a ScrollView in body to scroll the menu independently. Its height adapts to the preview content area. Wrap it in Stack with Positioned siblings to overlay the whole page, including both bars. The preview adds no outer padding around a Scaffold; explicitly authored padding remains.",
+    "A screen-height page layout. appBar and bottomNavigationBar stay visible while the body occupies the remaining height. Put a ScrollView in body to scroll the menu independently. Its height is the screen's. Wrap it in Stack with Positioned siblings to overlay the whole page, including both bars. The preview adds no outer padding around a Scaffold; explicitly authored padding remains.",
     "body!: Widget|appBar: Widget|bottomNavigationBar: Widget|background: Color",
     'Scaffold(body: ScrollView(child: Column(children: [Text(child: "Page content")])), bottomNavigationBar: Box(padding: Space.md, background: Color.surface, child: Text(child: "Bottom navigation")))',
   ),
   entry(
     "ScrollView",
     "Layout",
-    "Scroll a child inside a finite area. Vertical by default; Axis.horizontal supports horizontal content. Use in Scaffold.body or Expanded inside a bounded flex layout. label names the scroll region for keyboard and assistive-technology access.",
-    "child!: Widget|direction: Axis|padding: Space or Insets|label: String",
+    "Scroll a child inside a finite area. Vertical by default; Axis.horizontal supports horizontal content. Use in Scaffold.body or Expanded inside a bounded flex layout. label names the scroll region for keyboard and assistive-technology access. onScrollEnd runs each time it's scrolled to its end.",
+    "child!: Widget|direction: Axis|padding: Space or Insets|label: String|onScrollEnd: Action",
     'SizedBox(height: 240, child: ScrollView(label: "Scrollable content", child: Column(children: [Text(child: "First"), Text(child: "Second")])))',
   ),
   entry(
@@ -308,7 +322,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Animate",
     "Layout",
-    "Animate a child in when it first appears: fade, slide in from a side, scale or pop. Duration and delay are in milliseconds, so a list can stagger its items (delay: index * 60). Plays in the preview and the generated Flutter app alike; skipped where the device asks for reduced motion.",
+    "Animate a child in when it first appears: fade, slide in from a side, scale or pop. Duration and delay are in milliseconds, so a list can stagger its items (delay: index * 60). Plays the same in Studio's preview, on the website and in the app; skipped where the device asks for reduced motion.",
     "child!: Widget|effect: Effect|duration: Number|delay: Number|curve: Curve|distance: Number",
     'Animate(effect: Effect.slideUp, duration: 400, delay: 100, curve: Curve.easeOut, child: Text(child: "Hello"))',
   ),
@@ -343,9 +357,9 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Box",
     "Layout",
-    "Wrap one child with theme styling, spacing and optional size. Clickable boxes require an accessible label.",
-    "child: Widget|padding: Space or Insets|margin: Space or Insets|alignment: Anchor|background: Color|gradient: Gradient|radius: Radius|border: Border|shadow: Shadow|shape: BoxShape|width: Number|height: Number|minWidth: Number|minHeight: Number|maxWidth: Number|maxHeight: Number|aspectRatio: Number|rotate: Number|scale: Number|opacity: Number|clip: Bool|onTap: Action|ariaLabel: String|id: String",
-    'Box(padding: Space.lg, background: Color.surface, radius: Radius.md, child: Text(child: "Made fresh"))',
+    "Wrap one child with theme styling, spacing and optional size. Clickable boxes require an accessible label. onHover runs as the pointer comes over it (event.value true) and leaves (false); onLongPress on a long press; onAppear once, when it first comes on screen. hover:, pressed: and focused: take a Style of what changes then (pressed wins, then hover); transition (milliseconds) animates every change.",
+    "child: Widget|padding: Space or Insets|margin: Space or Insets|alignment: Anchor|background: Color|gradient: Gradient|radius: Radius|border: Border|shadow: Shadow|shape: BoxShape|width: Number|height: Number|minWidth: Number|minHeight: Number|maxWidth: Number|maxHeight: Number|aspectRatio: Number|rotate: Number|scale: Number|opacity: Number|clip: Bool|onTap: Action|onLongPress: Action|onHover: Action|onAppear: Action|hover: Style|pressed: Style|focused: Style|transition: Number|ariaLabel: String|id: String",
+    'Box(padding: Space.lg, background: Color.surface, radius: Radius.md, onAppear: SetState(state: "open", value: true), child: Text(child: "Made fresh"))',
   ),
   entry(
     "Layers",
@@ -392,7 +406,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Image",
     "Content",
-    "Render fixture images with alt text. Missing images use a placeholder unless fallback is none. Arbitrary source URLs are not fetched by the local preview.",
+    "An image from a web address or an asset, with alt text. While it loads, or when it can't, a placeholder shows unless fallback is none.",
     "src: String or Asset or null|alt!: String|decorative: Bool|fit: Fit|aspectRatio: Number|width: Number|height: Number|radius: Radius|fallback: ImageFallback",
     'Image(src: "https://upskalelabs.dev/sandbox/bowl.png", alt: "A grain bowl", aspectRatio: ratio("4:3"), fit: Fit.cover)',
   ),
@@ -404,6 +418,118 @@ export const constructors: ReferenceEntry[] = [
     "Icon(name: Icons.cart, size: Size.md, color: Color.primary)",
   ),
   entry(
+    "Video",
+    "Content",
+    "A video from a web address, its poster shown until it plays. controls (true without it) shows play and a progress bar; autoplay starts it, muted.",
+    "src!: String|poster: String|autoplay: Bool|loop: Bool|muted: Bool|controls: Bool|label: String",
+    'Video(src: "https://example.com/tour.mp4", poster: "https://example.com/tour.jpg", label: "A tour of the kitchen")',
+  ),
+  entry(
+    "Audio",
+    "Content",
+    "Sound from a web address: a play button, its title and how far along it is.",
+    "src!: String|title: String",
+    'Audio(src: "https://example.com/welcome.mp3", title: "Welcome")',
+  ),
+  entry(
+    "Svg",
+    "Content",
+    "An SVG picture from a web address, drawn sharp at any size. label says what it shows (none: it's decoration).",
+    "src!: String|width: Number|height: Number|label: String",
+    'Svg(src: "https://example.com/logo.svg", height: 40, label: "Logo")',
+  ),
+  entry(
+    "Markdown",
+    "Content",
+    "Text written in Markdown: # to ### headings, - and 1. lists, paragraphs, **bold**, *italic*, `code` and [links](/menu).",
+    "text!: String|color: Color",
+    'Markdown(text: "**Mon to Fri** 7am to 6pm. [Book a table](/book)")',
+  ),
+  entry(
+    "Chart",
+    "Content",
+    "Numbers as bars (ChartType.bar, the default) or a line (ChartType.line), each over its label. height in pixels (180 without one).",
+    "values!: List<Number>|labels: List<String>|type: ChartType|color: Color|height: Number|label: String",
+    'Chart(values: [12, 19, 7, 15], labels: ["Mon", "Tue", "Wed", "Thu"], label: "Orders this week")',
+  ),
+  entry(
+    "Dialog",
+    "Behavior",
+    "Its child over the page while open is true (a Bool state, say). Tapping outside it, its close button or Escape runs onClose, which sets that state back; dismissible: false shows no close button and ignores the outside.",
+    "open!: Bool|title: String|child!: Widget|onClose: Action|dismissible: Bool",
+    'Dialog(open: state.open, title: "Allergens", onClose: SetState(state: "open", value: false), child: Text(child: "Contains nuts."))',
+  ),
+  entry(
+    "Menu",
+    "Behavior",
+    "A button that opens a short list of actions, each a MenuItem.",
+    "label!: String|items!: List<Widget>",
+    'Menu(label: "More", items: [MenuItem(label: "Share", onTap: Share(url: "https://example.com")), MenuItem(label: "Copy link", onTap: CopyText(text: "https://example.com"))])',
+  ),
+  entry(
+    "MenuItem",
+    "Behavior",
+    "One of a Menu's items: its label, and what choosing it does.",
+    "label!: String|onTap!: Action|disabled: Bool",
+    'Menu(label: "Sort", items: [MenuItem(label: "Cheapest first", onTap: SetState(state: "quantity", value: "1"))])',
+  ),
+  entry(
+    "Accordion",
+    "Layout",
+    "A title that opens and closes to show its child. open: true starts it open.",
+    "title!: String|child!: Widget|open: Bool",
+    'Accordion(title: "Delivery", child: Text(child: "We deliver within 5 km, 9am to 9pm."))',
+  ),
+  entry(
+    "Table",
+    "Content",
+    "Rows of values under headers, each row a list (map makes them from data: rows: map(orders, o => [o.number, o.status])). Wider than the page, it scrolls sideways.",
+    "headers: List<String>|rows!: List|striped: Bool",
+    'Table(headers: ["Size", "Price"], rows: [["Small", "R25"], ["Large", "R35"]], striped: true)',
+  ),
+  entry(
+    "Progress",
+    "Content",
+    "A bar filled to value, from 0 to 1; without a value it moves, for something whose progress isn't known.",
+    "value: Number|color: Color|label: String",
+    'Progress(value: 0.6, label: "Uploading")',
+  ),
+  entry(
+    "Spinner",
+    "Content",
+    "A turning circle: something is on its way. size in pixels (24 without one).",
+    "size: Number|color: Color|label: String",
+    'Spinner(size: 20)',
+  ),
+  entry(
+    "Skeleton",
+    "Content",
+    "A quiet shape where something will be, while it loads. Full width without a width; 16 high without a height.",
+    "width: Number|height: Number|radius: Number",
+    'Column(gap: Space.sm, children: [Skeleton(width: 160, height: 20), Skeleton(height: 14)])',
+  ),
+  entry(
+    "Avatar",
+    "Content",
+    "A picture in a circle, or the initials of name without one. size in pixels (40 without one).",
+    "src: String|name: String|size: Number",
+    'Avatar(name: "Thandi Mokoena", size: 48)',
+  ),
+  entry(
+    "Link",
+    "Content",
+    "Words that go somewhere: a page (a path or a Route) or an address (https:, mailto:, tel:). On the website it's a real link.",
+    "label!: String|to!: Route or String|color: Color",
+    'Link(label: "Read our terms", to: "/terms")',
+  ),
+  entry(
+    "Tooltip",
+    "Content",
+    "A few words about its child, shown on hover, focus or a long press.",
+    "message!: String|child!: Widget",
+    'Tooltip(message: "Made this morning", child: Text(child: "Fresh"))',
+  ),
+  entry(
     "Badge",
     "Content",
     "Display a short label using a theme tone.",
@@ -413,14 +539,14 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Button",
     "Content",
-    "Run a built-in preview action. Supply text or an icon with an accessible label.",
+    "A button that runs an action. Give it text, or an icon with an accessible label.",
     "label: String|icon: Icons|onTap!: Action|style: ButtonStyle|size: Size|fullWidth: Bool|disabled: Bool|ariaLabel: String",
     'Button(label: "Say hello", onTap: ShowMessage(message: "Hello"), style: ButtonStyle.primary)',
   ),
   entry(
     "Form",
     "Forms",
-    "Collect local values, validate fields before onSubmit, and expose form.values, form.errors, form.valid and form.submitted inside this form. Preview-only: no API mutation is made.",
+    "Collect local values, validate fields before onSubmit, and expose form.values, form.errors, form.valid and form.submitted inside this form. onSubmit decides what's done with them (a Request, SaveAddress…).",
     "id!: String|child!: Widget|onSubmit!: Action|onReset: Action",
     'Form(id: "contact", onSubmit: ShowMessage(message: form.values.email), child: Column(children: [TextField(name: "email", label: "Email", type: InputType.email, required: true), SubmitButton(label: "Send")]))',
   ),
@@ -428,7 +554,7 @@ export const constructors: ReferenceEntry[] = [
     "TextField",
     "Forms",
     "Editable input. state is optional; use onChanged to send input.value to a parent callback without declaring local state. Inside Form, provide a name or state binding. onSubmitted also exposes input.value/input.name. value sets the initial value for an unbound field. Empty numeric inputs return null.",
-    "state: String|name: String|label: String|ariaLabel: String|placeholder: String|helperText: String|type: InputType|value: String or Number|rows: Number|required: Bool|disabled: Bool|minLength: Number|maxLength: Number|min: Number|max: Number|clearable: Bool|onChanged: Action|onSubmitted: Action" +
+    "state: String|name: String|label: String|ariaLabel: String|placeholder: String|helperText: String|type: InputType|value: String or Number|rows: Number|required: Bool|disabled: Bool|minLength: Number|maxLength: Number|min: Number|max: Number|clearable: Bool|onChanged: Action|onSubmitted: Action|onFocus: Action|onBlur: Action" +
       "|" +
       inputAppearanceParameters,
     'TextField(state: "query", label: "Search", placeholder: "Find products")',
@@ -443,6 +569,13 @@ export const constructors: ReferenceEntry[] = [
     'SearchField(state: "query", label: "Search menu", placeholder: "Search products")',
   ),
   entry(
+    "FileInput",
+    "Forms",
+    "A file the visitor chooses. Its value is a record, { name, type, size, data } (data: the file's bytes in base64), in its form's values (by name) or a Record state, and a Request sends it: as JSON, or with multipart: true as a file upload. accept limits what it takes (\"image/*\", \".pdf\", several with commas); maxSize is in MB (5 when not set, at most 10). onChanged exposes input.value.",
+    "state: String|name: String|label: String|ariaLabel: String|helperText: String|accept: String|maxSize: Number|required: Bool|disabled: Bool|onChanged: Action",
+    'Form(id: "apply", onSubmit: Request(url: "https://api.example.com/apply", body: form.values, multipart: true), child: Column(children: [FileInput(name: "cv", label: "Your CV", accept: ".pdf", maxSize: 2, required: true), SubmitButton(label: "Send")]))',
+  ),
+  entry(
     "Checkbox",
     "Forms",
     "Editable boolean. state is optional; onChanged exposes input.value/input.checked. You can also bind BoolState or a named form field. required means it must be checked.",
@@ -450,6 +583,33 @@ export const constructors: ReferenceEntry[] = [
       "|" +
       inputAppearanceParameters,
     'Checkbox(name: "terms", label: "I accept the terms", required: true)',
+  ),
+  entry(
+    "Switch",
+    "Forms",
+    "An on/off switch: a Checkbox drawn as a switch, with the same state, name, form and onChanged (input.value is true or false).",
+    "state: String|name: String|label!: String|value: Bool|required: Bool|disabled: Bool|helperText: String|onChanged: Action" +
+      "|" +
+      inputAppearanceParameters,
+    'Switch(label: "Email me offers", value: true)',
+  ),
+  entry(
+    "Slider",
+    "Forms",
+    "Pick a number between min and max (0 and 100 without them) by dragging, in steps of step. state, name, form and onChanged as a number TextField's.",
+    "state: String|name: String|label: String|ariaLabel: String|value: Number|min: Number|max: Number|step: Number|disabled: Bool|helperText: String|onChanged: Action" +
+      "|" +
+      inputAppearanceParameters,
+    'Slider(label: "Spice", min: 0, max: 5, step: 1, value: 2)',
+  ),
+  entry(
+    "RadioGroup",
+    "Forms",
+    "Choose one of its options, each shown: a SelectField drawn as radio buttons, with the same SelectOption options, state, name, form and onChanged.",
+    "state: String|name: String|label: String|ariaLabel: String|helperText: String|value: String|options!: List<Widget>|required: Bool|disabled: Bool|onChanged: Action" +
+      "|" +
+      inputAppearanceParameters,
+    'RadioGroup(label: "Size", value: "m", options: [SelectOption(value: "s", label: "Small"), SelectOption(value: "m", label: "Medium"), SelectOption(value: "l", label: "Large")])',
   ),
   entry(
     "SelectField",
@@ -498,14 +658,14 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Carousel",
     "Behavior",
-    "Show horizontally arranged items. In the no-scroll preview, use arrows to page through items.",
+    "Items side by side that scroll sideways, with arrows to page through them.",
     "children!: List<Widget>|itemWidth!: Number|gap: Space|showDots: Bool|showArrows: Bool|snap: Bool",
     'Carousel(itemWidth: 220, gap: Space.md, children: [Text(child: "First"), Text(child: "Next")])',
   ),
   entry(
     "Tabs",
     "Behavior",
-    "Switch among up to eight labeled widget panels.",
+    "Switch among labeled widget panels; past what fits, the tab bar scrolls sideways.",
     "tabs!: List<Tab>|initial: Number|tabStyle: TabsStyle",
     'Tabs(tabs: [Tab(label: "Menu", child: Text(child: "Favorites")), Tab(label: "About", child: Text(child: store.name))])',
   ),
@@ -526,7 +686,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "ForEach",
     "Composition",
-    "Render a bounded fixture list with an alias scoped to its child. Limit defaults to 50, maximum 100.",
+    "Draw a widget for each item of a list, the item named by as (and its position by indexAs). limit defaults to 50, at most 1000; past 100, the rest are drawn as the list's end scrolls near.",
     "items!: List|as!: String|indexAs: String|limit: Number|child!: Widget|empty: Widget",
     'ForEach(items: products, as: "p", child: Text(child: p.name), empty: Text(child: "No products yet"))',
   ),
@@ -593,14 +753,14 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Responsive",
     "Values",
-    "Resolve a value at the preview width: base, md at 768px, lg at 1024px. Missing steps inherit.",
+    "A value by screen width: base, md from the tablet width (768px), lg from the desktop width (1024px), or flux.json's breakpoints. Missing steps inherit.",
     "base!: Any|md: Any|lg: Any",
     "Responsive(base: 1, md: 2, lg: 3)",
   ),
   entry(
     "Asset",
     "Values",
-    "An uploaded asset reference. Uploads are not connected; local preview shows an accessible placeholder.",
+    "A project asset by its id: an accessible placeholder until the asset is there.",
     "name!: String",
     'Asset(name: "hero-photo")',
   ),
@@ -664,27 +824,139 @@ export const constructors: ReferenceEntry[] = [
     "StringState",
     "Options",
     "Declare ephemeral local text state for fields and searches. Values reset when the source/page changes and are never included in draft saves.",
-    "name!: String|default!: String",
+    "name!: String|default!: String|saved: Bool",
     'State(query: String(default: ""))',
   ),
   entry(
     "NumberState",
     "Options",
     "Declare ephemeral local numeric state. Empty numeric fields can hold null; use ?? for a fallback.",
-    "name!: String|default!: Number",
+    "name!: String|default!: Number|saved: Bool",
     'State(quantity: Number(default: 1))',
   ),
   entry(
     "BoolState",
     "Options",
-    "Declare local boolean state changed by Toggle.",
-    "name!: String|default!: Bool",
+    "Declare local boolean state changed by Toggle. Any state with saved: true is kept between visits (on the device: the browser's storage, the app's secure storage).",
+    "name!: String|default!: Bool|saved: Bool",
     'State(expanded: Bool(default: false))',
+  ),
+  entry(
+    "Style",
+    "Values",
+    "What a Box changes while it's hovered, pressed or focused: Box(hover: Style(background: Color.surfaceAlt, scale: 1.02)).",
+    "background: Color|border: Border|shadow: Shadow|radius: Radius|opacity: Number|scale: Number|rotate: Number",
+    'Box(padding: Space.md, background: Color.surface, transition: 150, hover: Style(background: Color.surfaceAlt), pressed: Style(scale: 0.98), child: Text(child: "Tap me"))',
+  ),
+  entry(
+    "Custom",
+    "Composition",
+    "A widget of the project's own code: custom/<name>.tsx (a React component) on the website and custom/<name>.dart (a Flutter widget) in the apps, each given values (a record) and onEvent (which runs with what it sends as event). Their packages go in flux.json's packages. Studio's preview draws a placeholder.",
+    "name!: String|values: Any|onEvent: Action",
+    'Custom(name: "Confetti", values: { count: 80 }, onEvent: ShowMessage(message: "Hooray"))',
+  ),
+  entry(
+    "Outlet",
+    "Composition",
+    "Where a component draws the content it's given: a component with an Outlet is placed with child: (a layout, a card around anything). Only in a component.",
+    "",
+    'Column(children: [Text(child: "Our café", weight: FontWeight.bold), Outlet()])',
+  ),
+  entry(
+    "Redirect",
+    "Behavior",
+    "Go somewhere else instead, while when is true (always, without it): a page's guard. It replaces the page, so Back doesn't return to it. It draws nothing.",
+    "to!: Route or String|when: Bool",
+    'Redirect(to: "/sign-in", when: !state.open)',
+  ),
+  entry(
+    "Every",
+    "Behavior",
+    "Run onTick every so many seconds (1 or more) while it's on screen. It draws nothing.",
+    "seconds!: Number|onTick!: Action",
+    'Every(seconds: 30, onTick: Refetch(data: "orders"))',
+  ),
+  entry(
+    "Shortcut",
+    "Behavior",
+    "Run onPress when keys are pressed while it's on screen: \"ctrl+k\" (ctrl is the Mac's command key too), \"shift+/\", \"escape\". Typing in a field doesn't count unless ctrl or alt is held. It draws its child, if it has one.",
+    "key!: String|onPress!: Action|child: Widget",
+    'Shortcut(key: "ctrl+k", onPress: Navigate(to: "/search"))',
+  ),
+  entry(
+    "SetLanguage",
+    "Actions",
+    "Show the app in another language (one its messages have), kept on the device.",
+    "language!: String",
+    'SetLanguage(language: "fr")',
+  ),
+  entry(
+    "Delay",
+    "Actions",
+    "Run an action after some seconds (up to an hour), while the page is still open.",
+    "seconds!: Number|action!: Action",
+    'Delay(seconds: 2, action: ShowMessage(message: "Still there?"))',
+  ),
+  entry(
+    "OpenUrl",
+    "Actions",
+    "Open an address: a web page in a new tab or the browser, mailto: to write an email, tel: to call, sms: to text.",
+    "url!: String",
+    'OpenUrl(url: "tel:+27215550100")',
+  ),
+  entry(
+    "CopyText",
+    "Actions",
+    "Copy text to the clipboard, and say so (message, or \"Copied.\").",
+    "text!: String|message: String",
+    'CopyText(text: "EX-1042", message: "Order number copied")',
+  ),
+  entry(
+    "Share",
+    "Actions",
+    "Share text or a link with the device's share sheet; where there's none, it's copied to share.",
+    "text: String|url: String|title: String",
+    'Share(title: product.name, url: "https://example.com/p/${product.id}")',
+  ),
+  entry(
+    "ListState",
+    "Options",
+    "Declare a local list: items a page keeps while it's open (a basket, rows being added). Its default is a list of fixed values. Change it with Append, RemoveAt, Update or SetState.",
+    "name!: String|default!: List|saved: Bool",
+    'State(rows: List(default: [{ name: "Tea", qty: 1 }]))',
+  ),
+  entry(
+    "RecordState",
+    "Options",
+    "Declare a local record, { name: value, … }, read as state.name.field. Its default is a record of fixed values. Change a field with Update(field:), or all of it with SetState.",
+    "name!: String|default!: Record|saved: Bool",
+    'State(draft: Record(default: { title: "", done: false }))',
+  ),
+  entry(
+    "Append",
+    "Actions",
+    "Add a value to the end of a List state.",
+    "state!: String|value!: Any",
+    'Append(state: "rows", value: { name: form.values.name, qty: 1 })',
+  ),
+  entry(
+    "RemoveAt",
+    "Actions",
+    "Remove the item at index from a List state (nothing, when there's none there).",
+    "state!: String|index!: Number",
+    'ForEach(items: state.rows, as: "row", indexAs: "i", child: Button(label: "Remove", onTap: RemoveAt(state: "rows", index: i)))',
+  ),
+  entry(
+    "Update",
+    "Actions",
+    "Change one item of a List state (index:) or one field of a Record state (field:).",
+    "state!: String|index: Number|field: String|value!: Any",
+    'Update(state: "rows", index: i, value: { name: row.name, qty: row.qty + 1 })',
   ),
   entry(
     "Navigate",
     "Actions",
-    "Navigate within the preview using a built-in Route token or a page path. Add custom pages in Pages, then use Navigate(to: \"/offers\"). Dynamic paths such as /offers/summer match /offers/$offerId. Unknown paths display a preview notice. search passes the page's search params (its Route(search: …)), as ?name= in its address.",
+    "Open a page: a Route token or a page path. Add custom pages in Pages, then use Navigate(to: \"/offers\"). Dynamic paths such as /offers/summer match /offers/$offerId. A path no page has opens the not-found page (Route(path: \"*\")), if there is one. search passes the page's search params (its Route(search: …)), as ?name= in its address.",
     "to!: Route or String|search: Search",
     'Navigate(to: "/stores", search: Search(city: state.city))',
   ),
@@ -703,6 +975,27 @@ export const constructors: ReferenceEntry[] = [
     "AddToCart(product: product, quantity: 1)",
   ),
   entry(
+    "Request",
+    "Actions",
+    "Send a request to an API: a form's values, a change, anything that writes. url is an https address written here, with {placeholders} filled by params (the rest go in its query); body is sent as JSON (a list of Param, or a value such as form.values). A website sends it through its own server, so the address and any secret (sent in header, Authorization: Bearer when not set) never reach the browser. onSuccess runs with the answer as event.value; onError with event.error and event.status. multipart: true sends the body as multipart/form-data, each FileInput's file as a file part (the rest as text fields), for an API that takes uploads.",
+    "url!: String|method: Method|params: List<Param>|body: List<Param> or Any|secret: String|header: String|multipart: Bool|onSuccess: Action|onError: Action",
+    'Request(url: "https://api.example.com/contact", body: form.values, onSuccess: ShowMessage(message: "Thanks, we\'ll be in touch."), onError: ShowMessage(message: event.error))',
+  ),
+  entry(
+    "Refetch",
+    "Actions",
+    "Ask again for one of the page's imports, by its name: after a Request changed it, or to try again after it failed. imports.<name>.loading is true while it's being fetched.",
+    "data!: String",
+    'Refetch(data: "orders")',
+  ),
+  entry(
+    "LoadMore",
+    "Actions",
+    "Fetch the next page of a paged import (its pages: Pages(...)), by its name, and add it to the end of the list. Nothing when there is no more (imports.<name>.more) or one is already coming (imports.<name>.loadingMore). ScrollView(onScrollEnd: LoadMore(...)) loads more as the list's end is reached.",
+    "data!: String",
+    'LoadMore(data: "posts")',
+  ),
+  entry(
     "RunAction",
     "Actions",
     "Run a callback option, optionally sending a value to the parent as event.value. Callbacks execute in their owner's scope; forwarding through other components keeps that scope.",
@@ -712,7 +1005,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "SetState",
     "Actions",
-    "Update a declared local StringState, NumberState or BoolState.",
+    "Set a declared local state (String, Number, Bool, List or Record) to a value.",
     "state!: String|value!: String or Number or Bool or null",
     'SetState(state: "query", value: "")',
   ),
@@ -740,21 +1033,21 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "ShowMessage",
     "Actions",
-    "Show a local preview status message; no network request is made.",
+    "Show a short message (a toast).",
     "message!: String",
     'ShowMessage(message: "Thanks, ${form.values.name}!")',
   ),
   entry(
     "Toggle",
     "Actions",
-    "Flip a declared BoolState for this preview.",
+    "Flip a declared Bool state.",
     "state!: String",
     'Toggle(state: "expanded")',
   ),
   entry(
     "ScrollTo",
     "Actions",
-    "Select a Box id in the preview. Scroll movement is disabled in the fitted no-scroll viewport.",
+    "Scroll to the Box with this id.",
     "id!: String",
     'ScrollTo(id: "favorites")',
   ),
@@ -790,15 +1083,22 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Data",
     "Page",
-    "Something a page fetches before it's drawn, written in its usingServer(...) or usingClient(...) block as name<Type>(src: …): dish<Product>(src: Tenant.product(id: route.dish)), read by its name (dish.name). src (from) is Tenant.… (the business's API) or Http(...) (another API); select keeps a part of the answer (\"data\", \"results.0\"). Each parameter says where it comes from: route.x, query.x, site.store, an earlier Data's field, or a value. fetch is where the website fetches it: \"server\" (the default: rendered into the page, and its SEO can read it) or \"client\" (by the browser once the page is showing). The app fetches it when the page opens.",
-    "name!: String|from!: Tenant or Http|select: String|fetch: String",
+    "Something a page fetches before it's drawn, written in its usingServer(...) or usingClient(...) block as name<Type>(src: …): dish<Product>(src: Tenant.product(id: route.dish)), read by its name (dish.name). src (from) is Tenant.… (the business's API) or Http(...) (another API); select keeps a part of the answer (\"data\", \"results.0\"). Each parameter says where it comes from: route.x, query.x, site.store, an earlier Data's field, or a value. fetch is where the website fetches it: \"server\" (the default: rendered into the page, and its SEO can read it) or \"client\" (by the browser once the page is showing). The app fetches it when the page opens. poll (in usingClient, seconds) asks for it again that often while the page is open. pages (in usingClient, from Http) fetches a list a page at a time: Pages(...), LoadMore the next.",
+    "name!: String|from!: Tenant or Http|select: String|fetch: String|poll: Number|pages: Pages",
     'usingServer(dish<Product>(src: Tenant.product(id: route.dish)))',
+  ),
+  entry(
+    "Pages",
+    "Page",
+    "How an API sends a list a page at a time, for a usingClient Http import: the first page when the page opens, the next on LoadMore, each added to the end. By number: param counts up from start (1 when not set) in the address's query (?page=2), until a page has fewer than size items, or none. By cursor, with next: the first page is asked without param, each next one with the answer's value at next (a dotted path, read before select), until there is none. imports.<name>.more is whether there may be more, .loadingMore while one is coming.",
+    "param!: String|start: Number|size: Number|next: String",
+    'usingClient(posts<Json[]>(src: Http(url: "https://api.example.com/posts"), select: "items", pages: Pages(param: "page", size: 20)))',
   ),
   entry(
     "Http",
     "Page",
-    "Data from another API: an https address with {placeholders}, each filled by a Param. secret names a website secret sent with the request (on the server only), in header (Authorization: Bearer when not set).",
-    "url!: String|params: List<Param>|secret: String|header: String",
+    "Data from another API: an https address with {placeholders}, each filled by a Param. secret names a website secret sent with the request (on the server only), in header (Authorization: Bearer when not set). auth: true sends it with the signed-in visitor's token (a project's own sign-in, flux.json's providers.auth), as Authorization: Bearer.",
+    "url!: String|params: List<Param>|secret: String|header: String|auth: Bool",
     'usingServer(weather<Json>(src: Http(url: "https://api.example.com/w?city={city}", params: [Param(name: "city", value: query.city)])))',
   ),
   entry(
@@ -807,6 +1107,13 @@ export const constructors: ReferenceEntry[] = [
     "One {placeholder} of an Http address, and where its value comes from.",
     "name!: String|value!: Any",
     'Param(name: "city", value: query.city)',
+  ),
+  entry(
+    "Schema",
+    "Page",
+    "schema.org data for search engines of any type (Event, LocalBusiness, FAQPage…): its fields a record over the page's data, written into the website's head as JSON-LD.",
+    "type!: String|values!: Any",
+    'seo: Seo(title: event.name, schema: Schema(type: "Event", values: { name: event.name, startDate: event.starts_at }))',
   ),
   entry(
     "Seo",
@@ -865,7 +1172,7 @@ export const functions: ReferenceEntry[] = [
     required: [],
     usage,
     description:
-      "Return true when the logical preview width is " +
+      "Return true when the screen's logical width is " +
       range +
       ". Takes no arguments. Updates with device or viewport changes, including inside reusable components. Uses the same breakpoints as Responsive(base:, md:, lg:); checks available layout width, not browser or hardware type.",
   })),
@@ -892,18 +1199,18 @@ export const functions: ReferenceEntry[] = [
     name: "filter",
     group: "Functions",
     description:
-      "Filter a list by an exact field value, bounded to 200. Nested field paths are supported.",
-    parameters: { items: "List", field: "String", value: "Any" },
-    required: ["items", "field", "value"],
+      "Filter a list by an exact field value, or keep the items a function (x => …) is true for; bounded to 200. Nested field paths are supported.",
+    parameters: { items: "List", field: "String or Function", value: "Any" },
+    required: ["items", "field"],
     usage:
-      'ForEach(items: filter(products, "is_available", true), as: "p", child: Text(child: p.name))',
+      'ForEach(items: filter(products, p => p.is_available && p.display_price_cents < 5000), as: "p", child: Text(child: p.name))',
   },
 
   {
     name: "currentRoute",
     group: "Functions",
     description:
-      "Return the current preview path, such as /cart. Updates on page selection and preview navigation, including inside reusable components. Product/order IDs are URL-encoded in dynamic paths; without a selected ID, the path retains its $parameter. Component-only previews start at / and follow local Navigate actions. This is the preview route, not the dashboard URL.",
+      "Return the current page's path, such as /cart. Updates as pages open, including inside reusable components. Product/order IDs are URL-encoded in dynamic paths; without one, the path keeps its $parameter.",
     usage:
       'If(condition: currentRoute() == "/cart", then: Text(child: "Your basket"))',
     parameters: {},
@@ -913,7 +1220,7 @@ export const functions: ReferenceEntry[] = [
     name: "isCurrentRoute",
     group: "Functions",
     description:
-      "Test the current preview route against a Route token or exact path. Route.home aliases Route.menu. Route.product and Route.tracking match their pages regardless of ID; Route.product(id: ...) and Route.order(id: ...) match a specific selection. Path templates such as /product/$productId also match. Use in conditions, styling, or conditional onTap actions; this does not run an action automatically on route changes.",
+      "Test the current page's route against a Route token or exact path. Route.home aliases Route.menu. Route.product and Route.tracking match their pages regardless of ID; Route.product(id: ...) and Route.order(id: ...) match a specific selection. Path templates such as /product/$productId also match. Use in conditions, styling, or conditional onTap actions; this does not run an action automatically on route changes.",
     usage:
       'Button(label: "Menu", style: isCurrentRoute(Route.menu) ? ButtonStyle.primary : ButtonStyle.ghost, onTap: Navigate(to: Route.menu))',
     parameters: { target: "Route or String (positional)" },
@@ -984,19 +1291,59 @@ export const functions: ReferenceEntry[] = [
       'ratio("4:3")',
       "text",
     ],
-  ].map(([name, description, usage, args]) => ({
-    name,
-    description,
-    usage,
-    group: "Functions",
-    parameters: Object.fromEntries(
-      args.split(",").map((arg) => [arg, "Positional argument"]),
-    ),
-    required: args.split(","),
-  })),
+    // Text.
+    ["replace", "Replace every occurrence of find in text.", 'replace(product.name, "-", " ")', "text,find,with"],
+    ["split", "Split text into a list at each separator (into characters with \"\").", 'split(product.tags_text, ",")', "text,separator"],
+    ["trim", "Remove spaces from both ends of text.", "trim(form.values.name)", "text"],
+    ["startsWith", "Test whether text starts with a prefix.", 'startsWith(product.sku, "GIFT")', "text,prefix"],
+    ["endsWith", "Test whether text ends with a suffix.", 'endsWith(form.values.email, ".za")', "text,suffix"],
+    ["padStart", "Pad text at the start to a length (with spaces, or pad).", 'padStart(order.number, 6, "0")', "text,length,pad?"],
+    // Numbers.
+    ["formatNumber", "Format a number with commas between thousands and decimals places (none without).", "formatNumber(stats.visitors)", "n,decimals?"],
+    ["percent", "Show a fraction as a percentage: 0.42 is \"42%\".", "percent(stats.conversion, 1)", "n,decimals?"],
+    ["abs", "A number without its sign.", "abs(balance)", "n"],
+    // Lists.
+    ["sum", "Add up a list's numbers, one field of each item, or what a function (x => …) makes of each.", 'sum(cart.items, line => line.price_cents * line.quantity)', "list,field?"],
+    ["last", "Return the last item or null.", "last(orders)", "list"],
+    ["reverse", "The list in the opposite order.", "reverse(orders)", "list"],
+    ["unique", "The list without repeats (by one field of each item, or a function of it, with field).", 'unique(products, "category_id")', "list,field?"],
+    ["sort", "The list in order: by one field of each item (or a function of it, x => …) with field, largest first with descending true.", 'sort(products, "price_cents", true)', "list,field?,descending?"],
+    ["map", "Each item's field, or what a function makes of each item: map(list, x => …).", 'map(cart.items, line => line.name)', "list,field"],
+    ["find", "The first item a function (x => …) is true for, or null.", 'find(orders, order => order.status == "ready")', "list,field"],
+    ["any", "Whether a function (x => …) is true for any item.", 'any(cart.items, line => line.quantity > 5)', "list,field"],
+    ["all", "Whether a function (x => …) is true for every item.", 'all(products, p => p.is_available)', "list,field"],
+    ["groupBy", "The list in groups, [{ key, items }], by a field of each item or a function of it, in the order each key first comes.", 'ForEach(items: groupBy(products, "category_id"), as: "group", child: Text(child: "${count(group.items)} in ${group.key}"))', "list,field"],
+    // Translations: messages/<language>.json.
+    ["t", "A message in the language on screen (messages/<language>.json), {name} placeholders filled from values; plural forms (zero, one, other) by values.count. The key itself when there's none.", 't("cart.items", { count: 3 })', "key,values?"],
+    ["language", "The language on screen: the device's when the project has messages in it, else the project's, or what SetLanguage chose.", 'language() == "fr" ? "Bonjour" : "Hello"', ""],
+    // Dates: ISO text, "2026-11-22" or "2026-11-22T09:30:00Z".
+    ["now", "The current moment, as ISO text.", "formatDate(now(), \"HH:mm\")", ""],
+    ["today", "Today, as \"2026-11-22\".", "today()", ""],
+    ["formatDate", "Show a date: yyyy yy MMMM MMM MM M dd d EEEE EEE HH H hh h mm ss a, 'quoted words' as they are (\"d MMM yyyy\" without a pattern).", 'formatDate(order.created_at, "EEE d MMM, HH:mm")', "date,pattern?"],
+    ["addDays", "A date some days later (earlier, with a negative number).", "addDays(today(), 7)", "date,days"],
+    ["daysBetween", "Whole days from one date to another.", "daysBetween(today(), event.date)", "from,to"],
+    ["timeAgo", "How long ago a date was (or how long until): \"3 days ago\", \"in 2 hours\".", "timeAgo(order.created_at)", "date"],
+  ].map(([name, description, usage, args]) => {
+    // "name?" is an argument that can be left out; "" is none at all.
+    const names = args ? args.split(",") : [];
+    return {
+      name,
+      description,
+      usage,
+      group: "Functions",
+      parameters: Object.fromEntries(
+        names.map((arg) => [arg.replace(/\?$/, ""), "Positional argument"]),
+      ),
+      required: names.filter((arg) => !arg.endsWith("?")),
+    };
+  }),
 ];
 export const tokenFamilies: Record<string, string[]> = {
-  InputType: ["text", "search", "email", "password", "tel", "url", "number"],
+  InputType: ["text", "search", "email", "password", "tel", "url", "number", "date", "time"],
+  // A Chart's kind.
+  ChartType: ["bar", "line"],
+  // How a Request sends: post (the default), get, put, patch or delete.
+  Method: ["get", "post", "put", "patch", "delete"],
   Kind: [
     "productCard",
     "productCollection",

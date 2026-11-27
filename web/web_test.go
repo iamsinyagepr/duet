@@ -20,6 +20,7 @@ type goldenProject struct {
 	ComponentSources *js.Object[string] `json:"componentSources"`
 	Config           *js.JSON           `json:"config"`
 	APIURL           string             `json:"apiUrl"`
+	LibSource        string             `json:"libSource"`
 }
 
 func readGolden(t *testing.T, name string) goldenProject {
@@ -37,7 +38,7 @@ func readGolden(t *testing.T, name string) goldenProject {
 
 func compileGolden(p goldenProject, api string) Result {
 	return Compile(Input{Name: p.Name, Description: p.Description, Pages: p.Pages, EntryPageID: p.EntryPageID,
-		ComponentSources: p.ComponentSources, Config: p.Config, APIURL: api})
+		ComponentSources: p.ComponentSources, Config: p.Config, APIURL: api, LibSource: p.LibSource})
 }
 
 // Every full-app template in the corpus (a project with pages) builds for
@@ -50,7 +51,7 @@ func TestTemplatesCompile(t *testing.T) {
 	apps := 0
 	for _, c := range cases {
 		p := readGolden(t, c.Name())
-		if len(p.Pages) == 0 {
+		if len(p.Pages) == 0 || !expectedToCompile(t, c.Name()) {
 			continue
 		}
 		apps++
@@ -78,7 +79,7 @@ func TestTemplatesCompile(t *testing.T) {
 				names[f.Path] = true
 			}
 			// The pages' data, fetched on the server, only when there's some.
-			hasData, _ := siteData(p.Pages)
+			hasData, _ := siteData(append(append([]dart.Page{}, p.Pages...), componentData(p.ComponentSources)...))
 			if names["src/data.ts"] != hasData {
 				t.Errorf("src/data.ts: %v, for a site with data: %v", names["src/data.ts"], hasData)
 			}
@@ -160,4 +161,21 @@ func TestWriteTemplate(t *testing.T) {
 		}
 	}
 	t.Logf("wrote %d files to %s (%s)", len(result.Files), out, strings.Join([]string{name}, ""))
+}
+
+// expectedToCompile is whether a golden case is one Studio compiles (not one
+// kept to show a project's problems).
+func expectedToCompile(t *testing.T, name string) bool {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "golden", name, "expected.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected struct {
+		Success bool `json:"success"`
+	}
+	if err := json.Unmarshal(raw, &expected); err != nil {
+		t.Fatal(err)
+	}
+	return expected.Success
 }

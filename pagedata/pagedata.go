@@ -34,19 +34,39 @@ type Import struct {
 	// Secret names a website secret sent with an external request, in
 	// SecretHeader ("Authorization" when empty, as "Bearer <secret>"). Only
 	// the server ever reads it.
-	Secret       string  `json:"secret,omitempty"`
-	SecretHeader string  `json:"secretHeader,omitempty"`
-	Params       []Param `json:"params,omitempty"`
+	Secret       string `json:"secret,omitempty"`
+	SecretHeader string `json:"secretHeader,omitempty"`
+	// Auth sends an external request with the signed-in visitor's token (the
+	// project's own sign-in), as a bearer token.
+	Auth   bool    `json:"auth,omitempty"`
+	Params []Param `json:"params,omitempty"`
 	// Fetch is where a website fetches it: "server" (the default, also
 	// empty: rendered into the page, and its SEO can read it) or "client"
 	// (by the browser once the page is showing, with TanStack Query). The
 	// apps fetch every import when the page opens.
 	Fetch string `json:"fetch,omitempty"`
+	// Poll is the seconds between asking for it again while the page is
+	// open (client data only; 0 is never).
+	Poll int `json:"poll,omitempty"`
+	// Pages is how the API sends a list a page at a time (client external
+	// data only): LoadMore asks for the next.
+	Pages *Pages `json:"pages,omitempty"`
 	// Type is what the page reads it as when that isn't the source's own:
 	// a list from a page of them ("Store[]", with Select "data"), or another
 	// API's answer as one of the API's types. Written dish<Product>(...) in
 	// the block form (upskaleapp's FLUX.md, pageData.ts's declaredType).
 	Type string `json:"type,omitempty"`
+}
+
+// Pages is how an API pages a list (Pages(...)): by number, Param counting
+// up from Start (1) until a page has fewer than Size items (or none); or by
+// cursor, when Next is set: the first page asked without Param, each next
+// with the answer's value at Next (a dotted path), until it's empty.
+type Pages struct {
+	Param string `json:"param"`
+	Start *int   `json:"start,omitempty"`
+	Size  *int   `json:"size,omitempty"`
+	Next  string `json:"next,omitempty"`
 }
 
 // OnClient is whether a website fetches the import in the browser.
@@ -75,8 +95,11 @@ type SEO struct {
 	// name, description, image and display_price_cents), Restaurant (a
 	// store), or empty.
 	Schema string `json:"schema,omitempty"`
-	// Subject is the import the schema describes.
+	// Subject is the import the schema describes (Product, Restaurant).
 	Subject string `json:"subject,omitempty"`
+	// Values are any other type's fields: a Flux expression over the page's
+	// data, a record.
+	Values string `json:"values,omitempty"`
 	// Sitemap is whether the website's sitemap.xml lists the page: absent
 	// is yes, for a page at one address (no $params).
 	Sitemap *bool `json:"sitemap,omitempty"`
@@ -142,8 +165,8 @@ var (
 	selectPath  = regexp.MustCompile(`^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$`)
 	placeholder = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_-]*)\}`)
 	// Names a page can't import under: what Flux reads as something else.
-	reserved = map[string]bool{"state": true, "options": true, "event": true, "input": true, "route": true, "viewport": true}
-	froms    = map[string]bool{"route": true, "query": true, "value": true, "import": true, "store": true}
+	reserved = map[string]bool{"state": true, "options": true, "event": true, "input": true, "route": true, "viewport": true, "imports": true}
+	froms    = map[string]bool{"route": true, "query": true, "value": true, "import": true, "store": true, "option": true}
 	schemas  = map[string]bool{"": true, "Product": true, "Restaurant": true}
 )
 
@@ -206,7 +229,9 @@ func Validate(imports []Import, seo *SEO, routeParams []string) string {
 			}
 		case "external":
 			u, err := url.Parse(imp.URL)
-			if len(imp.URL) > MaxURLLength || err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			// https, or http to this machine while developing (as a Request).
+			local := err == nil && u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+			if len(imp.URL) > MaxURLLength || err != nil || (u.Scheme != "https" && !local) || u.Host == "" || u.User != nil {
 				return imp.Name + " needs an https address"
 			}
 			needed = Placeholders(imp.URL)
@@ -267,10 +292,10 @@ func Validate(imports []Import, seo *SEO, routeParams []string) string {
 				return "has an SEO field longer than 300 characters"
 			}
 		}
-		if !schemas[seo.Schema] {
+		if !schemas[seo.Schema] && !(SchemaType.MatchString(seo.Schema) && seo.Values != "") {
 			return "has an unknown SEO schema: " + seo.Schema
 		}
-		if seo.Schema != "" && !seen[seo.Subject] && seo.Subject != "store" && seo.Subject != "product" {
+		if seo.Schema != "" && seo.Values == "" && !seen[seo.Subject] && seo.Subject != "store" && seo.Subject != "product" {
 			return "describes " + seo.Subject + ", which isn't imported"
 		}
 	}
@@ -356,3 +381,6 @@ func ImportsResource(pages [][]Import, resource string) bool {
 	}
 	return false
 }
+
+// SchemaType is a schema.org type's name (pageData.ts's SCHEMA_TYPE).
+var SchemaType = regexp.MustCompile(`^[A-Z][A-Za-z]{1,60}$`)

@@ -9,24 +9,7 @@
    "path": "lib/pages/main.dart"
   }
  ],
- "diagnostics": [
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 545,
-   "to": 596,
-   "message": "SetCheckout uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
-   "from": 981,
-   "to": 1030,
-   "message": "SetCheckout uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  }
- ],
+ "diagnostics": [],
  "files": [
   {
    "name": "pubspec.yaml",

@@ -12,7 +12,8 @@
  * same rules for the compilers; keep the two in step.
  */
 
-export type ParamSource = "route" | "query" | "value" | "import" | "store";
+/** option: a component's option (options.sku), for the data a component fetches itself. */
+export type ParamSource = "route" | "query" | "value" | "import" | "store" | "option";
 
 export interface PageDataParam {
   name: string;
@@ -42,6 +43,8 @@ export interface PageDataImport {
   secret?: string;
   /** The header it goes in; Authorization (as "Bearer …") when empty. */
   secretHeader?: string;
+  /** External: sent with the signed-in visitor's token (the project's own sign-in), as a bearer token. */
+  auth?: boolean;
   params?: PageDataParam[];
   /**
    * Where a website fetches it: "server" (the default, and when absent:
@@ -49,6 +52,10 @@ export interface PageDataImport {
    * browser once the page is showing). The apps fetch it when the page opens.
    */
   fetch?: "server" | "client";
+  /** Seconds between asking for it again while the page is open (client data only). */
+  poll?: number;
+  /** A list the API sends a page at a time (client Http data only): LoadMore asks for the next. */
+  pages?: PageDataPages;
   /**
    * What the page reads it as, when that isn't the source's own type: a
    * list from a page of them (Store[], with select "data"), or another API's
@@ -56,6 +63,19 @@ export interface PageDataImport {
    * block form (FLUX.md).
    */
   type?: string;
+}
+
+/**
+ * How an API pages a list (Pages(...)): by number, param counting up from
+ * start (?page=1, 2…), until a page has fewer than size items (or none); or
+ * by cursor, when next is given: the first page asked without param, each
+ * next one with the answer's value at next (a dotted path), until it's empty.
+ */
+export interface PageDataPages {
+  param: string;
+  start?: number;
+  size?: number;
+  next?: string;
 }
 
 /**
@@ -69,14 +89,19 @@ export interface PageSearchParam {
   default?: string | number | boolean;
 }
 
+/** A schema.org type's name: Event, LocalBusiness, FAQPage… */
+export const SCHEMA_TYPE = /^[A-Z][A-Za-z]{1,60}$/;
 export interface PageSeo {
   /** Flux expressions over the page's data, e.g. "${dish.name} | ${store.name}". */
   title?: string;
   description?: string;
   image?: string;
-  schema?: "" | "Product" | "Restaurant";
-  /** The import the schema describes. */
+  /** The schema.org type: Product or Restaurant (described from subject), or any other with values. */
+  schema?: string;
+  /** The import the schema describes (Product, Restaurant). */
   subject?: string;
+  /** Any other type's fields: a Flux expression over the page's data, a record. */
+  values?: string;
   /** Listed in the website's sitemap.xml: absent is yes, for a page at one address (no $params). */
   sitemap?: boolean;
   /** Indexed by search engines: false says noindex, and leaves it out of the sitemap. */
@@ -163,7 +188,7 @@ const PARAM = /^[A-Za-z_][A-Za-z0-9_-]{0,39}$/;
 const SECRET = /^[A-Z][A-Z0-9_]{0,39}$/;
 const HEADER = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
 const SELECT = /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/;
-const RESERVED = new Set(["state", "options", "event", "input", "route", "viewport"]);
+const RESERVED = new Set(["state", "options", "event", "input", "route", "viewport", "imports"]);
 
 /** The $params a page path declares. */
 export function routeParams(path: string): string[] {
@@ -220,7 +245,9 @@ export function pageDataProblem(
       } catch {
         url = undefined;
       }
-      if (!url || url.protocol !== "https:" || url.username || url.password || (item.url ?? "").length > 500)
+      // https, or http to this machine while developing (as a Request).
+      const local = url?.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+      if (!url || (url.protocol !== "https:" && !local) || url.username || url.password || (item.url ?? "").length > 500)
         return `${item.name} needs an https address.`;
       if (item.secret && !SECRET.test(item.secret)) return `${item.name}'s secret is named in capitals, such as API_KEY.`;
       if (item.secretHeader && (!HEADER.test(item.secretHeader) || !item.secret))
@@ -249,8 +276,9 @@ export function pageDataProblem(
   if (seo) {
     if ([seo.title, seo.description, seo.image].some((field) => (field ?? "").length > 300))
       return "An SEO field is longer than 300 characters.";
-    if (seo.schema && !["Product", "Restaurant"].includes(seo.schema)) return "Choose Product or Restaurant structured data.";
-    if (seo.schema && !seen.has(seo.subject ?? "") && seo.subject !== "store" && seo.subject !== "product")
+    if (seo.schema && !["Product", "Restaurant"].includes(seo.schema) && !(SCHEMA_TYPE.test(seo.schema) && seo.values))
+      return "Choose Product or Restaurant structured data, or a schema.org type with its values.";
+    if (seo.schema && !seo.values && !seen.has(seo.subject ?? "") && seo.subject !== "store" && seo.subject !== "product")
       return `The structured data describes ${seo.subject || "nothing"}, which isn't imported.`;
   }
   return "";
@@ -305,7 +333,7 @@ export function declaredType(
   known: (type: string) => boolean,
 ): { select?: string; type?: string; problem?: string } {
   const element = declared.endsWith("[]") ? declared.slice(0, -2) : declared;
-  if (declared === "Json") return {};
+  if (declared === "Json" || declared === "Json[]") return {};
   if (!known(element.replace(/^Page<(.+)>$/, "$1")))
     return { problem: `There's no type ${declared}: the API's are Store, Product, Category, Menu, Order, Address, Me… or Json for any shape.` };
   if (item.source === "client" && item.resource && Object.hasOwn(CLIENT_RESOURCES, item.resource)) {

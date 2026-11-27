@@ -41,6 +41,12 @@ const ENTRIES = [
   "lib/studio/migrateImports.ts",
   "console/components/studio/config-dialog/ConfigDialog.tsx",
   "constants/ui/index.ts",
+  // The code editor, and Claude (its panel, the session core and the language reference it reads).
+  "console/components/studio/cdsl-editor/CdslEditor.tsx",
+  "console/components/studio/claude-float/ClaudeFloat.tsx",
+  "console/components/studio/claude-panel/ClaudePanel.tsx",
+  "console/functions/studio/claude-core/index.ts",
+  "lib/studio/claudeWorkspace.ts",
 ];
 // Ours, never copied over.
 const OWN = /[\\/](platform([\\/]index)?|api[\\/](client|types)|console[\\/]functions[\\/]shell([\\/]index)?|components[\\/]ui|config-dialog[\\/]AppIdentity)(\.tsx?)?$/;
@@ -101,11 +107,16 @@ const header = (file) =>
 let portals = 0;
 for (const file of files) {
   let text = readFileSync(join(src, file), "utf8");
+  const before = text;
   if (text.includes("createPortal")) {
-    const before = text;
     // createPortal(<…/>, document.body) → into the overlay's root.
     // createPortal's second argument, alone on its line or after a `??`.
     text = text.replace(/document\.body,(\s*)$/gm, (_, tail) => `portalRoot(),${tail}`);
+  }
+  // CodeMirror's tooltips (hover help, completion) on document.body → the
+  // overlay's root too, where studio.css styles them.
+  text = text.replace(/tooltips\(\{\s*parent:\s*document\.body\s*\}\)/g, "tooltips({ parent: portalRoot() })");
+  {
     if (text !== before) {
       const depth = file.split("/").length - 1;
       const host = "../".repeat(depth + 1) + "host/portal";

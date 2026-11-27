@@ -26,6 +26,10 @@ func ComponentReferences(sources []Source) map[string]*registry.Entry {
 			Name: s.Name, Group: "Components", Required: []string{}, Variants: []registry.Choice{},
 			Params: []registry.Param{{Name: "variant", Type: "String"}},
 		}
+		// A layout, a frame: what it's given goes where its Outlet is.
+		if DrawsOutlet(root) {
+			entry.Params = append(entry.Params, registry.Param{Name: "child", Type: "Widget"})
+		}
 		var variants []*Expr
 		for _, item := range ListItems(root.Arg("variants")) {
 			if item.IsCall("Variant") {
@@ -72,6 +76,23 @@ func ComponentReferences(sources []Source) map[string]*registry.Entry {
 	return entries
 }
 
+// DrawsOutlet reports whether a component's source draws what it's given
+// (an Outlet).
+func DrawsOutlet(node *Expr) bool {
+	if node == nil {
+		return false
+	}
+	if node.IsCall("Outlet") {
+		return true
+	}
+	for _, child := range Children(node) {
+		if DrawsOutlet(child) {
+			return true
+		}
+	}
+	return false
+}
+
 func valueOrEmpty(v js.Value) string {
 	if v.IsNullish() {
 		return ""
@@ -81,11 +102,11 @@ func valueOrEmpty(v js.Value) string {
 
 // AnalyzeComponents analyses every project component against the others and
 // reports component cycles.
-func AnalyzeComponents(sources []Source, customTokens func(string) []string) (map[string]*Analysis, map[string]*registry.Entry) {
+func AnalyzeComponents(sources []Source, customTokens func(string) []string, lib *Lib) (map[string]*Analysis, map[string]*registry.Entry) {
 	components := ComponentReferences(sources)
 	analyses := make(map[string]*Analysis, len(sources))
 	for _, s := range sources {
-		analyses[s.Name] = AnalyzeSource(s.Source, Context{Components: components, Current: s.Name, CustomTokens: customTokens})
+		analyses[s.Name] = AnalyzeSource(s.Source, Context{Components: components, Current: s.Name, CustomTokens: customTokens, Lib: lib})
 	}
 	for _, s := range sources {
 		name, analysis := s.Name, analyses[s.Name]
@@ -127,4 +148,32 @@ func AnalyzeComponents(sources []Source, customTokens func(string) []string) (ma
 		}
 	}
 	return analyses, components
+}
+
+// Lib is a project's lib.flx: lets every page and component can read.
+type Lib struct {
+	Lets        NamedExprs
+	Types       map[string]string
+	Diagnostics []Diagnostic
+}
+
+const libHeader = "Page(name: \"lib\")\n"
+
+// AnalyzeLib checks a project's lib.flx (a Let(...) block) on its own: its
+// lets can read the built-ins and each other, not a page's data or state.
+// Nil without one (languageService.ts's analyzeLib).
+func AnalyzeLib(source string) *Lib {
+	if js.Trim(source) == "" {
+		return nil
+	}
+	analysis := AnalyzeSource(libHeader+source+"\nBuild(Empty())", Context{})
+	shift := js.Len(libHeader)
+	length := js.Len(source)
+	diagnostics := make([]Diagnostic, len(analysis.Diagnostics))
+	for i, issue := range analysis.Diagnostics {
+		issue.From = max(0, issue.From-shift)
+		issue.To = max(0, min(length, issue.To-shift))
+		diagnostics[i] = issue
+	}
+	return &Lib{Lets: analysis.Lets, Types: analysis.LetTypes, Diagnostics: diagnostics}
 }

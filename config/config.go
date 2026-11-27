@@ -32,7 +32,7 @@ var (
 	iconLibraries = map[string]bool{"material": true, "feather": true, "bootstrap": true}
 	// GoogleMapsKey is a Google API key as Config takes it (projectConfig.ts's GOOGLE_MAPS_KEY).
 	GoogleMapsKey = regexp.MustCompile(`^[A-Za-z0-9_-]{20,100}$`)
-	allowedKeys   = map[string]bool{"colors": true, "darkColors": true, "themeMode": true, "spacing": true, "radii": true, "fontSizes": true, "iconSizes": true, "iconLibrary": true, "pageTransition": true, "googleMapsKey": true, "notice": true}
+	allowedKeys   = map[string]bool{"colors": true, "darkColors": true, "themeMode": true, "spacing": true, "radii": true, "fontSizes": true, "iconSizes": true, "iconLibrary": true, "pageTransition": true, "googleMapsKey": true, "notice": true, "breakpoints": true}
 	themeModes    = map[string]bool{"light": true, "dark": true, "system": true}
 	sizeMaximums  = map[string]float64{"spacing": 256, "radii": 9999, "fontSizes": 160, "iconSizes": 128}
 )
@@ -81,6 +81,24 @@ func Valid(config *js.JSON) bool {
 	}
 	if transition := config.Field("pageTransition"); transition != nil && (transition.Kind != js.JSONString || !PageTransitions[transition.String]) {
 		return false
+	}
+	// Where tablet and desktop widths start (projectConfig.ts's validBreakpoints).
+	if given := config.Field("breakpoints"); given != nil {
+		if !given.IsObject() {
+			return false
+		}
+		for _, key := range given.Object.Keys() {
+			if key != "tablet" && key != "desktop" {
+				return false
+			}
+		}
+		width := func(v *js.JSON) bool {
+			return v != nil && v.Kind == js.JSONNumber && v.Number == float64(int(v.Number)) && v.Number >= 320 && v.Number <= 4000
+		}
+		tablet, desktop := given.Field("tablet"), given.Field("desktop")
+		if !width(tablet) || !width(desktop) || tablet.Number >= desktop.Number {
+			return false
+		}
 	}
 	// The action message toast (projectConfig.ts's validNoticeStyle).
 	if notice := config.Field("notice"); notice != nil {
@@ -223,4 +241,15 @@ func FamilyCustomTokens(config *js.JSON, family string) []string {
 		return nil
 	}
 	return CustomTokens(config, group)
+}
+
+// Breakpoints are where tablet and desktop widths start: Config's, or 768
+// and 1024 (projectConfig.ts's breakpointsOf).
+func Breakpoints(config *js.JSON) (tablet, desktop float64) {
+	if given := config.Field("breakpoints"); given != nil && given.IsObject() {
+		if t, d := given.Field("tablet"), given.Field("desktop"); t != nil && d != nil && t.Kind == js.JSONNumber && d.Kind == js.JSONNumber {
+			return t.Number, d.Number
+		}
+	}
+	return 768, 1024
 }

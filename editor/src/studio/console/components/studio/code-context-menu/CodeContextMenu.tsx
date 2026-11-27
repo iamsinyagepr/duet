@@ -6,11 +6,12 @@ import { announceDeclaration } from "../../../../lib/studio/canvasPins";
 import { codeMenuTarget } from "../../../../lib/studio/codeMenu";
 import type { ComponentTemplate } from "../../../../lib/studio/componentTemplates";
 import { parseSource } from "../../../../lib/studio/parser";
-import type { ReferenceEntry } from "../../../../lib/studio/registry";
+import { constructorRegistry, type ReferenceEntry } from "../../../../lib/studio/registry";
+import { ReferenceDetail } from "../reference-detail/ReferenceDetail";
 import { type SourceEdit, scaffoldBlocker, definitionOf, WRAPPER_GROUPS, wrapperProblem, wrapNode, replacementsFor, replaceWidget, addDeclaration, setArgument, removeArgument, deleteNode, duplicateNode } from "../../../../lib/studio/sourceEdits";
 import type { StudioConfig } from "../../../../lib/studio/projectConfig";
 import { type PropertyRow, displayName, propertyRows, fieldFor, readValue, freeName, declaredNames, declarationSnippet, widgetCatalog, STATE_TYPES, OPTION_TYPES } from "../../../../lib/studio/visualModel";
-import { CODE_MENU_BASICS } from "../../../constants/studio/component-picker/index";
+import { CODE_MENU_LOGIC } from "../../../constants/studio/component-picker/index";
 import ComponentPicker from "../../../../components/studio/ComponentPicker";
 import AddPropertyCard from "../../../../components/studio/AddPropertyCard";
 import { fieldContextFor } from "../../../functions/studio/visual-fields/index";
@@ -120,32 +121,52 @@ export function CodeContextMenu({
     const { call } = widget;
     const range = { from: call.from, to: call.to };
     const name = displayName(call.name);
-    // Each place a widget can go: the basics, inserted at once, then "From
-    // Library…" for everything else. `parent` is who the new widget sits in,
-    // for the same placement rules Wrap with uses (Positioned in a Stack).
+    // Each place a widget can go: a searchable list of every widget (the
+    // condition and the loop first), each with its info card as it's
+    // hovered or reached with the arrow keys, then "From Library…" for
+    // templates. `parent` is who the new widget sits in, for the same
+    // placement rules Wrap with uses (Positioned in a Stack).
+    const infoFor = (name: string) => {
+      const entry = components?.get(name) ?? constructorRegistry.get(name);
+      return entry ? <ReferenceDetail entry={entry} /> : undefined;
+    };
     const add = (label: string, request: PickerRequest, parent: string | undefined) =>
       items.push({
         section: items.length ? undefined : "Add widget",
         label,
         icon: <MdAdd />,
         disabled: readOnly,
+        searchable: true,
         children: [
-          ...CODE_MENU_BASICS.flatMap((basic, index): MenuItem[] => {
-            const choice = catalog.find((item) => item.name === basic);
-            if (!choice) return [];
+          // A condition and a loop, inserted as working starts.
+          ...CODE_MENU_LOGIC.map((logic, index): MenuItem => ({
+            section: index === 0 ? "Logic" : undefined,
+            label: logic.label,
+            hint: logic.hint,
+            keywords: logic.title,
+            info: infoFor(logic.name),
+            disabled: readOnly,
+            onSelect: () => run(() => insertWired(source, request, logic.snippet, undefined, context)),
+          })),
+          ...catalog.flatMap((choice, index): MenuItem[] => {
+            const basic = choice.name;
+            const section = catalog[index - 1]?.group !== choice.group ? choice.group : undefined;
+            const info = infoFor(basic);
             const problem = basic === "Positioned" || basic === "Expanded" ? wrapperProblem(basic, parent) : undefined;
             // An image is a file or data, chosen first.
             const image = (src: string) => run(() => insertWired(source, request, `Image(src: ${src}, alt: ${imageAlt(src)})`, undefined, context));
             if (basic === "Image" && !problem)
               return [
                 {
-                  section: index === 0 ? "Basic" : undefined,
+                  section,
                   label: basic,
-                  title: choice.description,
+                  keywords: choice.description,
+                  info,
                   children: [
                     {
                       label: "From a file…",
                       hint: "upload",
+                      info,
                       onSelect: () =>
                         void pickImageFile()
                           .then((url) => url && image(cdslString(url)))
@@ -154,6 +175,7 @@ export function CodeContextMenu({
                     {
                       label: "From data…",
                       hint: "product.image_url…",
+                      info,
                       onSelect: () => setCard({ kind: "imageData", title: "Image from data", write: image }),
                     },
                   ],
@@ -161,10 +183,12 @@ export function CodeContextMenu({
               ];
             return [
               {
-                section: index === 0 ? "Basic" : undefined,
+                section,
                 label: basic,
                 hint: problem ? "unavailable" : undefined,
-                title: problem ? problem + "." : choice.description,
+                title: problem ? problem + "." : undefined,
+                keywords: choice.description,
+                info,
                 disabled: !!problem,
                 // An icon is chosen, not guessed: the picker, then the Icon.
                 onSelect: () =>
@@ -178,7 +202,7 @@ export function CodeContextMenu({
               },
             ];
           }),
-          { section: "More", label: "From Library…", icon: <MdApps />, hint: "all widgets", onSelect: () => setPicker(request) },
+          { section: "More", label: "From Library…", icon: <MdApps />, hint: "templates", onSelect: () => setPicker(request) },
         ],
       });
     const lists = widget.slots.filter((slot) => slot.list);
@@ -191,7 +215,10 @@ export function CodeContextMenu({
       add(`Insert before ${name}`, { title: `Before ${name}`, range, placement: "before" }, widget.parent);
       add(`Insert after ${name}`, { title: `After ${name}`, range, placement: "after" }, widget.parent);
     }
-    // Its properties not set yet, the event handlers (onTap…) apart.
+    // Its properties: one searchable list, those set (each changed from a
+    // list or on its card, or removed), then those it can still have, the
+    // event handlers (onTap…) apart.
+    const addable: MenuItem[] = [];
     const unset = propertyRows(source, call, definitionOf(call, context)).available;
     if (unset.length) {
       const entry = (item: { name: string; type: string; required: boolean }): MenuItem => {
@@ -223,21 +250,14 @@ export function CodeContextMenu({
       };
       const handlers = unset.filter((item) => fieldFor(item.type).kind === "action");
       const values = unset.filter((item) => fieldFor(item.type).kind !== "action");
-      items.push({
-        section: items.length ? undefined : "Add",
-        label: "Add property",
-        menuLabel: "Add property to " + name,
-        icon: <span className="studio-kind-dot is-property" />,
-        hint: unset.length + " available",
-        disabled: readOnly,
-        children: [
-          ...values.map((item, index) => ({ ...entry(item), section: index === 0 && handlers.length ? "Properties" : undefined })),
-          ...handlers.map((item, index) => ({ ...entry(item), section: index === 0 ? "Handlers" : undefined })),
-        ],
-      });
+      addable.push(
+        ...values.map((item, index) => ({ ...entry(item), section: index === 0 ? "Add" : undefined })),
+        ...handlers.map((item, index) => ({ ...entry(item), section: index === 0 ? "Add a handler" : undefined })),
+      );
     }
     // Its properties already set: changed from a list or on its card (the
     // value as written to start from), or removed.
+    const settled: MenuItem[] = [];
     const set = propertyRows(source, call, definitionOf(call, context)).rows.filter((row) => Object.hasOwn(call.args, row.name));
     if (set.length) {
       const entry = (row: PropertyRow): MenuItem => {
@@ -269,16 +289,19 @@ export function CodeContextMenu({
           children: [...(choices?.children ?? [{ label: "Change…", onSelect: choices?.onSelect ?? custom }]), remove],
         };
       };
+      settled.push(...set.map((row, index) => ({ ...entry(row), section: index === 0 ? "Set" : undefined })));
+    }
+    if (settled.length + addable.length)
       items.push({
         section: items.length ? undefined : "Properties",
         label: "Properties",
         menuLabel: "Properties of " + name,
         icon: <MdTune />,
-        hint: set.length + " set",
+        hint: [settled.length && settled.length + " set", addable.length && addable.length + " more"].filter(Boolean).join(" · "),
         disabled: readOnly,
-        children: set.map(entry),
+        searchable: true,
+        children: [...settled, ...addable],
       });
-    }
     if (widget.onName) {
       items.push({
         section: name,
@@ -309,7 +332,6 @@ export function CodeContextMenu({
         });
       items.push(
         { label: "Duplicate", icon: <MdControlPointDuplicate />, disabled: readOnly || !widget.listed, title: widget.listed ? undefined : "Only something in a list of children can be duplicated.", onSelect: () => run(() => duplicateNode(source, range)) },
-        { label: "Delete", icon: <MdDeleteOutline />, danger: true, disabled: readOnly, onSelect: () => run(() => deleteNode(source, range, context)) },
       );
     }
   }
@@ -345,6 +367,18 @@ export function CodeContextMenu({
     { iconOnly: true, label: "Paste", icon: <MdContentPaste />, hint: "Ctrl+V", disabled: readOnly, onSelect: request.actions.paste },
     { iconOnly: true, label: "Select all", icon: <MdSelectAll />, hint: "Ctrl+A", onSelect: request.actions.selectAll },
   );
+  // The widget the menu is for, deleted: with the other edits.
+  const doomed = widget?.onName ? { from: widget.call.from, to: widget.call.to } : undefined;
+  if (doomed)
+    items.push({
+      iconOnly: true,
+      label: "Delete " + displayName(widget!.call.name),
+      icon: <MdDeleteOutline />,
+      hint: "Del",
+      danger: true,
+      disabled: readOnly,
+      onSelect: () => run(() => deleteNode(source, doomed, context)),
+    });
 
   if (card) {
     const done = (text: string) => {

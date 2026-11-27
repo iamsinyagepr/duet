@@ -1,0 +1,20 @@
+Page(name: "Order history", route: Route(path: "/orders"))
+
+usingClient(
+  orders<Order[]>(src: Tenant.history()),
+)
+
+Build(
+  Scaffold(
+    appBar: SweetScoopHeader(),
+    body: ScrollView(label: "Order history", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "Your orders", size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, lineHeight: 1.15),
+    Box(padding: Space.md, radius: Radius.xl, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Row(gap: Space.sm, children: [Icon(name: Icons.orders, color: Color.primary), Expanded(child: Text(child: "Open an order to follow it or see what was in it.", size: FontSize.sm, color: Color.textMuted))])])),
+    ForEach(items: orders, as: "past", child: Box(padding: Space.md, radius: Radius.xl, border: Border(width: 1, color: Color.border), onTap: OpenOrder(order: past.id), ariaLabel: "Order ${past.order_number}", child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Column(children: [Text(child: past.order_number, weight: FontWeight.semibold), Text(child: formatMoney(past.total_cents), size: FontSize.sm, color: Color.textMuted)])), Badge(label: past.status == "pending" ? "Received" : past.status == "confirmed" ? "Confirmed" : past.status == "preparing" ? "Being prepared" : past.status == "ready" ? "Ready" : past.status == "out_for_delivery" ? "On its way" : past.status == "delivered" ? "Delivered" : past.status == "cancelled" ? "Cancelled" : "Not completed", tone: past.status == "delivered" ? Tone.success : past.status == "cancelled" || past.status == "failed" ? Tone.danger : Tone.primary)])), empty: Text(child: "No scoops yet.", size: FontSize.sm, color: Color.textMuted)),
+    Button(label: "Start a new order", onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: SweetScoopTabs()),
+  )
+)

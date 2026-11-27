@@ -9,16 +9,19 @@ import (
 	"github.com/iamsinyagepr/flux/cdsl"
 	"github.com/iamsinyagepr/flux/config"
 	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/flux/pagedata"
 	"github.com/iamsinyagepr/flux/registry"
 )
 
 type emitter struct {
-	project      Project
-	definition   *definition
-	components   map[string]*definition
-	index        int
-	diagnostics  *[]Diagnostic
-	shapes       map[*definition]shape
+	project     Project
+	definition  *definition
+	components  map[string]*definition
+	index       int
+	diagnostics *[]Diagnostic
+	shapes      map[*definition]shape
+	// customs are the project's own widgets this file draws (Custom), in order.
+	customs      []string
 	dependencies []*definition // insertion-ordered set
 	serial       int
 	steps        int
@@ -65,6 +68,10 @@ func (e *emitter) addDependency(d *definition) {
 }
 
 func (e *emitter) integration(node *cdsl.Expr, name string) {
+	// The runtime's own platform draws or runs it: nothing to supply.
+	if bundledPlatform[name] {
+		return
+	}
 	for _, item := range *e.diagnostics {
 		if item.DocumentID == e.definition.documentID && item.Code == "DART_INTEGRATION" && item.From == node.From {
 			return
@@ -178,6 +185,14 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 		if head != "" && head[0] >= 'A' && head[0] <= 'Z' {
 			return e.token(node)
 		}
+		// A Let's name: its value, worked out where it's read.
+		if value := e.definition.analysis.Lets.Get(head); value != nil {
+			code := "(" + e.expr(value, scope{options: s.options, aliases: map[string]string{}}) + ")"
+			if len(path) > 0 {
+				return "studioRead(" + code + ", " + js.StringifyList(path) + ")"
+			}
+			return code
+		}
 		// The customer's own (usingClient's Client.x()): read live.
 		if client := cdsl.ClientImports(e.definition.analysis.Root)[head]; client != "" {
 			read := "studioClient(context, " + field("bindings") + ", " + q(client) + ")"
@@ -189,6 +204,21 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 		return "studioRead(studioAmbient(context, " + field("bindings") + "), " + js.StringifyList(parts) + ")"
 	case cdsl.Index:
 		return "studioRead(" + ex(node.Target) + ", [" + ex(node.IndexExpr) + "])"
+	case cdsl.Record:
+		entries := make([]string, 0, node.Args.Len())
+		for _, key := range node.Args.Keys() {
+			entries = append(entries, q(key)+": "+ex(node.Args.Get(key)))
+		}
+		return "<String, dynamic>{" + strings.Join(entries, ", ") + "}"
+	case cdsl.Lambda:
+		// x => … is a Dart closure; x is fluxX inside it.
+		name := LambdaName(node.Name)
+		aliases := make(map[string]string, len(s.aliases)+1)
+		for k, v := range s.aliases {
+			aliases[k] = v
+		}
+		aliases[node.Name] = name
+		return "((dynamic " + name + ") => " + e.expr(node.Child, scope{options: s.options, aliases: aliases}) + ")"
 	case cdsl.Conditional:
 		return "(studioTruthy(" + ex(node.Condition) + ") ? " + ex(node.Yes) + " : " + ex(node.No) + ")"
 	case cdsl.Unary:
@@ -216,7 +246,8 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 				middle = a.Get("base")
 			}
 			w, m := ex(wide), ex(middle)
-			return "(MediaQuery.sizeOf(context).width >= 1024 ? " + w + " : MediaQuery.sizeOf(context).width >= 768 ? " + m + " : " + ex(a.Get("base")) + ")"
+			tablet, desktop := config.Breakpoints(e.project.Config)
+			return "(MediaQuery.sizeOf(context).width >= " + js.NumberString(desktop) + " ? " + w + " : MediaQuery.sizeOf(context).width >= " + js.NumberString(tablet) + " ? " + m + " : " + ex(a.Get("base")) + ")"
 		case "Insets":
 			e.args(node, "top right bottom left x y")
 			either := func(first, second string) *cdsl.Expr {
@@ -275,10 +306,12 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 			return "Border.all(width: studioNumber(" + width + "), color: studioPaint(" + color + "))"
 		case "isMobile", "isTablet", "isDesktop":
 			e.args(node, "")
+			tablet, desktop := config.Breakpoints(e.project.Config)
+			t, d := js.NumberString(tablet), js.NumberString(desktop)
 			return map[string]string{
-				"isMobile":  "(MediaQuery.sizeOf(context).width < 768)",
-				"isTablet":  "(MediaQuery.sizeOf(context).width >= 768 && MediaQuery.sizeOf(context).width < 1024)",
-				"isDesktop": "(MediaQuery.sizeOf(context).width >= 1024)",
+				"isMobile":  "(MediaQuery.sizeOf(context).width < " + t + ")",
+				"isTablet":  "(MediaQuery.sizeOf(context).width >= " + t + " && MediaQuery.sizeOf(context).width < " + d + ")",
+				"isDesktop": "(MediaQuery.sizeOf(context).width >= " + d + ")",
 			}[node.Name]
 		}
 		if registry.Functions[node.Name] != nil {
@@ -287,6 +320,14 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 				args[i] = ex(p)
 			}
 			return "studioFunction(context, studioAmbient(context, " + field("bindings") + "), " + q(node.Name) + ", [" + strings.Join(args, ", ") + "])"
+		}
+		// A function of the page's own: its Let's closure, called.
+		if own := e.definition.analysis.Lets.Get(node.Name); own != nil && own.Kind == cdsl.Lambda {
+			var arg *cdsl.Expr
+			if len(node.Positional) > 0 {
+				arg = node.Positional[0]
+			}
+			return "(" + e.expr(own, scope{options: s.options, aliases: map[string]string{}}) + ")(" + ex(arg) + ")"
 		}
 		if c := registry.Constructors[node.Name]; (c != nil && c.Group == "Actions") || node.Name == "Asset" {
 			var entries []string
@@ -402,6 +443,10 @@ func (e *emitter) token(node *cdsl.Expr) string {
 			return glyph
 		}
 	}
+	// Any of Material's own: MaterialIcons.local_pizza.
+	if family == "MaterialIcons" && registry.MaterialIconNames[key] {
+		return "Icons." + key
+	}
 	if registry.InFamily(family, key) {
 		return q(key)
 	}
@@ -453,6 +498,22 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 		e.args(node, "state value")
 		name := cdsl.LiteralValue(a.Get("state")).String()
 		return "setState(() { localState[" + q(name) + "] = " + ex(a.Get("value")) + "; });"
+	case "Append", "RemoveAt", "Update":
+		// A new list or record each time, so what reads it sees it change.
+		e.args(node, "state index field value")
+		name := q(cdsl.LiteralValue(a.Get("state")).String())
+		change := ""
+		switch {
+		case node.Name == "Append":
+			change = "studioAppend(localState[" + name + "], " + ex(a.Get("value")) + ")"
+		case node.Name == "RemoveAt":
+			change = "studioRemoveAt(localState[" + name + "], " + ex(a.Get("index")) + ")"
+		case a.Has("field"):
+			change = "studioUpdate(localState[" + name + "], " + ex(a.Get("field")) + ", " + ex(a.Get("value")) + ")"
+		default:
+			change = "studioUpdate(localState[" + name + "], " + ex(a.Get("index")) + ", " + ex(a.Get("value")) + ")"
+		}
+		return "setState(() { localState[" + name + "] = " + change + "; });"
 	case "Toggle":
 		e.args(node, "state")
 		first := ex(a.Get("state"))
@@ -469,6 +530,22 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 			value = "{...event, 'value': " + ex(a.Get("value")) + "}"
 		}
 		return field("actions") + "[" + q(target.Name[8:]) + "]?.call(" + value + ");"
+	case "SetLanguage":
+		e.args(node, "language")
+		return "studioSetLanguage(studioText(" + ex(a.Get("language")) + "));"
+	case "Delay":
+		// Later, while what ran it is still there.
+		e.args(node, "seconds action")
+		return "Future.delayed(Duration(milliseconds: (studioNumber(" + ex(a.Get("seconds")) + ").clamp(0, 3600) * 1000).round()), () { if (!context.mounted) return; " + e.action(a.Get("action"), s) + " });"
+	case "OpenUrl":
+		e.args(node, "url")
+		return "studioOpenUrl(context, studioText(" + ex(a.Get("url")) + "));"
+	case "CopyText":
+		e.args(node, "text message")
+		return "studioCopyText(context, studioText(" + ex(a.Get("text")) + "), studioText(" + orNull(ex, a.Get("message")) + "));"
+	case "Share":
+		e.args(node, "text url title")
+		return "studioShare(context, studioText(" + orNull(ex, a.Get("title")) + "), studioText(" + orNull(ex, a.Get("text")) + "), studioText(" + orNull(ex, a.Get("url")) + "));"
 	case "ShowMessage":
 		e.args(node, "message")
 		return "ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(studioText(" + ex(a.Get("message")) + "))));"
@@ -488,6 +565,50 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 		// Brings the Box with this id into view (StudioAnchor).
 		e.args(node, "id")
 		return "studioScrollTo(studioText(" + ex(a.Get("id")) + "));"
+	case "Refetch":
+		// One of the page's imports asked for again (StudioPageData).
+		e.args(node, "data")
+		return "studioRefetch(context, studioText(" + ex(a.Get("data")) + "));"
+	case "LoadMore":
+		// A paged import's next page, added to its end (StudioPageData).
+		e.args(node, "data")
+		return "studioLoadMore(context, studioText(" + ex(a.Get("data")) + "));"
+	case "Request":
+		// Sent through the website's own server (/studio-request/<id>, the id
+		// where it's written), as the website sends it: the address, method
+		// and any secret stay there; the app gives only its values. Built in
+		// the order Studio's compiler builds it: body, callbacks, params.
+		e.args(node, "url method params body secret header multipart onSuccess onError")
+		entries := func(list *cdsl.Expr) string {
+			if list == nil || list.Kind != cdsl.List {
+				return ""
+			}
+			var out []string
+			for _, item := range list.Items {
+				if item.IsCall("Param") {
+					out = append(out, q(cdsl.LiteralValue(item.Args.Get("name")).String())+": "+ex(item.Args.Get("value")))
+				}
+			}
+			return strings.Join(out, ", ")
+		}
+		body := "null"
+		if b := a.Get("body"); b != nil {
+			if b.Kind == cdsl.List {
+				body = "<String, dynamic>{" + entries(b) + "}"
+			} else {
+				body = ex(b)
+			}
+		}
+		success, failure := "null", "null"
+		if a.Has("onSuccess") {
+			success = e.callback(a.Get("onSuccess"), s)
+		}
+		if a.Has("onError") {
+			failure = e.callback(a.Get("onError"), s)
+		}
+		// By its number in its file (cdsl.RequestNumber): the same as it's edited around.
+		id := e.definition.documentID + ":" + strconv.Itoa(cdsl.RequestNumber(e.definition.analysis.Root, node))
+		return "studioRequest(context, " + q(id) + ", <String, dynamic>{" + entries(a.Get("params")) + "}, " + body + ", " + success + ", " + failure + ", event);"
 	case "Navigate":
 		e.args(node, "to search")
 		if search := a.Get("search"); search.IsCall("Search") {
@@ -594,7 +715,9 @@ func (e *emitter) children(node *cdsl.Expr, s scope, lazy ...bool) string {
 // the storefront's (long: stores, a menu, orders) and wrapping it keeps its
 // layout: not something its column sizes by type.
 func (e *emitter) lazyItem(item *cdsl.Expr, s scope, index, code string) string {
-	if loadingSource(item.Arg("items"), s.aliases) == "" {
+	// A storefront list, or one that may be long (a limit past 100).
+	limit := cdsl.LiteralValue(item.Arg("limit"))
+	if loadingSource(item.Arg("items"), s.aliases) == "" && !(limit.Kind() == js.Number && limit.Num() > 100) {
 		return code
 	}
 	child := item.Arg("child")
@@ -749,6 +872,29 @@ func (e *emitter) emit() string {
 	default:
 		code = "return const SizedBox.shrink();"
 	}
+	// What the component fetches itself (its usingClient's Tenant and Http
+	// reads), asked for where it's drawn, its params from its options; its
+	// content sees them over the page's (StudioPageData).
+	if data, _ := pagedata.ReadComponentData(analysis.Root); len(data) > 0 {
+		var own []string
+		readsOptions := false
+		for _, item := range data {
+			if item.Source == "client" {
+				continue
+			}
+			own = append(own, StudioImport(item))
+			for _, param := range item.Params {
+				readsOptions = readsOptions || param.From == "option"
+			}
+		}
+		if len(own) > 0 {
+			options := "const {}"
+			if readsOptions {
+				options = optionsMark
+			}
+			code = "return StudioPageData(page: " + q(e.definition.documentID) + ", imports: const [" + strings.Join(own, ", ") + "], options: " + options + ", child: Builder(builder: (context) {\n" + code + "\n}));"
+		}
+	}
 	if strings.Contains(code, optionsMark) {
 		if rootDefaults != "" {
 			code = "final optionValues = <String, dynamic>{" + rootDefaults + ", ..." + field("options") + "};\n" + code
@@ -759,7 +905,7 @@ func (e *emitter) emit() string {
 	}
 	stateful := analysis.States.Len() > 0
 	uses := func(name string) bool { return strings.Contains(code, field(name)) }
-	e.shape = shape{variants: multiple, stateful: stateful, options: uses("options"), actions: uses("actions"), bindings: uses("bindings")}
+	e.shape = shape{variants: multiple, stateful: stateful, options: uses("options"), actions: uses("actions"), bindings: uses("bindings"), child: uses("child")}
 	widgetField := ""
 	if stateful {
 		widgetField = "widget."
@@ -782,6 +928,10 @@ func (e *emitter) emit() string {
 	if e.shape.bindings {
 		parameters = append(parameters, "this.bindings = const {}")
 		fields = append(fields, "final Map<String, dynamic> bindings;")
+	}
+	if e.shape.child {
+		parameters = append(parameters, "this.child")
+		fields = append(fields, "final Widget? child;")
 	}
 	constructor := "const " + className + "({" + strings.Join(parameters, ", ") + "});"
 	build := "@override\n  Widget build(BuildContext context) {\n" + code + "\n  }"
@@ -808,5 +958,69 @@ func (e *emitter) emit() string {
 	return "class " + className + " extends StatefulWidget" + fill + " {\n  " + constructor + "\n  " +
 		fieldLines + "\n  " + fillGetter + "\n  @override\n  State<" + className + "> createState() => _" +
 		className + "State();\n}\nclass _" + className + "State extends State<" + className + "> {\n" +
-		"  final Map<String, dynamic> localState = {" + strings.Join(states, ", ") + "};\n  " + build + "\n}"
+		"  final Map<String, dynamic> localState = {" + strings.Join(states, ", ") + "};\n  " + savedStateMembers(className, analysis.Saved) + build + "\n}"
 }
+
+// LambdaName is a lambda's parameter's name in the code: x is fluxX, item
+// fluxItem.
+func LambdaName(param string) string {
+	if param == "" {
+		return "flux"
+	}
+	return "flux" + strings.ToUpper(param[:1]) + param[1:]
+}
+
+// orNull is a value's code, or null when it isn't given.
+func orNull(ex func(*cdsl.Expr) string, e *cdsl.Expr) string {
+	if e == nil {
+		return "null"
+	}
+	return ex(e)
+}
+
+// savedStateMembers are a State class's members for its saved states (saved:
+// true): read when it starts, written on each change ("" without any).
+func savedStateMembers(className string, saved []string) string {
+	if len(saved) == 0 {
+		return ""
+	}
+	names := make([]string, len(saved))
+	for i, name := range saved {
+		names[i] = q(name)
+	}
+	return "static const _saved = <String>[" + strings.Join(names, ", ") + "];\n" +
+		"  @override\n" +
+		"  void initState() {\n" +
+		"    super.initState();\n" +
+		"    studioLoadState(" + q(className) + ", _saved).then((values) {\n" +
+		"      if (mounted && values.isNotEmpty) setState(() => localState.addAll(values));\n" +
+		"    });\n" +
+		"  }\n" +
+		"  @override\n" +
+		"  void setState(VoidCallback fn) {\n" +
+		"    super.setState(fn);\n" +
+		"    studioSaveState(" + q(className) + ", _saved, localState);\n" +
+		"  }\n" +
+		"  "
+}
+
+// bundledPlatform is what the runtime's own platform (StudioStorefrontPlatform)
+// draws and runs, read from its source: the names whose integration needs
+// nothing supplied (dartCompiler.ts's BUNDLED_PLATFORM).
+var bundledPlatform = func() map[string]bool {
+	out := map[string]bool{}
+	start := strings.Index(Runtime, "class StudioStorefrontPlatform")
+	if start < 0 {
+		return out
+	}
+	end := strings.Index(Runtime[start:], "IconData resolveIcon")
+	if end < 0 {
+		return out
+	}
+	for _, m := range platformCase.FindAllStringSubmatch(Runtime[start:start+end], -1) {
+		out[m[1]] = true
+	}
+	return out
+}()
+
+var platformCase = regexp.MustCompile(`case '([A-Za-z]+)':`)

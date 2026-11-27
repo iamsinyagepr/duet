@@ -1,5 +1,29 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/formRuntime.ts). Edit it there, then npm run sync.
-export type InputValue = string | number | boolean | null;
+/** A FileInput's value: the file, its bytes in base64. */
+export interface FileValue {
+  name: string;
+  type: string;
+  size: number;
+  data: string;
+}
+export type InputValue = string | number | boolean | null | FileValue;
+export function isFileValue(value: unknown): value is FileValue {
+  return !!value && typeof value === "object" && typeof (value as FileValue).name === "string" && typeof (value as FileValue).data === "string";
+}
+/**
+ * What's wrong with a chosen file, or undefined: over maxSize MB (5), or not
+ * one accept takes ("image/*", ".pdf", several with commas). The website's
+ * and the apps' FileInput say the same.
+ */
+export function fileProblem(file: FileValue, label: string, accept = "", maxSize = 5): string | undefined {
+  if (file.size > maxSize * 1024 * 1024) return `${label} is over ${maxSize} MB.`;
+  const tokens = accept.split(",").map((token) => token.trim().toLowerCase()).filter(Boolean);
+  const name = file.name.toLowerCase(),
+    type = file.type.toLowerCase();
+  const fits = (token: string) =>
+    token.startsWith(".") ? name.endsWith(token) : token.endsWith("/*") ? type.startsWith(token.slice(0, -1)) : type === token;
+  if (tokens.length && !tokens.some(fits)) return `${label} must be ${tokens.join(" or ")}.`;
+}
 export interface FieldRules {
   label: string;
   type?: string;
@@ -9,6 +33,9 @@ export interface FieldRules {
   min?: number;
   max?: number;
   disabled?: boolean;
+  /** A FileInput's: what it takes, and its largest file in MB. */
+  accept?: string;
+  maxSize?: number;
 }
 export function validInputName(name: string): boolean {
   return (
@@ -24,10 +51,13 @@ export function validateField(
   const empty =
     value === null ||
     value === "" ||
-    (typeof value === "string" && !value.trim());
+    (typeof value === "string" && !value.trim()) ||
+    // A FileInput's Record state with no file in it yet.
+    (typeof value === "object" && Object.keys(value).length === 0);
   if (rules.required && (empty || value === false))
     return `${rules.label} is required.`;
   if (empty) return;
+  if (isFileValue(value)) return fileProblem(value, rules.label, rules.accept, rules.maxSize);
   if (
     rules.type === "number" &&
     (typeof value !== "number" || !Number.isFinite(value))

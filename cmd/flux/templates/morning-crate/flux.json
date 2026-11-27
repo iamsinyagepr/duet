@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A sky-blue breakfast app: open layouts, friendly cards and brunch delivered.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#3a86ff",
+      "primaryInk": "#ffffff",
+      "background": "#f5f9ff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e3eeff",
+      "text": "#14213d",
+      "textMuted": "#5c6b85",
+      "border": "#d3e2fb",
+      "warning": "#ffbe0b"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

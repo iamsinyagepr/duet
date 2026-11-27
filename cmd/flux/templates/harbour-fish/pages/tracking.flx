@@ -1,0 +1,40 @@
+Page(name: "Order tracking", route: Route(path: "/orders/$orderId"))
+
+usingClient(
+  order<Order>(src: Tenant.order(id: route.orderId)),
+  review<OrderReview>(src: Client.review()),
+)
+
+Build(
+  Scaffold(
+    appBar: HarbourFishHeader(),
+    body: ScrollView(label: "Order tracking", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "YOUR ORDER", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted),
+    If(condition: order != null, then: Column(gap: Space.lg, children: [
+      Text(child: order.order_number, size: FontSize.xxl, weight: FontWeight.semibold, letterSpacing: 2, lineHeight: 1.15),
+      If(condition: order.status == "cancelled" || order.status == "failed", then: Text(child: order.status == "pending" ? "Received" : order.status == "confirmed" ? "Confirmed" : order.status == "preparing" ? "Being prepared" : order.status == "ready" ? "Ready" : order.status == "out_for_delivery" ? "On its way" : order.status == "delivered" ? "Delivered" : order.status == "cancelled" ? "Cancelled" : "Not completed", color: Color.danger, fontStyle: FontStyle.italic), else: Column(gap: Space.xs, children: [
+        Row(gap: Space.md, children: [Text(child: (order.status == "pending" || order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? "✓" : "·", color: Color.primary), Text(child: "Received", fontStyle: order.status == "pending" ? FontStyle.italic : FontStyle.normal, color: (order.status == "pending" || order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        Row(gap: Space.md, children: [Text(child: (order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? "✓" : "·", color: Color.primary), Text(child: "Confirmed", fontStyle: order.status == "confirmed" ? FontStyle.italic : FontStyle.normal, color: (order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        Row(gap: Space.md, children: [Text(child: (order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? "✓" : "·", color: Color.primary), Text(child: "Preparing", fontStyle: order.status == "preparing" ? FontStyle.italic : FontStyle.normal, color: (order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        Row(gap: Space.md, children: [Text(child: (order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? "✓" : "·", color: Color.primary), Text(child: "Ready", fontStyle: order.status == "ready" ? FontStyle.italic : FontStyle.normal, color: (order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)]),
+        If(condition: order.fulfilment_type == "delivery", then: Row(gap: Space.md, children: [Text(child: (order.status == "out_for_delivery" || order.status == "delivered") ? "✓" : "·", color: Color.primary), Text(child: "On its way", fontStyle: order.status == "out_for_delivery" ? FontStyle.italic : FontStyle.normal, color: (order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)])),
+        Row(gap: Space.md, children: [Text(child: (order.status == "delivered") ? "✓" : "·", color: Color.primary), Text(child: "Delivered", fontStyle: order.status == "delivered" ? FontStyle.italic : FontStyle.normal, color: (order.status == "delivered") ? Color.text : Color.textMuted)])
+      ])),
+      Divider(),
+      ForEach(items: order.items, as: "line", child: Row(children: [Expanded(child: Text(child: "${line.quantity} × ${line.product_name}")), Text(child: formatMoney(line.line_total_cents))])),
+      Divider(),
+      Row(children: [Expanded(child: Text(child: "Total", weight: FontWeight.semibold)), Text(child: formatMoney(order.total_cents), weight: FontWeight.semibold)]),
+      If(condition: order.status == "pending" || order.status == "confirmed", then: Button(label: "Cancel order", style: ButtonStyle.ghost, onTap: CancelOrder())),
+      If(condition: order.status == "delivered" && review == null, then: Wrap(spacing: Space.sm, children: [
+        Text(child: "Rate your food"),
+        Button(label: "5 stars", style: ButtonStyle.secondary, size: Size.sm, onTap: SubmitReview(foodRating: 5)),
+        Button(label: "4 stars", style: ButtonStyle.ghost, size: Size.sm, onTap: SubmitReview(foodRating: 4)),
+      ])),
+      If(condition: review != null, then: Text(child: "Thanks for your review: ${review.food_rating}/5", color: Color.textMuted))
+    ]), else: Text(child: "Place an order to follow it here.", size: FontSize.sm, color: Color.textMuted)),
+    Button(label: "All orders", style: ButtonStyle.ghost, onTap: Navigate(to: Route.orders))
+  ])]))
+    ])),
+  )
+)

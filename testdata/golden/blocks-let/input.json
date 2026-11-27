@@ -1,0 +1,4 @@
+{
+ "name": "Let",
+ "source": "Component(id: \"test/edge\", name: \"Edge\", kind: Kind.section, description: \"Edge\")\nOptions(items<Product[]>())\nState(\n  rows: List(default: [{ name: \"Tea\", qty: 2 }]),\n)\nLet(\n  cheapest: first(sort(options.items, \"display_price_cents\")),\n  total: sum(state.rows, row => row.qty),\n  label: \"${total} items, from ${cheapest.name}\",\n)\nBuild(Column(children: [Text(child: label), Text(child: cheapest.name), If(condition: total > 1, then: Text(child: \"many\")), ForEach(items: state.rows, as: \"row\", child: Text(child: \"${row.name} of ${total}\"))]))\n"
+}

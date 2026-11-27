@@ -6,12 +6,15 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/iamsinyagepr/flux"
@@ -52,29 +55,80 @@ func runDev(args []string) error {
 		options = flux.WebOptions{Marks: true, OverlayURL: overlay}
 	}
 
-	build := func() bool {
+	// The full check, once the edits pause: 3s after the latest build (its
+	// Flutter compile takes the machine for a second, which would slow the
+	// next edit's rebuild and Vite's reload). A newer build makes it moot.
+	var checking sync.Mutex
+	var builds atomic.Int64
+	checkLater := func(loaded *project.Loaded) {
+		build := builds.Add(1)
+		go func() {
+			time.Sleep(3 * time.Second)
+			if builds.Load() != build {
+				return
+			}
+			diagnostics := diagnose(loaded)
+			checking.Lock()
+			defer checking.Unlock()
+			if builds.Load() == build {
+				report(os.Stderr, loaded, diagnostics)
+				if edit != nil {
+					// The editor's problems, now the full check's.
+					edit.setDiagnostics(diagnostics)
+					edit.changed()
+				}
+			}
+		}()
+	}
+
+	// Whether the site's dev server is up: until it is, there's no one to push to.
+	serving := false
+	// given is the project as the editor's save left it (project.Patched),
+	// compiled without reading every file again; nil loads it.
+	build := func(given *project.Loaded) bool {
+		started := time.Now()
 		// The editor learns whether the page on screen is this build or the
 		// last one that worked (a source with an error keeps it there).
 		failed := func(loaded *project.Loaded, diagnostics []diagnostic, err error) bool {
+			builds.Add(1) // an earlier build's check is moot now
 			if edit != nil {
 				edit.buildFailed(loaded, diagnostics, err)
 			}
 			return false
 		}
-		loaded, err := project.Load(root)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "flux:", err)
-			return failed(nil, nil, err)
+		loaded := given
+		if loaded == nil {
+			var err error
+			loaded, err = project.Load(root)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "flux:", err)
+				return failed(nil, nil, err)
+			}
 		}
-		files, diagnostics, err := compileWith(loaded, "web", options)
+		// The website alone, compiled once: the page updates as soon as it's
+		// written. The full check (the Flutter app's compile, the slow part)
+		// is reported just after, as flux check reports it.
+		files, diagnostics, err := compileDev(loaded, options)
+		if edit != nil {
+			edit.setDiagnostics(diagnostics)
+		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "flux:", err)
 			return failed(loaded, diagnostics, err)
 		}
-		report(os.Stderr, loaded, diagnostics)
 		if files == nil {
+			report(os.Stderr, loaded, diagnostics)
 			fmt.Fprintln(os.Stderr, "flux: not rebuilt: fix the errors above (the page keeps its last build)")
 			return failed(loaded, diagnostics, nil)
+		}
+		if edit != nil {
+			// The editor first learns what the page is now built from, then
+			// the page gets it at once (hot.go), before it's written.
+			edit.builtFrom(loaded)
+			edit.changed()
+			if serving {
+				pushHot(*port, edit.token, out, files)
+			}
 		}
 		changed, err := writeOutput(out, files)
 		if err != nil {
@@ -85,12 +139,13 @@ func runDev(args []string) error {
 			edit.builtFrom(loaded)
 		}
 		if changed > 0 {
-			fmt.Printf("flux: rebuilt (%d %s changed)\n", changed, plural(changed, "file", "files"))
+			fmt.Printf("flux: rebuilt (%d %s changed) in %dms\n", changed, plural(changed, "file", "files"), time.Since(started).Milliseconds())
 		}
+		checkLater(loaded)
 		return true
 	}
 
-	if !build() {
+	if !build(nil) {
 		if _, err := os.Stat(filepath.Join(out, "package.json")); err != nil {
 			return errors.New("the first build failed; fix the errors and run flux dev again")
 		}
@@ -100,11 +155,16 @@ func runDev(args []string) error {
 	}
 
 	server := npm(out, "run", "dev", "--", "--port", strconv.Itoa(*port), "--strictPort")
+	if edit != nil {
+		// flux-hot's token (hot.go): only flux dev can push to the page.
+		server.Env = append(os.Environ(), "FLUX_HOT_TOKEN="+edit.token)
+	}
 	server.Stdout, server.Stderr = os.Stdout, os.Stderr
 	if err := server.Start(); err != nil {
 		return fmt.Errorf("starting the dev server: %w", err)
 	}
 	fmt.Printf("flux: serving on http://localhost:%d, watching %s\n", *port, root)
+	serving = true
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt)
@@ -112,6 +172,43 @@ func runDev(args []string) error {
 	go func() { exited <- server.Wait() }()
 
 	last := snapshot(root)
+	// patched is a save from the editor, compiled from the project it left
+	// (nil: whatever's on disk, when it's changed).
+	rebuild := func(patched *project.Loaded, path string) {
+		if patched == nil {
+			now := snapshot(root)
+			if maps.Equal(now, last) {
+				return
+			}
+			last = now
+		} else {
+			// Its file is as the build saw it: the next look doesn't build it
+			// again (any other file changed meanwhile still is).
+			full := filepath.Join(root, filepath.FromSlash(path))
+			if info, err := os.Stat(full); err == nil {
+				last[full] = stamp(info)
+			}
+		}
+		before := hashFile(filepath.Join(out, "package.json"))
+		// A build that worked has told the editor already; one that failed, now.
+		if !build(patched) && edit != nil {
+			edit.changed()
+		}
+		if hashFile(filepath.Join(out, "package.json")) != before {
+			// A widget that needs a new package (a map, an animation).
+			if err := install(out); err != nil {
+				fmt.Fprintln(os.Stderr, "flux:", err)
+			}
+		}
+	}
+	// A file the overlay saved is rebuilt at once; one saved anywhere else
+	// (an editor) at the next look, every 300ms.
+	var saved chan struct{}
+	var patches chan patch
+	if edit != nil {
+		saved = edit.saved
+		patches = edit.patches
+	}
 	tick := time.NewTicker(300 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -126,31 +223,28 @@ func runDev(args []string) error {
 				return fmt.Errorf("the dev server stopped: %w", err)
 			}
 			return nil
+		case <-saved:
+			rebuild(nil, "")
+		case next := <-patches:
+			rebuild(next.loaded, next.path)
 		case <-tick.C:
-			now := snapshot(root)
-			if now == last {
-				continue
-			}
-			last = now
-			before := hashFile(filepath.Join(out, "package.json"))
-			build()
-			if edit != nil {
-				edit.changed()
-			}
-			if hashFile(filepath.Join(out, "package.json")) != before {
-				// A widget that needs a new package (a map, an animation).
-				if err := install(out); err != nil {
-					fmt.Fprintln(os.Stderr, "flux:", err)
-				}
+			// Not while a save from the editor waits: its build comes first.
+			if len(patches) == 0 {
+				rebuild(nil, "")
 			}
 		}
 	}
 }
 
+// stamp is a file's size and time, as snapshot keeps them.
+func stamp(info fs.FileInfo) string {
+	return fmt.Sprintf("%d|%d", info.Size(), info.ModTime().UnixNano())
+}
+
 // snapshot is a fingerprint of the project's sources: each .flx and
-// flux.json, by path, size and time.
-func snapshot(root string) string {
-	h := sha256.New()
+// flux.json, by path, with its size and time.
+func snapshot(root string) map[string]string {
+	seen := map[string]string{}
 	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -163,14 +257,17 @@ func snapshot(root string) string {
 			return nil
 		}
 		public := strings.HasPrefix(path, filepath.Join(root, "public")+string(filepath.Separator))
-		if strings.HasSuffix(path, project.Ext) || d.Name() == project.ConfigFile || public {
+		// The project's own widgets' code (custom/), too.
+		custom := strings.HasPrefix(path, filepath.Join(root, "custom")+string(filepath.Separator)) ||
+			strings.HasPrefix(path, filepath.Join(root, "messages")+string(filepath.Separator))
+		if strings.HasSuffix(path, project.Ext) || d.Name() == project.ConfigFile || public || custom {
 			if info, err := d.Info(); err == nil {
-				fmt.Fprintf(h, "%s|%d|%d\n", path, info.Size(), info.ModTime().UnixNano())
+				seen[path] = stamp(info)
 			}
 		}
 		return nil
 	})
-	return string(h.Sum(nil))
+	return seen
 }
 
 func hashFile(path string) string {

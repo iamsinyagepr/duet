@@ -1,0 +1,34 @@
+{
+ "name": "Own sign-in",
+ "auth": {
+  "signIn": "https://api.example.com/auth/login",
+  "me": "https://api.example.com/me",
+  "signOut": "https://api.example.com/auth/logout",
+  "user": "user"
+ },
+ "pages": [
+  {
+   "id": "home",
+   "name": "Home",
+   "path": "/",
+   "source": "Page(name: \"Home\", route: Route(path: \"/\"))\n\nusingClient(\n  session<Session>(src: Client.session()),\n  notes<Json[]>(src: Http(url: \"https://api.example.com/notes\", auth: true)),\n)\n\nBuild(\n  If(condition: session.signed_in, then: Column(children: [\n    Text(child: \"Hello ${session.user.name}\"),\n    ForEach(items: notes, as: \"note\", child: Text(child: note.text)),\n    Button(label: \"Sign out\", onTap: SignOut()),\n  ]), else: Form(id: \"login\", onSubmit: SignIn(), child: Column(children: [\n    TextField(name: \"email\", label: \"Email\"),\n    TextField(name: \"password\", label: \"Password\", type: InputType.password),\n    SubmitButton(label: \"Sign in\"),\n  ])))\n)\n",
+   "data": [
+    {
+     "name": "session",
+     "source": "client",
+     "resource": "session",
+     "fetch": "client"
+    },
+    {
+     "name": "notes",
+     "source": "external",
+     "url": "https://api.example.com/notes",
+     "auth": true,
+     "fetch": "client"
+    }
+   ]
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": ""
+}

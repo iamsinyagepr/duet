@@ -1,0 +1,22 @@
+Page(name: "Select store", route: Route(path: "/select-store"))
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+  stores<StoreSearch>(src: Client.stores()),
+)
+
+Build(
+  Scaffold(
+    appBar: TacoFiestaHeader(),
+    body: ScrollView(label: "Select store", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "Choose your taquería", size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, fontFamily: "Trebuchet MS", lineHeight: 1.15),
+    Text(child: "The taquerías closest to you.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS"),
+    If(condition: location.set, then: Box(onTap: Navigate(to: Route.location), ariaLabel: "Change location", child: Row(gap: Space.xs, children: [Icon(name: Icons.location, size: Size.sm, color: Color.primary), Text(child: location.label, size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS"), Text(child: "· change", size: FontSize.sm, fontFamily: "Trebuchet MS", color: Color.primary)]))),
+    SearchField(ariaLabel: "Search stores", placeholder: "Store name or food", onChanged: SearchStores(query: input.value), background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.md),
+    If(condition: stores.loading, then: Text(child: "Finding stores...", size: FontSize.sm, color: Color.textMuted)),
+    ForEach(items: stores.results, as: "shop", child: Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, onTap: ChooseStore(store: shop), ariaLabel: shop.name, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(shape: BoxShape.circle, width: 44, height: 44, alignment: Anchor.center, background: Color.surfaceAlt, child: Icon(name: Icons.home, color: Color.primary)), Expanded(child: Column(gap: Space.xs, children: [Text(child: shop.name, weight: FontWeight.semibold, fontFamily: "Trebuchet MS"), Wrap(spacing: Space.xs, children: [Text(child: shop.city, size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS"), Text(child: shop.is_open ? "Open now" : "Closed", size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS")])])), Icon(name: Icons.chevronRight, color: Color.textMuted)])), empty: Column(gap: Space.sm, children: [Text(child: "No stores found here yet.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS"), Button(label: "Show every store", style: ButtonStyle.secondary, onTap: SearchStores(query: ""))]))
+  ])]))
+    ])),
+  )
+)

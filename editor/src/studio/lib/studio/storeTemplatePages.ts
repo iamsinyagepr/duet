@@ -357,21 +357,21 @@ function cafe(c: StoreCopy): Record<StorePageId, StorePageBuild> {
       ${card(`Button(label: "My orders", style: ButtonStyle.ghost, icon: Icons.orders, fullWidth: true, onTap: Navigate(to: Route.orders)),
         Button(label: "Saved addresses", style: ButtonStyle.ghost, icon: Icons.location, fullWidth: true, onTap: Navigate(to: Route.addresses)),
         Button(label: "Change password", style: ButtonStyle.ghost, icon: Icons.settings, fullWidth: true, onTap: Navigate(to: Route.resetPassword))`)},
-      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOutPreviewCustomer()))
+      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOut()))
     ])`,
     },
     addresses: {
       build: `Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
       ${heading('"Your places"', '"Home, work, wherever the coffee goes."')},
       ForEach(items: addresses, as: "saved", child: ${card(`Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [${circle("home", 40)}, Expanded(child: Column(gap: Space.xs, children: [Row(gap: Space.xs, children: [Text(child: saved.label, weight: FontWeight.bold, fontStyle: FontStyle.italic), If(condition: saved.is_default, then: Badge(label: "Default", tone: Tone.primary))]), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted)])), Button(label: "Remove", style: ButtonStyle.ghost, size: Size.sm, onTap: RemoveAddress(address: saved.id))])`)}, empty: Text(child: "No saved places yet.", color: Color.textMuted, align: TextAlign.center)),
-      ${card(`Text(child: "Add a place", weight: FontWeight.bold), Form(id: "address", onSubmit: SavePreviewAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "Save address", fullWidth: true)]))`)}
+      ${card(`Text(child: "Add a place", weight: FontWeight.bold), Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "Save address", fullWidth: true)]))`)}
     ])`,
     },
     "reset-password": {
       build: `Column(gap: Space.lg, padding: Insets(x: 16, y: 8), align: Align.center, children: [
       ${circle("settings")},
       ${heading('"A fresh password"', '"We\'ll email you a link to choose one."')},
-      ${card(`Form(id: "resetPassword", onSubmit: ResetPreviewPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "Email me a link", fullWidth: true)]))`)},
+      ${card(`Form(id: "resetPassword", onSubmit: ResetPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "Email me a link", fullWidth: true)]))`)},
       Button(label: "Back to the menu", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
     ])`,
     },
@@ -551,7 +551,7 @@ function bakery(c: StoreCopy): Record<StorePageId, StorePageBuild> {
       Divider(),
       Button(label: "Password", style: ButtonStyle.ghost, onTap: Navigate(to: Route.resetPassword)),
       Divider(),
-      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.ghost, onTap: SignOutPreviewCustomer()))
+      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.ghost, onTap: SignOut()))
     ])`,
     },
     addresses: {
@@ -560,7 +560,7 @@ function bakery(c: StoreCopy): Record<StorePageId, StorePageBuild> {
       ${serif('"Where we deliver"', "FontSize.xxl")},
       Divider(),
       ForEach(items: addresses, as: "saved", child: Column(gap: Space.sm, children: [Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Column(gap: Space.xs, children: [Text(child: saved.is_default ? "\${saved.label} (default)" : saved.label, fontFamily: "Georgia", size: FontSize.lg), Text(child: saved.line1, fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted)])), Box(padding: Insets(y: 4), onTap: RemoveAddress(address: saved.id), ariaLabel: "Remove", child: Text(child: "remove", size: FontSize.sm, fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.primary))]), Divider()]), empty: Text(child: "No addresses kept yet.", fontFamily: "Georgia", fontStyle: FontStyle.italic)),
-      ${step("+", "A new address", `Form(id: "address", onSubmit: SavePreviewAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "SAVE", fullWidth: true)]))`)}
+      ${step("+", "A new address", `Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "SAVE", fullWidth: true)]))`)}
     ])`,
     },
     "reset-password": {
@@ -568,7 +568,7 @@ function bakery(c: StoreCopy): Record<StorePageId, StorePageBuild> {
       ${label('"ACCOUNT"')},
       Text(child: "A new password", size: FontSize.xxl, fontFamily: "Georgia", align: TextAlign.center),
       Text(child: "We will email you a link to choose it.", fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted, align: TextAlign.center),
-      Form(id: "resetPassword", onSubmit: ResetPreviewPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "SEND THE LINK", fullWidth: true)])),
+      Form(id: "resetPassword", onSubmit: ResetPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "SEND THE LINK", fullWidth: true)])),
       Button(label: "← The shop", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
     ])`,
     },
@@ -733,7 +733,7 @@ function pizza(c: StoreCopy): Record<StorePageId, StorePageBuild> {
         Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, onTap: Navigate(to: Route.resetPassword), ariaLabel: "Password", child: Column(gap: Space.sm, children: [Icon(name: Icons.settings, color: Color.primary), Text(child: "PASSWORD", weight: FontWeight.bold, letterSpacing: 2)])),
         Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.sm, children: [Icon(name: Icons.home, color: Color.primary), Text(child: "MENU", weight: FontWeight.bold, letterSpacing: 2)]))
       ]),
-      If(condition: !me.is_anonymous, then: Button(label: "SIGN OUT", style: ButtonStyle.secondary, onTap: SignOutPreviewCustomer()))
+      If(condition: !me.is_anonymous, then: Button(label: "SIGN OUT", style: ButtonStyle.secondary, onTap: SignOut()))
     ])`,
     },
     addresses: {
@@ -741,13 +741,13 @@ function pizza(c: StoreCopy): Record<StorePageId, StorePageBuild> {
       ${shout('"DROP-OFF SPOTS"', "FontSize.xxl")},
       ${bar},
       ForEach(items: addresses, as: "saved", child: Box(padding: Space.md, radius: Radius.lg, background: Color.surface, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 6, height: 40, radius: Radius.full, background: saved.is_default ? Color.warning : Color.primary), Expanded(child: Column(gap: Space.xs, children: [Text(child: saved.label, weight: FontWeight.bold), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted)])), Box(width: 36, height: 36, alignment: Anchor.center, onTap: RemoveAddress(address: saved.id), ariaLabel: "Remove", child: Icon(name: Icons.close, color: Color.textMuted))])), empty: Text(child: "NO SPOTS SAVED.", weight: FontWeight.bold)),
-      ${block("ADD ONE", `Form(id: "address", onSubmit: SavePreviewAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "SAVE IT", fullWidth: true)]))`)}
+      ${block("ADD ONE", `Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "SAVE IT", fullWidth: true)]))`)}
     ])`,
     },
     "reset-password": {
       build: `Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
       ${banner('"SECURITY"', '"NEW PASSWORD"')},
-      Form(id: "resetPassword", onSubmit: ResetPreviewPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "SEND RESET LINK", fullWidth: true)])),
+      Form(id: "resetPassword", onSubmit: ResetPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "SEND RESET LINK", fullWidth: true)])),
       Button(label: "BACK TO THE MENU", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
     ])`,
     },
@@ -925,21 +925,21 @@ function grocer(c: StoreCopy): Record<StorePageId, StorePageBuild> {
         Box(padding: Space.md, radius: Radius.lg, border: Border(width: 1, color: Color.border), onTap: Navigate(to: Route.resetPassword), ariaLabel: "Password", child: Row(gap: Space.sm, children: [Icon(name: Icons.settings, color: Color.primary), Text(child: "Password", weight: FontWeight.semibold)])),
         Box(padding: Space.md, radius: Radius.lg, border: Border(width: 1, color: Color.border), onTap: Navigate(to: Route.cart), ariaLabel: "Basket", child: Row(gap: Space.sm, children: [Icon(name: Icons.cart, color: Color.primary), Text(child: "Basket", weight: FontWeight.semibold)]))
       ]),
-      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.ghost, onTap: SignOutPreviewCustomer()))
+      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.ghost, onTap: SignOut()))
     ])`,
     },
     addresses: {
       build: `Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
       ${heading('"Delivery addresses"')},
       ForEach(items: addresses, as: "saved", child: Box(padding: Space.md, radius: Radius.md, border: Border(width: 1, color: Color.border), child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.location, color: Color.primary), Expanded(child: Column(children: [Row(gap: Space.xs, children: [Text(child: saved.label, weight: FontWeight.semibold), If(condition: saved.is_default, then: Badge(label: "Default", tone: Tone.success))]), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted)])), Box(width: 30, height: 30, alignment: Anchor.center, onTap: RemoveAddress(address: saved.id), ariaLabel: "Remove", child: Icon(name: Icons.close, size: Size.sm, color: Color.textMuted))])), empty: Text(child: "No delivery addresses yet.", color: Color.textMuted)),
-      ${section("plus", "New address", `Form(id: "address", onSubmit: SavePreviewAddress(), child: Column(gap: Space.sm, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "Save address", fullWidth: true)]))`)}
+      ${section("plus", "New address", `Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.sm, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "Save address", fullWidth: true)]))`)}
     ])`,
     },
     "reset-password": {
       build: `Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
       ${heading('"Reset your password"')},
       ${tile("email", '"Keep your account safe"', '"We\'ll email you a reset link."')},
-      Form(id: "resetPassword", onSubmit: ResetPreviewPassword(), child: Column(gap: Space.sm, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "Send reset link", fullWidth: true)])),
+      Form(id: "resetPassword", onSubmit: ResetPassword(), child: Column(gap: Space.sm, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "Send reset link", fullWidth: true)])),
       Button(label: "Back to the aisles", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
     ])`,
     },
@@ -1107,21 +1107,21 @@ function sushi(c: StoreCopy): Record<StorePageId, StorePageBuild> {
       Button(label: "Orders", style: ButtonStyle.ghost, onTap: Navigate(to: Route.orders)),
       Button(label: "Addresses", style: ButtonStyle.ghost, onTap: Navigate(to: Route.addresses)),
       Button(label: "Password", style: ButtonStyle.ghost, onTap: Navigate(to: Route.resetPassword)),
-      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.ghost, onTap: SignOutPreviewCustomer()))
+      If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.ghost, onTap: SignOut()))
     ])`,
     },
     addresses: {
       build: `Column(gap: Space.xl, padding: Insets(x: 24, y: 24), children: [
       ${mark('"ADDRESSES"')},
       ForEach(items: addresses, as: "saved", child: ${frame(`Text(child: saved.label, letterSpacing: 3, align: TextAlign.center), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted, align: TextAlign.center), If(condition: saved.is_default, then: Text(child: "DEFAULT", size: FontSize.xs, letterSpacing: 4, color: Color.primary, align: TextAlign.center)), Button(label: "Remove", style: ButtonStyle.ghost, size: Size.sm, onTap: RemoveAddress(address: saved.id))`)}, empty: Text(child: "No addresses saved.", color: Color.textMuted, align: TextAlign.center)),
-      ${frame(`${label('"NEW ADDRESS"')}, Form(id: "address", onSubmit: SavePreviewAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "Save", fullWidth: true)]))`)}
+      ${frame(`${label('"NEW ADDRESS"')}, Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Label", required: true, maxLength: 40, ${look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${look}), SubmitButton(label: "Save", fullWidth: true)]))`)}
     ])`,
     },
     "reset-password": {
       build: `Column(gap: Space.xl, padding: Insets(x: 24, y: 32), children: [
       ${mark('"ACCOUNT"')},
       ${title('"New password"')},
-      ${frame(`Form(id: "resetPassword", onSubmit: ResetPreviewPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "Send link", fullWidth: true)]))`)},
+      ${frame(`Form(id: "resetPassword", onSubmit: ResetPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${look}), SubmitButton(label: "Send link", fullWidth: true)]))`)},
       Button(label: "Menu", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
     ])`,
     },

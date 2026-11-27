@@ -1,0 +1,23 @@
+Page(name: "Account", route: Route(path: "/account"))
+
+usingClient(
+  me<Me>(src: Tenant.me()),
+)
+
+Build(
+  Scaffold(
+    appBar: CafeHeader(),
+    body: ScrollView(label: "Account", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), align: Align.center, children: [
+    Box(shape: BoxShape.circle, width: 80, height: 80, alignment: Anchor.center, background: Color.surfaceAlt, child: Icon(name: Icons.user, color: Color.primary)),
+    Text(child: me.is_anonymous ? "Your account" : "Hello, ${me.display_name}", size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, align: TextAlign.center),
+    Text(child: me.is_anonymous ? "Save your details for next time." : me.email, color: Color.textMuted, align: TextAlign.center),
+    Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.md, children: [Button(label: "My orders", style: ButtonStyle.ghost, icon: Icons.orders, fullWidth: true, onTap: Navigate(to: Route.orders)),
+      Button(label: "Saved addresses", style: ButtonStyle.ghost, icon: Icons.location, fullWidth: true, onTap: Navigate(to: Route.addresses)),
+      Button(label: "Change password", style: ButtonStyle.ghost, icon: Icons.settings, fullWidth: true, onTap: Navigate(to: Route.resetPassword))])),
+    If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOut()))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: CafeTabs()),
+  )
+)

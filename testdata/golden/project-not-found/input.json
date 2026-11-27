@@ -1,0 +1,19 @@
+{
+ "name": "Missing",
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: Text(child: \"Home\"))])"
+  },
+  {
+   "id": "missing",
+   "name": "Missing",
+   "path": "*",
+   "source": "Page(name: \"Missing\", route: Route(path: \"*\"), build: Column(children: [Text(child: \"Nothing here\"), Link(label: \"Home\", to: \"/\")]))"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": ""
+}

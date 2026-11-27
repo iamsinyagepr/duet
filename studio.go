@@ -23,11 +23,24 @@ import (
 
 // Project is a Studio project as the editor stores it.
 type Project struct {
-	Name             string             `json:"name"`
-	Description      string             `json:"description"`
-	Source           string             `json:"source"`
-	Pages            []dart.Page        `json:"pages"`
-	ShellSource      string             `json:"shellSource"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Source      string      `json:"source"`
+	Pages       []dart.Page `json:"pages"`
+	ShellSource string      `json:"shellSource"`
+	// LibSource is lib.flx: a Let(...) block every page and component can read.
+	LibSource string `json:"libSource,omitempty"`
+	// CustomWeb and CustomDart are the project's own widgets' code
+	// (custom/<Name>.tsx and .dart), by name; NPMPackages and PubPackages
+	// what they need.
+	CustomWeb   map[string]string `json:"customWeb,omitempty"`
+	CustomDart  map[string]string `json:"customDart,omitempty"`
+	NPMPackages map[string]string `json:"npmPackages,omitempty"`
+	PubPackages map[string]string `json:"pubPackages,omitempty"`
+	// Messages are what t("key") says in each language (messages/*.json);
+	// DefaultLanguage the project's own ("en" without one).
+	Messages         json.RawMessage    `json:"messages,omitempty"`
+	DefaultLanguage  string             `json:"defaultLanguage,omitempty"`
 	EntryPageID      string             `json:"entryPageId"`
 	ComponentSources *js.Object[string] `json:"componentSources"`
 	Config           *js.JSON           `json:"config"`
@@ -41,6 +54,9 @@ type Project struct {
 	// SiteURL is the business's website, where an app fetches the page
 	// imports sent with a secret (the website's server holds the key).
 	SiteURL string `json:"siteUrl,omitempty"`
+	// Auth is the project's own sign-in (flux.json's providers.auth), in
+	// place of the shop's.
+	Auth *flutter.Account `json:"auth,omitempty"`
 }
 
 // File is one file of the generated project.
@@ -85,6 +101,7 @@ func Compile(project Project, apiURL string) Result {
 		EntryPageID:      project.EntryPageID,
 		ComponentSources: project.ComponentSources,
 		Config:           project.Config,
+		LibSource:        project.LibSource,
 	})
 	files := flutter.Files(compilation, flutter.Input{
 		Name:        project.Name,
@@ -95,6 +112,11 @@ func Compile(project Project, apiURL string) Result {
 		APIURL:      apiURL,
 		StoreID:     project.StoreID,
 		SiteURL:     project.SiteURL,
+		Custom:      project.CustomDart,
+		Packages:    project.PubPackages,
+		Messages:    project.Messages,
+		Language:    project.DefaultLanguage,
+		Auth:        project.Auth,
 	})
 	result := Result{
 		Version:     compilation.Version,
@@ -153,9 +175,15 @@ func CompileWebWith(project Project, apiURL string, site json.RawMessage, option
 		EntryPageID:      project.EntryPageID,
 		ComponentSources: project.ComponentSources,
 		Config:           project.Config,
+		LibSource:        project.LibSource,
+		Custom:           project.CustomWeb,
+		Packages:         project.NPMPackages,
+		Messages:         project.Messages,
+		Language:         project.DefaultLanguage,
 		APIURL:           apiURL,
 		StoreID:          project.StoreID,
 		Site:             site,
+		Auth:             (*web.Account)(project.Auth),
 	}), true
 }
 
@@ -242,7 +270,7 @@ func Validate(p Project) (field, message string, ok bool) {
 			return "project.pages", "has an invalid page id: " + page.ID, false
 		case ids[page.ID] || paths[page.Path]:
 			return "project.pages", "repeats a page id or path", false
-		case js.Len(page.Name) > MaxPageNameLength || len(page.Path) == 0 || page.Path[0] != '/' || js.Len(page.Path) > MaxPagePathLength:
+		case js.Len(page.Name) > MaxPageNameLength || len(page.Path) == 0 || (page.Path[0] != '/' && page.Path != "*") || js.Len(page.Path) > MaxPagePathLength:
 			return "project.pages", "has an invalid page name or path: " + page.ID, false
 		case js.Bytes(page.Source) > cdsl.MaxSourceBytes:
 			return "project.pages", page.ID + " is larger than 64 KB", false
@@ -259,7 +287,7 @@ func Validate(p Project) (field, message string, ok bool) {
 	if !entry {
 		return "project.entryPageId", "is not one of the pages", false
 	}
-	if js.Bytes(p.ShellSource) > cdsl.MaxSourceBytes || total > MaxProjectBytes {
+	if js.Bytes(p.ShellSource) > cdsl.MaxSourceBytes || js.Bytes(p.LibSource) > cdsl.MaxSourceBytes || total > MaxProjectBytes {
 		return "project", "is larger than 512 KB in total", false
 	}
 	return "", "", true

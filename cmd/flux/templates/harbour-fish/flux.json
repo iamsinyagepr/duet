@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A navy and sea-teal seafood app: crisp outlines, spaced capitals and the day's catch.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#1b998b",
+      "primaryInk": "#ffffff",
+      "background": "#f3f8fa",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e0eef1",
+      "text": "#0f2a3a",
+      "textMuted": "#55707f",
+      "border": "#c9dde3",
+      "warning": "#f6c85f"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

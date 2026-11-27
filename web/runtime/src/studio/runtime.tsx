@@ -11,11 +11,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import type { QueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { notFound, useLocation, useParams } from "@tanstack/react-router";
+import { isLibraryCall, libraryFunction } from "./functions";
+import { DEFAULT_LANGUAGE, type FluxMessages, startLanguage, translate } from "./messages";
 import { type Json, Storefront, errorText } from "./storefront";
 import { rememberStore, visitorStore } from "./visitor";
 
@@ -26,6 +29,8 @@ export interface ComponentProps {
   variant?: string;
   options?: Record<string, unknown>;
   actions?: Record<string, Action>;
+  /** What it's given, drawn where its Outlet is. */
+  child?: ReactNode;
 }
 
 // ------------------------------------------------------------ configuration
@@ -37,6 +42,13 @@ interface Settings {
   routePaths: Record<string, string>;
   /** What the pages fetch themselves (their Data settings): "menu", "cities". */
   pageResources?: string[];
+  /** Where tablet and desktop widths start (Config's breakpoints). */
+  breakpoints?: { tablet: number; desktop: number };
+  /** What t("key") says in each language, and the project's own language. */
+  messages?: FluxMessages;
+  language?: string;
+  /** The project's own sign-in (flux.json's providers.auth), through /studio-auth. */
+  auth?: boolean;
 }
 
 let settings: Settings = { apiBaseUrl: "", storeId: "", entryPath: "/", routePaths: {} };
@@ -54,6 +66,79 @@ export function configure(next: Settings, queries: QueryClient) {
   storefront.onProblem = (message) => notice(message);
   // Pages that import the menu fetch it themselves: a chosen store loads only the store.
   storefront.loadsMenu = !next.pageResources?.includes("menu");
+}
+
+// ------------------------------------------------------------ the project's own sign-in
+//
+// With flux.json's providers.auth, SignIn, SignUp and SignOut go to the
+// project's API through this site's server (/studio-auth), which keeps the
+// token in an HttpOnly cookie: here is only who's signed in.
+
+const account = { user: null as Json | null, signingIn: false, error: null as string | null };
+/** Asks the page's imports again (some are sent with the visitor's token): set by useStudio. */
+let refreshAll: (() => void) | null = null;
+
+function accountChanged() {
+  storefront.notify();
+}
+
+/** signedIn, signingIn, authError and me, from the project's own sign-in. */
+function accountBindings(): Json {
+  return { signedIn: account.user != null, signingIn: account.signingIn, authError: account.error, ...(account.user && { me: account.user }) };
+}
+
+async function accountCall(action: string, body?: Json): Promise<Json> {
+  const response = await fetch("/studio-auth/" + action, {
+    method: body ? "POST" : "GET",
+    headers: { Accept: "application/json", ...(body && { "Content-Type": "application/json" }) },
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: "same-origin",
+  });
+  const answer: Json = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof answer.error === "string" ? answer.error : "Signing in failed (" + response.status + ").");
+  return answer;
+}
+
+/** Who's signed in, from the cookie the site's server keeps. */
+async function accountRestore() {
+  try {
+    const answer = await accountCall("me");
+    account.user = answer.user && typeof answer.user === "object" ? answer.user : null;
+    accountChanged();
+  } catch {
+    // Unreachable for now: signed out until it answers.
+  }
+}
+
+async function accountAuthenticate(signUp: boolean, email: string, password: string, name: string) {
+  if (account.signingIn) return;
+  const fail = (message: string) => {
+    account.signingIn = false;
+    account.error = message;
+    accountChanged();
+  };
+  if (!email.includes("@")) return fail("Enter your email address.");
+  if (!password) return fail("Enter your password.");
+  account.signingIn = true;
+  account.error = null;
+  accountChanged();
+  try {
+    const answer = await accountCall(signUp ? "sign-up" : "sign-in", { email, password, ...(name && { name }) });
+    account.user = answer.user && typeof answer.user === "object" ? answer.user : {};
+    account.signingIn = false;
+    accountChanged();
+    refreshAll?.();
+  } catch (failure) {
+    fail(failure instanceof Error ? failure.message : "Signing in couldn't reach the server.");
+  }
+}
+
+async function accountSignOut() {
+  account.user = null;
+  account.error = null;
+  accountChanged();
+  await accountCall("sign-out", {}).catch(() => undefined);
+  refreshAll?.();
 }
 
 /**
@@ -80,11 +165,153 @@ export function importedBindings(data: Json | undefined): Json {
 
 type AppRouter = { history: { push(path: string): void; replace(path: string): void }; invalidate(): Promise<void> };
 let router: AppRouter | null = null;
-export function useRouter(next: AppRouter) {
+/** The site's router, as router.tsx makes it: what Navigate and Refetch go through. */
+export function adoptRouter(next: AppRouter) {
   router = next;
 }
 
 // ------------------------------------------------------------------ values
+
+/**
+ * A page's or component's state with its saved ones (saved: true) kept in the
+ * browser between visits: read once it's on screen (the server has none),
+ * written on each change after that.
+ */
+export function useSavedState(owner: string, names: string[], initial: () => Record<string, unknown>) {
+  const [state, setState] = useState<Record<string, unknown>>(initial);
+  const first = useRef(true);
+  const key = (name: string) => "flux.state." + owner + "." + name;
+  useEffect(() => {
+    const kept: Record<string, unknown> = {};
+    try {
+      for (const name of names) {
+        const text = window.localStorage.getItem(key(name));
+        if (text != null) kept[name] = JSON.parse(text);
+      }
+    } catch {
+      // Unreadable: it starts from its defaults.
+    }
+    if (Object.keys(kept).length) setState((current) => ({ ...current, ...kept }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    try {
+      for (const name of names) window.localStorage.setItem(key(name), JSON.stringify(state[name] ?? null));
+    } catch {
+      // Not kept this time (storage full or blocked).
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  return [state, setState] as const;
+}
+
+// ------------------------------------------------------------- languages
+
+const ownLanguage = () => settings.language || DEFAULT_LANGUAGE;
+/** The language on screen: the project's until the page is up (the server's), then the visitor's. */
+let language: string | undefined;
+const languageListeners = new Set<() => void>();
+const languageNow = () => language ?? ownLanguage();
+
+/** After the first render: the language kept from SetLanguage, else the browser's, if the project has messages in it. */
+function adoptLanguage() {
+  let kept: string | null = null;
+  try {
+    kept = window.localStorage.getItem("flux.language");
+  } catch {
+    kept = null;
+  }
+  const next = kept && settings.messages?.[kept] ? kept : startLanguage(settings.messages, navigator.languages ?? [], ownLanguage());
+  if (next !== languageNow()) setLanguage(next, false);
+}
+
+/** t("key", values) in a language (a component's, from useLanguage()). */
+export function t(language: string, key: unknown, values?: unknown): string {
+  return translate(settings.messages, language, ownLanguage(), key, values);
+}
+
+/** SetLanguage: the site in another language, kept in the browser. */
+export function setLanguage(next: string, keep = true) {
+  language = next;
+  if (keep) {
+    try {
+      window.localStorage.setItem("flux.language", next);
+    } catch {
+      // Not kept this time.
+    }
+  }
+  if (typeof document !== "undefined") document.documentElement.lang = next;
+  languageListeners.forEach((listener) => listener());
+}
+
+/** What a page or component calling t() is drawn again by: the language changing. */
+export function useLanguage(): string {
+  return useSyncExternalStore(
+    (listener) => {
+      languageListeners.add(listener);
+      return () => languageListeners.delete(listener);
+    },
+    languageNow,
+    ownLanguage,
+  );
+}
+
+/** OpenUrl: a web page in a new tab, or the app an address is for (mailto:, tel:, sms:). */
+export function openUrl(address: string) {
+  let url: URL | undefined;
+  try {
+    url = new URL(address, window.location.href);
+  } catch {
+    url = undefined;
+  }
+  if (!url || !["http:", "https:", "mailto:", "tel:", "sms:"].includes(url.protocol)) {
+    notice("That address can't be opened: " + address);
+    return;
+  }
+  if (url.protocol === "http:" || url.protocol === "https:") window.open(url.href, "_blank", "noopener,noreferrer");
+  else window.location.href = url.href;
+}
+
+/** CopyText: on the clipboard, and said so. */
+export function copyText(text: string, message: string) {
+  if (!navigator.clipboard) {
+    notice("Couldn't copy it.");
+    return;
+  }
+  navigator.clipboard.writeText(text).then(
+    () => notice(message || "Copied."),
+    () => notice("Couldn't copy it."),
+  );
+}
+
+/** Share: the device's share sheet, or, without one, copied to share. */
+export function share(title: string, text: string, url: string) {
+  if (typeof navigator.share === "function") {
+    navigator.share({ title: title || undefined, text: text || undefined, url: url || undefined }).catch(() => undefined);
+    return;
+  }
+  copyText([text, url].filter(Boolean).join(" "), "Copied, ready to share.");
+}
+
+/** A List state with value added at its end. */
+export function append(list: unknown, value: unknown): unknown[] {
+  return [...(Array.isArray(list) ? list : []), value];
+}
+
+/** A List state without its item at index (as it was, without one there). */
+export function removeAt(list: unknown, index: unknown): unknown[] {
+  return (Array.isArray(list) ? list : []).filter((_, at) => at !== index);
+}
+
+/** A List state with its item at key (a number) changed, or a Record state with its field key (a text) changed. */
+export function update(target: unknown, key: unknown, value: unknown): unknown {
+  if (Array.isArray(target)) return target.map((item, at) => (at === key ? value : item));
+  return { ...(target && typeof target === "object" ? target : {}), [text(key)]: value };
+}
 
 export function truthy(value: unknown): boolean {
   return value != null && value !== false && value !== "" && value !== 0;
@@ -209,14 +436,73 @@ function endDirection(anchor: string) {
 }
 
 const width = (bindings: Json) => num(read(bindings, ["viewport", "width"]));
-export const isMobile = (bindings: Json) => width(bindings) < 768;
-export const isTablet = (bindings: Json) => width(bindings) >= 768 && width(bindings) < 1024;
-export const isDesktop = (bindings: Json) => width(bindings) >= 1024;
+/** Where tablet and desktop widths start: Config's, else 768 and 1024. */
+const tablet = () => settings.breakpoints?.tablet ?? 768;
+const desktop = () => settings.breakpoints?.desktop ?? 1024;
+export const isMobile = (bindings: Json) => width(bindings) < tablet();
+export const isTablet = (bindings: Json) => width(bindings) >= tablet() && width(bindings) < desktop();
+export const isDesktop = (bindings: Json) => width(bindings) >= desktop();
+
+/** The screen sizes a widget that reads the viewport is drawn at until the page has loaded (ByViewport). */
+const BANDS = ["mobile", "tablet", "desktop"] as const;
+type Band = (typeof BANDS)[number];
+
+/** A width inside each band, for what reads the viewport while it's drawn for the band. */
+function bandWidth(band: Band): number {
+  if (band === "mobile") return Math.min(390, tablet() - 1);
+  if (band === "tablet") return tablet();
+  return Math.max(desktop(), 1280);
+}
+
+function bandOf(w: number): Band {
+  return w >= desktop() ? "desktop" : w >= tablet() ? "tablet" : "mobile";
+}
+
+/** Whether the page has loaded: false through the server's render and the browser's first (hydration). */
+let hydratedOnce = false;
+function useHydrated(): boolean {
+  const [done, setDone] = useState(hydratedOnce);
+  useEffect(() => {
+    hydratedOnce = true;
+    setDone(true);
+  }, []);
+  return done;
+}
+
+/**
+ * A widget whose own values read the screen's size (isMobile(), Responsive,
+ * viewport.width): the server can't know the width, so until the page has
+ * loaded it's drawn once per band, each at a width inside it, and the
+ * theme's CSS (.flux-band-*) shows only the screen's own, right in the first
+ * paint. Once loaded, only the screen's band is drawn, with the real width:
+ * the others, never shown, go, and the one shown keeps its place.
+ */
+export function ByViewport({ b, render }: { b: Json; render: (b: Json) => ReactNode }) {
+  const hydrated = useHydrated();
+  const within = useContext(BandContext);
+  const at = (band: Band): Json => ({ ...b, viewport: { ...((b.viewport as Json) ?? {}), width: bandWidth(band) } });
+  // Inside a band already (a parent drawn per band, or a component placed in
+  // one): drawn once, at that band's width. The same wrapper as once loaded,
+  // so the one shown then keeps its place.
+  const bands: readonly Band[] = hydrated ? [bandOf(width(b))] : within ? [within] : BANDS;
+  return (
+    <>
+      {bands.map((band) => (
+        <div key={band} className={"flux-band flux-band-" + band}>
+          <BandContext.Provider value={hydrated ? null : band}>{render(hydrated ? b : at(band))}</BandContext.Provider>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** The band a widget is drawn for, inside a ByViewport before the page has loaded. */
+const BandContext = createContext<Band | null>(null);
 
 export function responsive(bindings: Json, base: unknown, md: unknown, lg: unknown) {
   const w = width(bindings);
-  if (w >= 1024) return lg !== undefined ? lg : md !== undefined ? md : base;
-  if (w >= 768) return md !== undefined ? md : base;
+  if (w >= desktop()) return lg !== undefined ? lg : md !== undefined ? md : base;
+  if (w >= tablet()) return md !== undefined ? md : base;
   return base;
 }
 
@@ -239,6 +525,11 @@ const recordRoutes: Record<string, [string, string, string]> = {
   "Route.category": ["category", "categoryId", "/category/$categoryId"],
   "Route.order": ["tracking", "orderId", "/orders/$orderId"],
 };
+
+/** Where a Link goes: a page's path (a path or a Route). */
+export function href(value: unknown): string {
+  return routePath(value);
+}
 
 function routePath(value: unknown): string {
   if (value && typeof value === "object" && typeof (value as Json).$ === "string") {
@@ -270,6 +561,8 @@ function toggleDarkMode() {
 }
 
 export function fn(bindings: Json, name: string, args: unknown[]): unknown {
+  if (isLibraryCall(name, args)) return libraryFunction(name, args);
+
   const [a, b, c] = args;
   switch (name) {
     case "currentRoute": return read(bindings, ["route", "path"]) ?? "/";
@@ -330,9 +623,38 @@ export function fn(bindings: Json, name: string, args: unknown[]): unknown {
 
 /** ForEach: each item's element, or the empty one. */
 export function each(list: unknown, limit: unknown, build: (item: any, index: number) => ReactNode, empty: ReactNode): ReactNode[] {
-  const items = Array.isArray(list) ? list.slice(0, Math.min(100, Math.max(0, Math.trunc(num(limit))))) : [];
+  const items = Array.isArray(list) ? list.slice(0, Math.min(1000, Math.max(0, Math.trunc(num(limit))))) : [];
   if (items.length === 0) return empty == null ? [] : [empty];
-  return items.map(build);
+  if (items.length <= EACH_AT_ONCE) return items.map(build);
+  // Past the first hundred: the rest drawn as the end of the list scrolls near.
+  return [...items.slice(0, EACH_AT_ONCE).map(build), <EachRest key="studio-each-rest" items={items} build={build} />];
+}
+
+/** How many of a ForEach's items are drawn straight away, and then at a time. */
+const EACH_AT_ONCE = 100;
+
+/** A long ForEach's items after the first hundred, a hundred more each time its end comes near. */
+function EachRest({ items, build }: { items: unknown[]; build: (item: any, index: number) => ReactNode }) {
+  const [shown, setShown] = useState(EACH_AT_ONCE);
+  const end = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const node = end.current;
+    if (!node || shown >= items.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setShown((count) => Math.min(items.length, count + EACH_AT_ONCE));
+      },
+      { rootMargin: "800px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown, items.length]);
+  return (
+    <>
+      {items.slice(EACH_AT_ONCE, shown).map((item, index) => build(item, EACH_AT_ONCE + index))}
+      {shown < items.length && <span ref={end} aria-hidden="true" style={{ display: "block", height: 1, gridColumn: "1 / -1" }} />}
+    </>
+  );
 }
 
 /** A ForEach item's key: its id where it has one, so a list that changes keeps its items. */
@@ -458,6 +780,57 @@ export interface Studio {
   notice(message: string): void;
   run(name: string, args: Json, event: Event, bindings: Json): void;
   form(id: string): FormApi | null;
+  request(id: string, values: RequestValues, onSuccess: Action | undefined, onError: Action | undefined, event: Event): void;
+  /** Asks again for one of the page's imports (Refetch). */
+  refetch(name: string): void;
+  /** A paged import's next page (LoadMore). */
+  loadMore(name: string): void;
+}
+
+/** What a page sends with a Request: its address's params, and its body. */
+export interface RequestValues {
+  params?: Json;
+  body?: unknown;
+}
+
+/** An API's own words for what went wrong, when it gives them. */
+function failureText(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim() && value.length < 300) return value.trim();
+  if (!value || typeof value !== "object") return undefined;
+  for (const key of ["error", "message", "detail"]) {
+    const found = (value as Json)[key];
+    if (typeof found === "string" && found.trim()) return found.trim();
+    if (found && typeof found === "object" && typeof found.message === "string") return found.message;
+  }
+  return undefined;
+}
+
+/**
+ * Sends a Request action through this website's own server
+ * (/studio-request/<id>): the address, method and any secret are the
+ * server's, written in the project; the page sends only its values.
+ * onSuccess runs with the answer as event.value; onError with event.error
+ * and event.status (without one, the failure is a notice).
+ */
+export function request(id: string, values: RequestValues, onSuccess: Action | undefined, onError: Action | undefined, event: Event) {
+  const params: Record<string, string> = {};
+  for (const [name, value] of Object.entries(values.params ?? {})) params[name] = value == null ? "" : text(value);
+  const failed = (message: string, status: number, value?: unknown) => {
+    if (onError) onError({ ...event, error: message, status, value });
+    else notice(message);
+  };
+  fetch("/studio-request/" + encodeURIComponent(id), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ params, body: values.body }),
+  })
+    .then(async (response) => {
+      const answer: Json = await response.json().catch(() => ({}));
+      const status = typeof answer.status === "number" ? answer.status : response.status;
+      if (response.ok && status > 0 && status < 400) return onSuccess?.({ ...event, value: answer.value ?? null, status });
+      failed(failureText(answer.value) ?? (status ? `The request failed (${status}).` : "The request couldn't be sent."), status, answer.value);
+    })
+    .catch(() => failed("The request couldn't be sent.", 0));
 }
 
 /** What a compiled component reads: the bindings, and how to act. */
@@ -467,6 +840,7 @@ export function useStudio(): Studio {
   const params = useParams({ strict: false }) as Record<string, string>;
   const location = useLocation();
   const viewport = useViewport();
+  const queryClient = useQueryClient();
   const sf = storefront;
   routeParams = params;
   // The store a page's address names is the chosen store (its cart, its
@@ -498,6 +872,7 @@ export function useStudio(): Studio {
     if (imported.product && typeof imported.product === "object") product = imported.product;
     const out: Json = {
       ...sf.bindings(product),
+      ...(settings.auth && accountBindings()),
       viewport,
       route: { pageId: page.pageId, pattern: page.pattern, path: location.pathname, params },
     };
@@ -513,6 +888,17 @@ export function useStudio(): Studio {
     return { ...out, ...imported, $storefront: out };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, page, location.pathname, viewport, productId, JSON.stringify(params)]);
+  // After signing in or out (the project's own sign-in): everything asked
+  // for again, as the visitor now is.
+  useEffect(() => {
+    refreshAll = () => {
+      // What only a page's loader reads (ensureQueryData keeps it, stale or
+      // not) is dropped, so the loader asks again; what's on screen, in place.
+      queryClient.removeQueries({ type: "inactive" });
+      void queryClient.invalidateQueries();
+      void router?.invalidate();
+    };
+  }, [queryClient]);
   return useMemo(
     () => ({
       bindings,
@@ -520,8 +906,19 @@ export function useStudio(): Studio {
       notice,
       run: runAction,
       form: (id: string) => forms.get(id) ?? null,
+      request,
+      // One import again: its query marked stale, then the page's loader
+      // (a server import) and its queries (a browser one) ask once more.
+      refetch: (name: string) => {
+        // A server import only the loader reads is dropped, so it's asked again.
+        queryClient.removeQueries({ queryKey: [page.pageId, name], type: "inactive" });
+        void queryClient.invalidateQueries({ queryKey: [page.pageId, name] });
+        void router?.invalidate();
+      },
+      // The page's, or a component's own (component:<Name>/<name>).
+      loadMore: (name: string) => (pagers.get(page.pageId + "/" + name) ?? [...pagers].find(([key]) => key.endsWith("/" + name))?.[1])?.(),
     }),
-    [bindings],
+    [bindings, queryClient, page.pageId],
   );
 }
 
@@ -569,7 +966,12 @@ function fillPath(path: string, given: Json = {}): string | null {
   return missing ? null : filled + query;
 }
 
-export function navigate(target: unknown, search?: Json, params?: Json) {
+/** Redirect: somewhere else in this page's place (Back doesn't return to it). */
+export function redirect(target: unknown) {
+  navigate(target, undefined, undefined, true);
+}
+
+export function navigate(target: unknown, search?: Json, params?: Json, replace = false) {
   const filled = fillPath(routePath(target), params);
   if (filled == null) {
     // Not "/stores/$storeId": nowhere, and why.
@@ -581,7 +983,8 @@ export function navigate(target: unknown, search?: Json, params?: Json) {
   for (const [name, value] of Object.entries(search ?? {})) if (value != null && value !== "") query.set(name, text(value));
   if (query.size) path += (path.includes("?") ? "&" : "?") + query.toString();
   window.dispatchEvent(new CustomEvent("studio:navigate"));
-  router?.history.push(path);
+  if (replace) router?.history.replace(path);
+  else router?.history.push(path);
 }
 
 const id = (value: unknown, key: string) => (value && typeof value === "object" ? text((value as Json)[key]) : text(value));
@@ -711,6 +1114,7 @@ export function runAction(name: string, args: Json, event: Event, bindings: Json
       }).then(() => notice("Thanks for your review."), fail);
       return;
     }
+    case "SaveAddress":
     case "SavePreviewAddress": {
       if (!sf.connected) return notice("Connect this site to a store to save addresses.");
       const line = text(values.address).trim();
@@ -720,6 +1124,11 @@ export function runAction(name: string, args: Json, event: Event, bindings: Json
     }
     case "SignIn":
     case "SignUp": {
+      if (settings.auth) {
+        const given = (key: string) => text(args[key] ?? values[key]).trim();
+        void accountAuthenticate(name === "SignUp", given("email"), text(args.password ?? values.password), given("name"));
+        return;
+      }
       if (!sf.connected) return notice("Connect this site to a store to sign in.");
       const given = (key: string) => text(args[key] ?? values[key]).trim();
       void sf.authenticate(name === "SignUp", given("email"), text(args.password ?? values.password), given("name"));
@@ -727,8 +1136,10 @@ export function runAction(name: string, args: Json, event: Event, bindings: Json
     }
     case "SignOut":
     case "SignOutPreviewCustomer":
-      sf.signOut();
+      if (settings.auth) void accountSignOut();
+      else sf.signOut();
       return;
+    case "ResetPassword":
     case "ResetPreviewPassword": {
       if (!sf.connected) return notice("Connect this site to a store to reset passwords.");
       const email = text(values.email ?? sf.user?.email).trim();
@@ -797,12 +1208,18 @@ let started = false;
 /** Every page, and what the site does once it is open in the browser. */
 export function AppRoot({ children }: { children: ReactNode }) {
   const location = useLocation();
+  // The visitor's language, once the page matches the server's render.
+  useEffect(() => {
+    if (settings.messages) adoptLanguage();
+  }, []);
   useEffect(() => {
     if (started) return;
     started = true;
     const sf = storefront;
     // After the first render, which matched the server's: the visitor's own cart.
     sf.restoreCart();
+    // And who's signed in, with the project's own sign-in.
+    if (settings.auth) void accountRestore();
     if (!sf.connected) return;
     void sf.restore().then(() => {
       // Their orders, from earlier visits too: only for someone with a session.
@@ -896,6 +1313,137 @@ export function siteStore(): string {
 }
 
 /** A server Data the API says doesn't exist makes the page a 404. */
+/** Where one of a page's imports is: Flux's imports.dish (loading, error, empty). */
+export interface ImportStatus {
+  loading: boolean;
+  error: string | null;
+  empty: boolean;
+  /** A paged import (pages:): whether LoadMore has another page to fetch. */
+  more: boolean;
+  /** A paged import: whether LoadMore's page is coming. */
+  loadingMore: boolean;
+}
+
+/**
+ * Nothing in it: null, an empty list or empty text. A record is never empty
+ * (what the page is sent of it is only the fields it reads).
+ */
+export function emptyValue(value: unknown): boolean {
+  if (value == null || value === "") return true;
+  return Array.isArray(value) && value.length === 0;
+}
+
+/** Why an import couldn't be fetched, in words: what the server said, never its internals. */
+export function importFailure(failure: unknown): string {
+  const message = failure instanceof Error ? failure.message : typeof failure === "string" ? failure : "";
+  if (/^The data source answered \d+\.$/.test(message) || /^The website's secret \w+ isn't set\.$/.test(message)) return message;
+  if (/abort|timeout|timed out/i.test(message)) return "It took too long to answer.";
+  return "It couldn't be reached.";
+}
+
+/**
+ * A server import, settled before the page renders: its value, with its
+ * status (imports.dish) written into status. A 404 is still the page's
+ * not-found (what it shows isn't there); any other failure leaves it
+ * empty, with why in its error, and the page draws without it.
+ */
+export async function settled(fetching: Promise<unknown> | null, status: Record<string, ImportStatus>, name: string): Promise<unknown> {
+  if (!fetching) {
+    status[name] = { loading: false, error: null, empty: true, more: false, loadingMore: false };
+    return null;
+  }
+  try {
+    const value = await fetching;
+    status[name] = { loading: false, error: null, empty: emptyValue(value), more: false, loadingMore: false };
+    return value;
+  } catch (failure) {
+    if (/\b404\b/.test(String((failure as Error)?.message ?? ""))) throw notFound();
+    status[name] = { loading: false, error: importFailure(failure), empty: true, more: false, loadingMore: false };
+    return null;
+  }
+}
+
+/** A browser import's status, from its query: fetching (or again), why it failed, whether it's empty. */
+export function queryStatus(query: { data?: unknown; error: unknown; isFetching: boolean }): ImportStatus {
+  return {
+    loading: query.isFetching,
+    error: query.error ? importFailure(query.error) : null,
+    empty: emptyValue(query.data ?? null),
+    more: false,
+    loadingMore: false,
+  };
+}
+
+/** One page of a paged import, as the server sends it (fetch.server.ts). */
+export interface ImportPage {
+  items?: unknown;
+  next?: unknown;
+}
+
+/**
+ * A paged import's next page (TanStack's getNextPageParam): by number, one
+ * more than the last while a page comes back full (size, when set) and not
+ * empty; by cursor, the last page's next until there is none.
+ */
+export function nextPage(pages: { size?: number; cursor?: boolean }) {
+  return (last: ImportPage, _all: ImportPage[], lastParam: unknown): string | number | undefined => {
+    if (pages.cursor) return last?.next == null || last.next === "" ? undefined : String(last.next);
+    const items = Array.isArray(last?.items) ? last.items : [];
+    return items.length > 0 && (!pages.size || items.length >= pages.size) ? Number(lastParam) + 1 : undefined;
+  };
+}
+
+/** A paged import's pages so far, as one list. */
+export function pagedItems(data: { pages: ImportPage[] } | undefined): unknown[] | null {
+  return data ? data.pages.flatMap((page) => (Array.isArray(page?.items) ? page.items : [])) : null;
+}
+
+interface PagedQuery {
+  data?: { pages: ImportPage[] };
+  error: unknown;
+  isFetching: boolean;
+  isFetchingNextPage: boolean;
+  hasNextPage: boolean;
+  fetchNextPage: () => Promise<unknown>;
+}
+
+/** A paged import's status: loading is its first page (or all again), loadingMore the next. */
+export function pagedStatus(query: PagedQuery): ImportStatus {
+  const items = pagedItems(query.data);
+  return {
+    loading: query.isFetching && !query.isFetchingNextPage,
+    error: query.error ? importFailure(query.error) : null,
+    empty: emptyValue(items),
+    more: query.hasNextPage && !query.error,
+    loadingMore: query.isFetchingNextPage,
+  };
+}
+
+/** Each open page's paged imports, by "<page>/<name>": what LoadMore runs. */
+const pagers = new Map<string, () => void>();
+
+/** Makes a paged import's next page LoadMore's to fetch, while the page is open. */
+export function usePager(page: string, name: string, query: PagedQuery): void {
+  const latest = useRef(query);
+  latest.current = query;
+  useEffect(() => {
+    const key = page + "/" + name;
+    const load = () => {
+      const current = latest.current;
+      if (current.hasNextPage && !current.isFetchingNextPage) void current.fetchNextPage();
+    };
+    pagers.set(key, load);
+    return () => {
+      if (pagers.get(key) === load) pagers.delete(key);
+    };
+  }, [page, name]);
+}
+
+/** The customer's own (Client.cart(), …): never fetched, so never loading or failed. */
+export function ownStatus(value: unknown): ImportStatus {
+  return { loading: false, error: null, empty: emptyValue(value), more: false, loadingMore: false };
+}
+
 export function notFoundOn404(failure: unknown): never {
   if (/\b404\b/.test(String((failure as Error)?.message ?? ""))) throw notFound();
   throw failure;
@@ -1026,6 +1574,8 @@ interface PageSeo {
   image?: string;
   schema?: string;
   subject?: string;
+  /** Any other schema.org type's fields (Schema(type:, values:)). */
+  schemaValues?: unknown;
   noindex?: boolean;
 }
 
@@ -1056,6 +1606,11 @@ const links = siteUrl ? [{ rel: "canonical", href: siteUrl + pathname }] : [];
   if (siteUrl) meta.push({ property: "og:url", content: siteUrl + pathname });
   const scripts: { type: string; children: string }[] = [];
   const subject: Json | undefined = fields.subject ? b[fields.subject] : undefined;
+  if (fields.schema && fields.schemaValues && typeof fields.schemaValues === "object" && !Array.isArray(fields.schemaValues))
+    scripts.push({
+      type: "application/ld+json",
+      children: jsonLd({ "@context": "https://schema.org", "@type": fields.schema, ...(fields.schemaValues as Json) }),
+    });
   if (fields.schema === "Product" && subject && typeof subject === "object") {
     scripts.push({
       type: "application/ld+json",
@@ -1154,7 +1709,7 @@ export function client(bindings: Json, resource: string): unknown {
       if (typeof window !== "undefined") queueMicrotask(() => storefront.keepQuote());
       return { ...(state.checkout ?? {}), quote: state.quote ?? null };
     case "session":
-      return { signed_in: Boolean(state.signedIn), signing_in: Boolean(state.signingIn), error: state.authError ?? null };
+      return { signed_in: Boolean(state.signedIn), signing_in: Boolean(state.signingIn), error: state.authError ?? null, user: state.signedIn ? (state.me ?? null) : null };
     case "choices":
       return { ...(state.configuration ?? {}), groups: list("optionGroups") };
     case "review":
@@ -1175,5 +1730,5 @@ export function useClient(resource: string): unknown {
     const sf = storefront;
     if (resource === "stores" && sf.connected && sf.storesStatus === "idle") sf.searchStores().catch(() => {});
   }, [resource]);
-  return client(storefront.bindings(null), resource);
+  return client({ ...storefront.bindings(null), ...(settings.auth && accountBindings()) }, resource);
 }

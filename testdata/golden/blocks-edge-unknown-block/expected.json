@@ -13,7 +13,7 @@
   {
    "code": "syntax",
    "severity": "error",
-   "message": "Expected a block of a component: Options, usingClient, State, Parts, Build, Variants.",
+   "message": "Expected a block of a component: Options, usingClient, State, Let, Parts, Build, Variants.",
    "from": 82,
    "to": 87,
    "documentId": ""

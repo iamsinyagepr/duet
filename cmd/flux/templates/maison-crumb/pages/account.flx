@@ -1,0 +1,28 @@
+Page(name: "Account", route: Route(path: "/account"))
+
+usingClient(
+  me<Me>(src: Tenant.me()),
+)
+
+Build(
+  Scaffold(
+    appBar: BakeryHeader(),
+    body: ScrollView(label: "Account", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 20, y: 12), children: [
+    Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Box(width: 56, height: 56, alignment: Anchor.center, border: Border(width: 1, color: Color.text), child: Text(child: "MC", fontFamily: "Georgia", size: FontSize.lg)),
+      Expanded(child: Column(gap: Space.xs, children: [Text(child: me.is_anonymous ? "Account" : me.display_name, size: FontSize.xl, fontFamily: "Georgia", lineHeight: 1.05), Text(child: me.is_anonymous ? "Order as a guest or keep your details." : me.email, fontStyle: FontStyle.italic, color: Color.textMuted)]))
+    ]),
+    Divider(),
+    Button(label: "Order history", style: ButtonStyle.ghost, onTap: Navigate(to: Route.orders)),
+    Divider(),
+    Button(label: "Addresses", style: ButtonStyle.ghost, onTap: Navigate(to: Route.addresses)),
+    Divider(),
+    Button(label: "Password", style: ButtonStyle.ghost, onTap: Navigate(to: Route.resetPassword)),
+    Divider(),
+    If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.ghost, onTap: SignOut()))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: BakeryTabs()),
+  )
+)

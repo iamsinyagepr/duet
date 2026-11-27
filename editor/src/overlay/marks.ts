@@ -8,6 +8,13 @@ export interface Mark {
   documentId: string;
   from: number;
   to: number;
+  /**
+   * Which of the widget's drawn copies was picked, when it's drawn more than
+   * once (a list's item): its outline goes there. 0 when not said.
+   */
+  instance?: number;
+  /** Every drawn copy outlined, not only the picked one. */
+  all?: boolean;
 }
 
 export const ATTRIBUTE = "data-flx";
@@ -28,9 +35,25 @@ export function markedElementAt(target: EventTarget | null): HTMLElement | undef
   return (element?.closest(`[${ATTRIBUTE}]`) as HTMLElement | null) ?? undefined;
 }
 
-/** The marked element of the widget at mark, if it's on the page. */
+/** Each drawn copy of the widget at mark that's on screen (one, unless it's a list's item), in page order. */
+export function elementsFor(mark: Mark): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(`[${ATTRIBUTE}="${CSS.escape(markValue(mark))}"]`)].filter(
+    (element) => element.getClientRects().length > 0 || boxOf(element) !== undefined,
+  );
+}
+
+/** The marked element of the widget at mark, if it's on the page: the copy it picked. */
 export function elementFor(mark: Mark): HTMLElement | undefined {
-  return (document.querySelector(`[${ATTRIBUTE}="${CSS.escape(markValue(mark))}"]`) as HTMLElement | null) ?? undefined;
+  const copies = elementsFor(mark);
+  return copies[mark.instance ?? 0] ?? copies[0] ?? (document.querySelector(`[${ATTRIBUTE}="${CSS.escape(markValue(mark))}"]`) as HTMLElement | null) ?? undefined;
+}
+
+/** The mark of a marked element, saying which of its widget's copies it is. */
+export function markOf(element: Element): Mark | undefined {
+  const mark = parseMark(element.getAttribute(ATTRIBUTE));
+  if (!mark) return undefined;
+  const index = elementsFor(mark).indexOf(element as HTMLElement);
+  return index > 0 ? { ...mark, instance: index } : mark;
 }
 
 /** The marked element around this one: the widget it's in. */

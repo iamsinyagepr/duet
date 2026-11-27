@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A saffron and deep-red curry house app: rich colour, ruled lists and fragrant dishes.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#d1495b",
+      "primaryInk": "#ffffff",
+      "background": "#fffaf2",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fbead2",
+      "text": "#3b1f1a",
+      "textMuted": "#86625a",
+      "border": "#efd9c2",
+      "warning": "#edae49"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

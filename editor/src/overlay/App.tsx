@@ -5,9 +5,14 @@
 // Editing, hovering a widget outlines it and clicking selects it; Shift
 // (or Ctrl) + click selects several, which can be wrapped together, moved
 // into another widget or deleted (MultiBar). A selected widget can be
-// dragged before, after or into another. Right-clicking opens Studio's
-// context menu; Ctrl+right-click, the widget's properties; a property opens
-// on its own card (PropertyCard), saved with Done.
+// dragged before, after or into another. Alt+click selects the selected
+// widget's parent. Right-clicking opens Studio's context menu: on the
+// selected widget or inside it, the selected widget's; on another widget,
+// that one's, selected first. Ctrl+right-click, its properties; a property
+// opens on its own card (PropertyCard), saved with Done. The tree's rows
+// have the same menu, for widgets the pointer can't reach (an empty Box or
+// Column). Double-clicking a Text edits its words in place; while editing,
+// the page's text can't be selected.
 //
 // Every edit rewrites a .flx file through flux dev, which rebuilds, and the
 // page updates in place.
@@ -25,6 +30,8 @@ import { moveSourceBlock, type DropPlacement } from "../studio/lib/studio/source
 import {
   addDataImport,
   callLocations,
+  cdslString,
+  setArgument,
   definitionOf,
   deleteNode,
   deleteNodes,
@@ -37,26 +44,39 @@ import {
   type SourceEdit,
 } from "../studio/lib/studio/sourceEdits";
 import { nodeLabel, propertyRows } from "../studio/lib/studio/visualModel";
-import { Conflict, getProject, saveConfig, saveSource, subscribe, type ProjectState } from "../host/channel";
+import { Conflict, getProject, saveConfig, saveSource, subscribe, uploadImage, type ProjectState } from "../host/channel";
 import { imports, storeFor, type DataList } from "./dataLists";
 import { Launcher } from "./Launcher";
-import { boxOf, elementFor, markedElementAt, markValue, parentMarked, parseMark, ATTRIBUTE, type Box, type Mark } from "./marks";
+import { boxOf, elementFor, elementsFor, markedElementAt, markOf, markValue, parentMarked, parseMark, ATTRIBUTE, type Box, type Mark } from "./marks";
 import { MultiBar, type MoveTarget } from "./MultiBar";
 import { PropertyCard, type PropertyCardRequest } from "./PropertyCard";
 import { Tree, type TreeDocument } from "./Tree";
+import { createSaveQueue } from "./saveQueue";
+import { CodePanel } from "./CodePanel";
+import { Devices, DEVICE_FRAME } from "./Devices";
+import { useFluxClaude } from "./fluxClaude";
+import { ClaudeFloat } from "../studio/console/components/studio/claude-float/ClaudeFloat";
+import { ClaudePanel } from "../studio/console/components/studio/claude-panel/ClaudePanel";
 
 const COMPONENT_PREFIX = "component:";
+/** This editor is in a device of the Devices view (an iframe of the page), not on the page itself. */
+const IN_DEVICE = window.name === DEVICE_FRAME;
+/**
+ * Where a choice is kept for the tab: the editor in a device keeps its own
+ * (its selection, its undo history), but edits as the page's does.
+ */
+const keyFor = (key: string) => (IN_DEVICE && key !== "editing" ? "flux-editor:device:" : "flux-editor:") + key;
 const remembered = (key: string) => {
   try {
-    return sessionStorage.getItem("flux-editor:" + key);
+    return sessionStorage.getItem(keyFor(key));
   } catch {
     return null;
   }
 };
 const remember = (key: string, value: string | null) => {
   try {
-    if (value === null) sessionStorage.removeItem("flux-editor:" + key);
-    else sessionStorage.setItem("flux-editor:" + key, value);
+    if (value === null) sessionStorage.removeItem(keyFor(key));
+    else sessionStorage.setItem(keyFor(key), value);
   } catch {
     /* not remembered */
   }
@@ -68,6 +88,14 @@ interface Menu {
   request: CodeMenuRequest;
   only?: "add";
 }
+
+/** One saved edit, for Undo and Redo: the file as it was, and as the edit left it. */
+interface Step {
+  documentId: string;
+  before: string;
+  after: string;
+}
+const HISTORY_LIMIT = 100;
 
 /** A drag under way: the widget, and where it would go. */
 interface Drag {
@@ -82,47 +110,104 @@ export function App({ host }: { host: HTMLElement }) {
   const [project, setProject] = useState<ProjectState>();
   const [editing, setEditing] = useState(() => remembered("editing") === "1");
   const [hover, setHover] = useState<Box>();
+  // The widget hovered, for its outline's label.
+  const [hoverMark, setHoverMark] = useState<Mark>();
   // What's selected: one widget, or several in one file. The last is the one
   // a card or the menu is about.
   const [selection, setSelection] = useState<Mark[]>(() =>
     (remembered("selection") ?? "").split("|").map(parseMark).filter((mark): mark is Mark => !!mark),
   );
   const [boxes, setBoxes] = useState<(Box | undefined)[]>([]);
+  // A list item's other drawn copies, outlined too when it's "All"; and how
+  // many copies each selected widget has on screen.
+  const [copyBoxes, setCopyBoxes] = useState<Box[]>([]);
+  const [copies, setCopies] = useState<number[]>([]);
   const [menu, setMenu] = useState<Menu>();
   // Ctrl+right-click: the widget's properties, at the pointer.
   const [properties, setProperties] = useState<{ mark: Mark; x: number; y: number }>();
   // One property on its card, beside the widget.
   const [card, setCard] = useState<PropertyCardRequest>();
+  // Where the card opens: where the menu it came from was opened, else beside its widget.
+  const [cardAt, setCardAt] = useState<{ x: number; y: number }>();
   const [treeOpen, setTreeOpen] = useState(() => remembered("tree") === "1");
   const [themeOpen, setThemeOpen] = useState(false);
   // A widget outlined from elsewhere: a row of the tree, a Move to target.
   const [pointed, setPointed] = useState<Mark>();
   const [pointedBox, setPointedBox] = useState<Box>();
   const [drag, setDrag] = useState<Drag>();
+  // An image file dragged over the page: the Image it would replace, or why it can't.
+  const [fileDrop, setFileDrop] = useState<{ box?: Box; problem?: string }>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  // An edit saved, and the page not yet showing it (flux dev rebuilding,
+  // Vite reloading): the selection's outline pulses until it does.
+  const [pending, setPending] = useState(false);
+  // "Updating…" only for an update that's taking a while: most land in a
+  // fraction of a second, and a word flashing on each would be noise.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pending) return setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 250);
+    return () => clearTimeout(timer);
+  }, [pending]);
   const latest = useRef<ProjectState>();
   latest.current = project;
+  // The edits made here, newest last: Undo takes from undo, Redo from redo.
+  // Kept for the tab, as the selection is: a rebuild can reload the page.
+  const [history, setHistory] = useState<{ undo: Step[]; redo: Step[] }>(() => {
+    try {
+      const kept = JSON.parse(remembered("history") ?? "null");
+      if (kept && Array.isArray(kept.undo) && Array.isArray(kept.redo)) return kept;
+    } catch {
+      /* none kept */
+    }
+    return { undo: [], redo: [] };
+  });
+  const historyRef = useRef(history);
+  historyRef.current = history;
   const primary = selection.at(-1);
   const setSelected = (mark: Mark | undefined) => setSelection(mark ? [mark] : []);
 
+  // Each file's saves in order, edits made meanwhile saved together (saveQueue.ts).
+  const saves = useRef(createSaveQueue(saveSource)).current;
   const refresh = useCallback(() => {
     getProject()
       .then((next) => {
-        setProject(next);
+        // A file with edits still being saved keeps them: what's on disk is older.
+        const files = next.files.map((file) => {
+          const unsaved = saves.unsaved(file.documentId);
+          return unsaved === undefined ? file : { ...file, source: unsaved };
+        });
+        setProject({ ...next, files });
         setError("");
       })
       .catch((problem) => setError(problem instanceof Error ? problem.message : "flux dev isn't answering."));
   }, []);
+  // Told of each rebuild on the one connection to flux dev (a pending edit
+  // listens here: a connection of its own could open after the news).
+  const rebuiltListeners = useRef(new Set<() => void>());
   useEffect(() => {
     refresh();
-    return subscribe(refresh);
+    return subscribe(() => {
+      refresh();
+      rebuiltListeners.current.forEach((listener) => listener());
+    });
   }, [refresh]);
 
   useEffect(() => remember("editing", editing ? "1" : null), [editing]);
   useEffect(() => remember("tree", treeOpen ? "1" : null), [treeOpen]);
   useEffect(() => remember("selection", selection.length ? selection.map(markValue).join("|") : null), [selection]);
+  useEffect(() => {
+    // The newest steps that fit in about 2 MB (each holds its file twice).
+    let kept = history;
+    let text = JSON.stringify(kept);
+    while (text.length > 2_000_000 && kept.undo.length + kept.redo.length > 0) {
+      kept = kept.undo.length ? { ...kept, undo: kept.undo.slice(1) } : { ...kept, redo: kept.redo.slice(1) };
+      text = JSON.stringify(kept);
+    }
+    remember("history", kept.undo.length || kept.redo.length ? text : null);
+  }, [history]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 6000);
@@ -160,13 +245,13 @@ export function App({ host }: { host: HTMLElement }) {
    * Saves an edit made on documentId's source, then selects what it
    * selected (or `select`). A page's source first gets any import it now
    * needs (migrateImports): a widget reading the cart, a store or a menu
-   * brings its data with it.
+   * brings its data with it. Returns the source saved, or undefined.
    */
   const apply = useCallback(
-    (documentId: string, edit: SourceEdit, select?: Mark[]) => {
+    (documentId: string, edit: SourceEdit, select?: Mark[]): string | undefined => {
       const state = latest.current;
       const before = state?.files.find((f) => f.documentId === documentId)?.source;
-      if (!state || before === undefined) return;
+      if (!state || before === undefined) return undefined;
       let source = edit.source;
       if (state.pages.some((page) => page.id === documentId)) {
         try {
@@ -176,16 +261,29 @@ export function App({ host }: { host: HTMLElement }) {
         }
       }
       const shifted = source === edit.source ? edit : { source, selection: edit.selection };
-      // At once, here; the page follows when flux dev has rebuilt.
-      setProject({ ...state, files: state.files.map((f) => (f.documentId === documentId ? { ...f, source } : f)) });
+      // At once, here; the page follows when flux dev has rebuilt. (latest too,
+      // so an edit made before the next render is made on this one.)
+      const shown = { ...state, files: state.files.map((f) => (f.documentId === documentId ? { ...f, source } : f)) };
+      latest.current = shown;
+      setProject(shown);
+      // Undoable; a new edit ends what could be redone.
+      const step: Step = { documentId, before, after: source };
+      setHistory((current) => ({ undo: [...current.undo, step].slice(-HISTORY_LIMIT), redo: [] }));
       setSelection((current) => select ?? (() => {
         const kept = reselect(documentId, shifted, current.at(-1));
-        return kept ? [kept] : [];
+        // The same copy of a list's item as before the edit, or all of them.
+        const before = current.at(-1);
+        return kept ? [{ ...kept, instance: before?.instance, all: before?.all }] : [];
       })());
       setSaving(true);
-      saveSource(documentId, source, before)
+      setPending(true);
+      saves
+        .enqueue(documentId, source, before)
         .then(() => setError(""))
         .catch((problem) => {
+          setPending(false);
+          // Never saved: nothing to undo.
+          setHistory((current) => ({ ...current, undo: current.undo.filter((item) => item !== step) }));
           setError(
             problem instanceof Conflict
               ? "That file changed on disk while you were editing it. It's been reloaded: make the change again."
@@ -196,9 +294,56 @@ export function App({ host }: { host: HTMLElement }) {
           refresh();
         })
         .finally(() => setSaving(false));
+      return source;
     },
     [refresh],
   );
+
+  /**
+   * Undo (or Redo) the last edit: its file back as it was (or as the edit
+   * left it), saved like any edit. Only while the file is still what that
+   * edit left: changed since (in an editor, say), it's left alone and the
+   * step dropped, rather than lose that change.
+   */
+  function travel(direction: "undo" | "redo") {
+    const stack = historyRef.current[direction];
+    const step = stack.at(-1);
+    const state = latest.current;
+    if (!step || !state) return;
+    const current = state.files.find((f) => f.documentId === step.documentId)?.source;
+    const expected = direction === "undo" ? step.after : step.before;
+    const target = direction === "undo" ? step.before : step.after;
+    const rest = stack.slice(0, -1);
+    if (current !== expected) {
+      setHistory((history) => ({ ...history, [direction]: rest }));
+      setError(
+        `${fileOf(step.documentId)?.path ?? "That file"} has changed since that edit, so it wasn't ${direction === "undo" ? "undone" : "redone"}.`,
+      );
+      return;
+    }
+    // Whatever was selected or open may not be in the file any more.
+    setCard(undefined);
+    setMenu(undefined);
+    setProperties(undefined);
+    setSelection([]);
+    const shown = { ...state, files: state.files.map((f) => (f.documentId === step.documentId ? { ...f, source: target } : f)) };
+    latest.current = shown;
+    setProject(shown);
+    setHistory((history) =>
+      direction === "undo" ? { undo: rest, redo: [...history.redo, step] } : { undo: [...history.undo, step], redo: rest },
+    );
+    setSaving(true);
+    setPending(true);
+    saves
+      .enqueue(step.documentId, target, current)
+      .then(() => setError(""))
+      .catch((problem) => {
+        setPending(false);
+        setError(problem instanceof Error ? problem.message : `That couldn't be ${direction === "undo" ? "undone" : "redone"}.`);
+        refresh();
+      })
+      .finally(() => setSaving(false));
+  }
 
   // The selection's outlines follow the page as it reflows and rebuilds;
   // so does a widget outlined from the tree or a Move to list.
@@ -214,6 +359,18 @@ export function App({ host }: { host: HTMLElement }) {
         const element = elementFor(mark);
         return element ? boxOf(element) : undefined;
       }));
+      const others: Box[] = [];
+      const counts = selection.map((mark) => {
+        const drawn = elementsFor(mark);
+        if (mark.all)
+          drawn.forEach((element, index) => {
+            const box = index !== (mark.instance ?? 0) ? boxOf(element) : undefined;
+            if (box) others.push(box);
+          });
+        return drawn.length;
+      });
+      setCopyBoxes((current) => (JSON.stringify(current) === JSON.stringify(others) ? current : others));
+      setCopies((current) => (current.join() === counts.join() ? current : counts));
       const element = pointed && elementFor(pointed);
       setPointedBox(element ? boxOf(element) : undefined);
       frame = requestAnimationFrame(track);
@@ -221,6 +378,34 @@ export function App({ host }: { host: HTMLElement }) {
     track();
     return () => cancelAnimationFrame(frame);
   }, [selection, pointed]);
+
+  // Pending ends when the page shows the edit: after flux dev says it has
+  // rebuilt, the first change to the page (not the overlay) is Vite's
+  // reload. A build that fails changes nothing (its error shows instead),
+  // so it ends after a while regardless.
+  useEffect(() => {
+    if (!pending) return;
+    let observer: MutationObserver | undefined;
+    const done = () => {
+      observer?.disconnect();
+      requestAnimationFrame(() => setPending(false));
+    };
+    const rebuilt = () => {
+      if (observer) return;
+      observer = new MutationObserver((mutations) => {
+        if (mutations.some((mutation) => !host.contains(mutation.target) && mutation.target !== host)) done();
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    };
+    const listeners = rebuiltListeners.current;
+    listeners.add(rebuilt);
+    const fallback = setTimeout(done, 4000);
+    return () => {
+      listeners.delete(rebuilt);
+      observer?.disconnect();
+      clearTimeout(fallback);
+    };
+  }, [pending, host]);
 
   // Not until the project has loaded (nothing to check a widget against),
   // nor while the latest build failed (the page isn't what's on disk).
@@ -262,6 +447,189 @@ export function App({ host }: { host: HTMLElement }) {
     });
   }
 
+  /**
+   * The widget a widget is in: the nearest marked element around it on the
+   * page (which also leaves a component for the page using it), else, when
+   * it isn't drawn, the nearest call around it in its file that is.
+   */
+  function parentOf(mark: Mark): Mark | undefined {
+    let element = elementFor(mark);
+    while (element) {
+      element = parentMarked(element);
+      const around = element && markOf(element);
+      if (around && !same(around, mark)) return around;
+    }
+    const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+    const root = source !== undefined ? parseSource(source).root : undefined;
+    if (!root) return undefined;
+    const ancestors = callLocations(root)
+      .map(({ node }) => node)
+      .filter((node) => node !== root && node.from <= mark.from && mark.to <= node.to && !(node.from === mark.from && node.to === mark.to))
+      .sort((x, y) => x.to - x.from - (y.to - y.from))
+      .map((node) => ({ documentId: mark.documentId, from: node.from, to: node.to }));
+    return ancestors.find((item) => elementFor(item)) ?? ancestors[0];
+  }
+
+  /**
+   * The Image an image file dropped here would replace: the widget under
+   * the pointer, or one a couple of levels out (an Image in a tappable
+   * Box). Its src must be an address written in the file (or none): one
+   * read from data (item.image_url) is every item's, not this one's.
+   */
+  function imageAt(target: EventTarget | null): { mark: Mark; box?: Box; problem?: string } | undefined {
+    let element = markedElementAt(target);
+    for (let level = 0; element && level < 3; level++, element = parentMarked(element)) {
+      const mark = markOf(element);
+      const source = mark && latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+      const node = mark && source !== undefined ? locateCall(source, mark)?.node : undefined;
+      if (!mark || !node || node.name !== "Image") continue;
+      const src = node.args.src;
+      const plain = !src || (src.type === "literal" && typeof src.value === "string" && !src.segments?.some((part) => typeof part !== "string"));
+      return {
+        mark,
+        box: boxOf(element),
+        problem: plain ? undefined : `This image comes from ${source!.slice(src!.from, src!.to)}: change it in the data, or set its src to a file first.`,
+      };
+    }
+    return undefined;
+  }
+
+  /**
+   * Whether the widget at mark (drawn by element) is the one at around or
+   * inside it: written inside it in its file, or drawn inside it on the
+   * page (a component's widgets, inside the page widget that uses it).
+   */
+  function inside(mark: Mark, element: HTMLElement, around: Mark): boolean {
+    if (mark.documentId === around.documentId && mark.from >= around.from && mark.to <= around.to) return true;
+    const outer = elementFor(around);
+    return !!outer && outer.contains(element);
+  }
+
+  /** The Text a double-click is on: the widget under the pointer, or one level out. */
+  function textAt(target: EventTarget | null): { element: HTMLElement; mark: Mark } | undefined {
+    let element = markedElementAt(target);
+    for (let level = 0; element && level < 2; level++, element = parentMarked(element)) {
+      const mark = markOf(element);
+      const source = mark && latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+      if (mark && source !== undefined && locateCall(source, mark)?.node.name === "Text") return { element, mark };
+    }
+    return undefined;
+  }
+
+  /** An image file dropped on an Image: uploaded into public/uploads, and the Image's src set to it. */
+  function dropImage(mark: Mark, file: File) {
+    if (!confirmed(mark)) return;
+    // Selected first: its outline (and "Updating…") stay on it until the page shows the new image.
+    setSelected(mark);
+    setPending(true);
+    setNotice(`Uploading ${file.name}…`);
+    uploadImage(file)
+      .then(({ url }) => {
+        const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+        if (source === undefined) return;
+        apply(mark.documentId, setArgument(source, mark, "src", cdslString(url)));
+        setNotice(`${file.name} is this image now (${url}).`);
+      })
+      .catch((problem) => {
+        setPending(false);
+        fail(problem, "That image couldn't be uploaded.");
+      });
+  }
+
+  // --- Editing a Text in place ----------------------------------------------------
+  // Double-clicking a Text written as plain words makes its paragraph
+  // editable where it is: Enter (or clicking away) saves, Esc puts it back,
+  // Shift+Enter is a new line. React's own text node goes back in when it's
+  // done, holding the new words, so the page shows them at once and the
+  // rebuild's update to that node matches.
+  const textEdit = useRef<{ element: HTMLElement; mark: Mark; original: string; nodes: ChildNode[]; finish(save: boolean): void }>();
+
+  function editText(widget: HTMLElement, mark: Mark) {
+    const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+    const node = source !== undefined ? locateCall(source, mark)?.node : undefined;
+    if (!node || node.name !== "Text" || card || textEdit.current || !confirmed(mark)) return;
+    const child = node.args.child;
+    if (child && !(child.type === "literal" && typeof child.value === "string" && !child.segments?.some((part) => typeof part !== "string")))
+      return setNotice(`This text comes from ${source!.slice(child.from, child.to)}: change that, or its child property, instead.`);
+    const element = widget.querySelector<HTMLElement>(".studio-text");
+    if (!element) return;
+    setMenu(undefined);
+    setProperties(undefined);
+    setSelected(mark);
+    const original = element.textContent ?? "";
+    const nodes = [...element.childNodes];
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        finish(false);
+      }
+      // The page's shortcuts aren't for these keys.
+      event.stopPropagation();
+    };
+    const blur = () => finish(true);
+    const finish = (save: boolean) => {
+      if (textEdit.current?.element !== element) return;
+      textEdit.current = undefined;
+      element.removeEventListener("keydown", keys);
+      element.removeEventListener("blur", blur);
+      const words = element.innerText.replace(/\n$/, "");
+      element.removeAttribute("contenteditable");
+      delete element.dataset.fluxTextEditing;
+      // React's own text node back, with the words it had (typing changed
+      // it in place); the new ones go in only once they're saved.
+      const text = nodes.length === 1 && nodes[0].nodeType === Node.TEXT_NODE ? nodes[0] : undefined;
+      if (text) text.nodeValue = original;
+      element.replaceChildren(...nodes);
+      window.getSelection()?.removeAllRanges();
+      if (!save || words === original) return;
+      if (!words.trim()) return setNotice("A text can't be empty: delete the widget instead.");
+      if (text) text.nodeValue = words;
+      const now = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+      if (now === undefined) return;
+      try {
+        apply(mark.documentId, setArgument(now, mark, "child", cdslString(words)));
+      } catch (problem) {
+        if (text) text.nodeValue = original;
+        fail(problem, "That text couldn't be saved.");
+      }
+    };
+    textEdit.current = { element, mark, original, nodes, finish };
+    element.dataset.fluxTextEditing = "";
+    element.setAttribute("contenteditable", "plaintext-only");
+    element.addEventListener("keydown", keys);
+    element.addEventListener("blur", blur);
+    element.focus();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const picked = window.getSelection();
+    picked?.removeAllRanges();
+    picked?.addRange(range);
+  }
+
+  /** Whether an event happened in the text being edited in place. */
+  const inTextEdit = (event: Event) => !!textEdit.current && event.composedPath().includes(textEdit.current.element);
+
+  /** Alt+click: the selected widget's parent, selected in its place. */
+  function selectParent() {
+    if (!primary) return;
+    const parent = parentOf(primary);
+    if (!parent) return setNotice("This is the outermost widget on the page.");
+    select(parent, false);
+    elementFor(parent)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  /** The menu (or, with properties, the properties) for a widget, at the pointer. */
+  function menuFor(mark: Mark, x: number, y: number, properties: boolean) {
+    if (card || !confirmed(mark)) return;
+    setMenu(undefined);
+    setProperties(undefined);
+    if (properties) setProperties({ mark, x, y });
+    else openMenu(mark, x, y);
+  }
+
   // --- Dragging a selected widget -------------------------------------------------
   const pressed = useRef<{ mark: Mark; x: number; y: number } | undefined>(undefined);
   const swallowClick = useRef(false);
@@ -270,7 +638,7 @@ export function App({ host }: { host: HTMLElement }) {
 
   /** Where a widget dragged over `element` would go: before, after or inside it. */
   function dropAt(element: HTMLElement, x: number, y: number, dragged: Mark): Drag["target"] {
-    const mark = parseMark(element.getAttribute(ATTRIBUTE));
+    const mark = markOf(element);
     if (!mark || mark.documentId !== dragged.documentId) return undefined;
     // Not onto itself, nor into itself.
     if (mark.from >= dragged.from && mark.to <= dragged.to) return undefined;
@@ -317,15 +685,20 @@ export function App({ host }: { host: HTMLElement }) {
     const ours = (event: Event) => event.composedPath().includes(host);
     const active = () => editing && !pausedNow();
     const onMove = (event: MouseEvent) => {
-      if (!active() || ours(event)) return setHover(undefined);
+      if (!active() || ours(event)) {
+        setHoverMark(undefined);
+        return setHover(undefined);
+      }
       const element = markedElementAt(event.target);
       setHover(element ? boxOf(element) : undefined);
+      setHoverMark(element ? markOf(element) : undefined);
     };
     const onDown = (event: PointerEvent) => {
       pressed.current = undefined;
+      if (inTextEdit(event)) return;
       if (!active() || ours(event) || card || event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
       const element = markedElementAt(event.target);
-      const mark = element && parseMark(element.getAttribute(ATTRIBUTE));
+      const mark = element && markOf(element);
       // Only a widget already selected drags: a click on another selects it.
       if (mark && selection.some((item) => same(item, mark))) pressed.current = { mark, x: event.clientX, y: event.clientY };
     };
@@ -362,34 +735,48 @@ export function App({ host }: { host: HTMLElement }) {
         event.stopPropagation();
         return;
       }
-      if (!active() || ours(event)) return;
+      // In the text being edited: placing the caret, not selecting.
+      if (!active() || ours(event) || inTextEdit(event)) return;
       const element = markedElementAt(event.target);
+      // Alt+click: the selected widget's parent, wherever the click is.
+      if (event.altKey && primary) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!card) selectParent();
+        return;
+      }
       if (!element) return;
       event.preventDefault();
       event.stopPropagation();
       // A card is open: Done or Cancel first, so its changes aren't lost.
       if (card) return;
-      // Alt-click: the widget it's in.
+      // Alt+click with nothing selected: the widget the click is in.
       const target = event.altKey ? parentMarked(element) ?? element : element;
-      const mark = parseMark(target.getAttribute(ATTRIBUTE));
+      const mark = markOf(target);
       if (mark) select(mark, event.shiftKey || event.ctrlKey || event.metaKey);
     };
     const onMenu = (event: MouseEvent) => {
-      if (!active() || ours(event)) return;
+      // In the text being edited: the browser's own menu (paste, spelling).
+      if (!active() || ours(event) || inTextEdit(event)) return;
+      // On the selected widget or anything inside it: its menu, the
+      // selection as it is. On any other widget: that one, selected first.
+      // Nowhere in particular: the selected widget's.
       const element = markedElementAt(event.target);
-      const mark = element && parseMark(element.getAttribute(ATTRIBUTE));
+      const under = element && markOf(element);
+      let mark = primary;
+      if (under && !(primary && inside(under, element!, primary)) && !card && confirmed(under)) {
+        setSelected(under);
+        mark = under;
+      }
       if (!mark) return;
       event.preventDefault();
       event.stopPropagation();
-      if (card || !confirmed(mark)) return;
-      setSelected(mark);
-      setMenu(undefined);
-      setProperties(undefined);
       // Ctrl (Cmd on a Mac) + right-click: just its properties.
-      if (event.ctrlKey || event.metaKey) setProperties({ mark, x: event.clientX, y: event.clientY });
-      else openMenu(mark, event.clientX, event.clientY);
+      menuFor(mark, event.clientX, event.clientY, event.ctrlKey || event.metaKey);
     };
     const onKey = (event: KeyboardEvent) => {
+      // The text being edited has its keys (Enter, Esc) to itself.
+      if (textEdit.current) return;
       const path = event.composedPath();
       const typing = path.some((node) => node instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName) || node.isContentEditable));
       if (event.key === "Escape") {
@@ -403,9 +790,23 @@ export function App({ host }: { host: HTMLElement }) {
         else setSelection([]);
         return;
       }
+      // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes (Cmd on a Mac); a
+      // field being typed in keeps its own.
+      if (!typing && (event.ctrlKey || event.metaKey) && !event.altKey && editing && !card && !themeOpen) {
+        const key = event.key.toLowerCase();
+        if (key === "z" || key === "y") {
+          event.preventDefault();
+          event.stopPropagation();
+          travel(key === "y" || event.shiftKey ? "redo" : "undo");
+          return;
+        }
+      }
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === "e" || event.key === "E") setEditing((on) => !on);
       else if (event.key === "t" || event.key === "T") setTreeOpen((on) => !on);
+      else if (event.key === "c" || event.key === "C") toggleCode();
+      else if (event.key === "k" || event.key === "K") setClaudeOpen((on) => !on);
+      else if ((event.key === "d" || event.key === "D") && !IN_DEVICE) setDevicesOpen((on) => !on);
       else if ((event.key === "Delete" || event.key === "Backspace") && active() && selection.length && !card && !ours(event)) {
         event.preventDefault();
         deleteSelection();
@@ -418,6 +819,46 @@ export function App({ host }: { host: HTMLElement }) {
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("click", onClick, true);
     window.addEventListener("contextmenu", onMenu, true);
+    // An image file dragged in from the desktop: over an Image, dropped
+    // there to replace it. Anywhere else a drop does nothing (the browser
+    // would open the file in place of the page).
+    const files = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
+    const onDragOver = (event: DragEvent) => {
+      if (!active() || ours(event) || !files(event)) return;
+      event.preventDefault();
+      const target = card ? undefined : imageAt(event.target);
+      event.dataTransfer!.dropEffect = target && !target.problem ? "copy" : "none";
+      setFileDrop(target ? { box: target.box, problem: target.problem } : { problem: "Drop an image file on an image to replace it." });
+    };
+    const onDragLeave = (event: DragEvent) => {
+      // Left the window (not just one element for another).
+      if (!event.relatedTarget) setFileDrop(undefined);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!active() || ours(event) || !files(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setFileDrop(undefined);
+      const file = [...(event.dataTransfer?.files ?? [])].find((item) => item.type.startsWith("image/"));
+      const target = card ? undefined : imageAt(event.target);
+      if (!file) return setNotice("Only an image file can replace an image.");
+      if (!target) return setNotice("Drop an image file on an image to replace it.");
+      if (target.problem) return setNotice(target.problem);
+      dropImage(target.mark, file);
+    };
+    // Double-clicking a Text edits its words where they are.
+    const onDouble = (event: MouseEvent) => {
+      if (!active() || ours(event) || inTextEdit(event) || card) return;
+      const text = textAt(event.target);
+      if (!text) return;
+      event.preventDefault();
+      event.stopPropagation();
+      editText(text.element, text.mark);
+    };
+    window.addEventListener("dblclick", onDouble, true);
+    window.addEventListener("dragover", onDragOver, true);
+    window.addEventListener("dragleave", onDragLeave, true);
+    window.addEventListener("drop", onDrop, true);
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("mousemove", onMove, true);
@@ -426,9 +867,33 @@ export function App({ host }: { host: HTMLElement }) {
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("click", onClick, true);
       window.removeEventListener("contextmenu", onMenu, true);
+      window.removeEventListener("dblclick", onDouble, true);
+      window.removeEventListener("dragover", onDragOver, true);
+      window.removeEventListener("dragleave", onDragLeave, true);
+      window.removeEventListener("drop", onDrop, true);
       window.removeEventListener("keydown", onKey, true);
     };
   }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Editing, the page's text can't be selected (a click or a drag picks a
+  // widget, not words), but for a Text being edited in place.
+  const failingNow = (project?.failing.length ?? 0) > 0;
+  useEffect(() => {
+    if (!editing || failingNow) return;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "* { -webkit-user-select: none !important; user-select: none !important; }" +
+        " [data-flux-text-editing] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; outline: none; caret-color: currentColor; }",
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    return () => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+    };
+  }, [editing, failingNow]);
+  // Editing turned off with a Text open: its words are kept.
+  useEffect(() => {
+    if (!editing) textEdit.current?.finish(true);
+  }, [editing]);
 
   // No text selected, and the hand that drags, while a drag is under way.
   useEffect(() => {
@@ -477,16 +942,49 @@ export function App({ host }: { host: HTMLElement }) {
     });
   }
 
-  /** Opens a property's card for the widget at mark: to add it, or to edit it. */
-  function openCard(mark: Mark, name: string, adding: boolean) {
+  /**
+   * Opens a property's card for the widget at mark: to add it, or to edit
+   * it. At a point (where the menu it was chosen from was opened), else
+   * beside the widget.
+   */
+  function openCard(mark: Mark, name: string, adding: boolean, at?: { x: number; y: number }) {
     setMenu(undefined);
     setProperties(undefined);
     setSelected(mark);
+    setCardAt(at);
     setCard({ documentId: mark.documentId, from: mark.from, to: mark.to, name, adding });
   }
 
-  /** The widget's properties as a dropdown: those set, then the ones it can still have. */
-  function propertyItems(mark: Mark): MenuItem[] {
+  // A card whose widget isn't in its file any more (deleted, or replaced by
+  // an undo) has nothing to edit: it closes.
+  useEffect(() => {
+    if (!card) return;
+    const source = sources[card.documentId];
+    let there = false;
+    try {
+      there = source !== undefined && !!locateCall(source, card);
+    } catch {
+      there = false;
+    }
+    if (!there) setCard(undefined);
+  }, [sources, card]);
+
+  /** What an outline says it is: the widget ("Text · Contact us"), and the component it's in. */
+  function markLabel(mark: Mark): string {
+    const source = sources[mark.documentId];
+    let node;
+    try {
+      node = source !== undefined ? locateCall(source, mark)?.node : undefined;
+    } catch {
+      node = undefined;
+    }
+    if (!node) return labelOf(mark.documentId);
+    const own = currentComponent(mark.documentId);
+    return own && node.name !== own ? `${nodeLabel(node)} · in ${own}` : nodeLabel(node);
+  }
+
+  /** The widget's properties as one searchable list: those set, then the ones it can still have. */
+  function propertyItems(mark: Mark, at?: { x: number; y: number }): MenuItem[] {
     const source = sources[mark.documentId];
     const node = source !== undefined ? locateCall(source, mark)?.node : undefined;
     if (!node || source === undefined) return [{ label: "This widget isn't in its file any more", disabled: true }];
@@ -497,23 +995,20 @@ export function App({ host }: { host: HTMLElement }) {
       return text.length > 26 ? text.slice(0, 25) + "…" : text;
     };
     const items: MenuItem[] = set.map((row, index) => ({
-      section: index === 0 ? node.name : undefined,
+      section: index === 0 ? `${node.name} · set` : undefined,
       label: row.name,
       hint: written(row.name),
-      onSelect: () => openCard(mark, row.name, false),
+      onSelect: () => openCard(mark, row.name, false, at),
     }));
-    if (!set.length) items.push({ section: node.name, label: "Nothing set yet", disabled: true });
-    if (available.length)
-      items.push({
-        section: "",
-        label: "Add property",
-        hint: available.length + " available",
-        children: available.map((item) => ({
-          label: item.name,
-          hint: item.required ? "required" : item.type,
-          onSelect: () => openCard(mark, item.name, true),
-        })),
-      });
+    items.push(
+      ...available.map((item, index) => ({
+        section: index === 0 ? (set.length ? "Add" : `${node.name} · add`) : undefined,
+        label: item.name,
+        hint: item.required ? "required" : item.type,
+        onSelect: () => openCard(mark, item.name, true, at),
+      })),
+    );
+    if (!items.length) items.push({ section: node.name, label: "It takes no properties", disabled: true });
     return items;
   }
 
@@ -576,6 +1071,15 @@ export function App({ host }: { host: HTMLElement }) {
     }));
   }, [multi, selectionDoc, sources, selection, components]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The selection's boxes as last seen on the page. While an edit is
+  // pending, the page still carries the old build's marks, so the edited
+  // widget can't be found until the new one arrives: it's outlined (and
+  // "Updating…" shown) where it last was.
+  const lastBoxes = useRef<(Box | undefined)[]>([]);
+  if (boxes.some(Boolean)) lastBoxes.current = boxes;
+  else if (!pending) lastBoxes.current = [];
+  const shownBoxes = pending && !boxes.some(Boolean) ? lastBoxes.current : boxes;
+
   const selectionBox = useMemo<Box | undefined>(() => {
     const present = boxes.filter((box): box is Box => !!box);
     if (!present.length) return undefined;
@@ -594,7 +1098,7 @@ export function App({ host }: { host: HTMLElement }) {
     const read = () => {
       const seen: string[] = [];
       document.querySelectorAll(`[${ATTRIBUTE}]`).forEach((element) => {
-        const mark = parseMark(element.getAttribute(ATTRIBUTE));
+        const mark = markOf(element);
         if (mark && !seen.includes(mark.documentId)) seen.push(mark.documentId);
       });
       setOnScreen((current) => (current.join("|") === seen.join("|") ? current : seen));
@@ -611,13 +1115,56 @@ export function App({ host }: { host: HTMLElement }) {
     [onScreen, sources], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  // --- The code, and Claude --------------------------------------------------------
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeDocument, setCodeDocument] = useState<string>();
+  const [codeReveal, setCodeReveal] = useState<{ from: number; to: number; nonce: number }>();
+  const [claudeOpen, setClaudeOpen] = useState(false);
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const codeCursor = useRef<{ path: string; line: number }>();
+  /** The file the page on screen is drawn from: its first page's. */
+  const pageOnScreen = () => {
+    for (const element of document.querySelectorAll(`[${ATTRIBUTE}]`)) {
+      const mark = markOf(element);
+      if (mark && project?.pages.some((page) => page.id === mark.documentId)) return mark.documentId;
+    }
+    return project?.pages[0]?.id ?? project?.files[0]?.documentId;
+  };
+  function toggleCode() {
+    setCodeOpen((on) => {
+      if (!on) setCodeDocument(selection[0]?.documentId ?? pageOnScreen());
+      return !on;
+    });
+  }
+  // A widget selected while the code is open: its file, and it in view.
+  useEffect(() => {
+    const picked = selection[0];
+    if (!codeOpen || !picked) return;
+    setCodeDocument(picked.documentId);
+    setCodeReveal({ from: picked.from, to: picked.to, nonce: Date.now() });
+  }, [codeOpen, selection]);
+  /** What the person is looking at, for Claude: the code's cursor, else the selected widget, else the page. */
+  const lookingAt = () => {
+    if (codeOpen && codeCursor.current) return `The person has ${codeCursor.current.path} open, at line ${codeCursor.current.line}.`;
+    const picked = selection[0];
+    const file = picked && fileOf(picked.documentId);
+    if (picked && file) {
+      const line = file.source.slice(0, picked.from).split("\n").length;
+      return `The person has selected a widget in ${file.path}, at line ${line}.`;
+    }
+    const page = pageOnScreen();
+    const shown = page ? fileOf(page) : undefined;
+    return shown ? `The page on screen is ${shown.path} (${location.pathname}).` : undefined;
+  };
+  const claudeMode = useFluxClaude(project, lookingAt);
+
   // --- Data lists -------------------------------------------------------------------
   /** The page a data list goes on: the selection's, else the page on screen. */
   const dataPage = (): string | undefined => {
     if (primary && isPage(primary.documentId)) return primary.documentId;
     const seen = new Set<string>();
     document.querySelectorAll(`[${ATTRIBUTE}]`).forEach((element) => {
-      const mark = parseMark(element.getAttribute(ATTRIBUTE));
+      const mark = markOf(element);
       if (mark) seen.add(mark.documentId);
     });
     return [...seen].find(isPage);
@@ -687,14 +1234,63 @@ export function App({ host }: { host: HTMLElement }) {
   const failing = project?.failing ?? [];
   const paused = failing.length > 0;
 
+  // The Devices view: the page on one device, with its own editor inside
+  // it; this one steps back until it's closed.
+  if (devicesOpen)
+    return (
+      <div className="studio-root flux-overlay">
+        <Devices onClose={() => setDevicesOpen(false)} />
+      </div>
+    );
   return (
     <div className="studio-root flux-overlay" data-editing={editing || undefined}>
-      {editing && !paused && !themeOpen && hover && !drag && <div className="flux-box is-hover" style={boxStyle(hover)} />}
+      {editing && !paused && !themeOpen && hover && !drag && (
+        <div className="flux-box is-hover" style={boxStyle(hover)}>
+          {hoverMark && !selection.some((mark) => sameMark(mark, hoverMark)) && <BoxLabel box={hover} text={markLabel(hoverMark)} />}
+        </div>
+      )}
       {editing &&
         !paused &&
         !themeOpen &&
-        boxes.map((box, index) => box && <div key={index} className={"flux-box is-selected" + (multi ? " is-multi" : "")} style={boxStyle(box)} />)}
+        shownBoxes.map(
+          (box, index) =>
+            box && (
+              <div key={index} className={"flux-box is-selected" + (multi ? " is-multi" : "") + (pending ? " is-pending" : "")} style={boxStyle(box)}>
+                {selection[index] && (
+                  <BoxLabel
+                    box={box}
+                    text={markLabel(selection[index])}
+                    selected
+                    copies={copies[index] ?? 1}
+                    mark={selection[index]}
+                    onCopies={(all) =>
+                      setSelection((current) => current.map((mark, at) => (at === index ? { ...mark, all } : mark)))
+                    }
+                  />
+                )}
+              </div>
+            ),
+        )}
+      {editing &&
+        !paused &&
+        !themeOpen &&
+        copyBoxes.map((box, index) => <div key={"copy" + index} className="flux-box is-selected is-copy" style={boxStyle(box)} />)}
       {pointedBox && <div className="flux-box is-pointed" style={boxStyle(pointedBox)} />}
+      {editing && !paused && fileDrop?.box && (
+        <div className={"flux-box is-file-drop" + (fileDrop.problem ? " is-refused" : "")} style={boxStyle(fileDrop.box)}>
+          <span className="flux-file-drop-label">{fileDrop.problem ? "Can't replace this one" : "Drop to replace this image"}</span>
+        </div>
+      )}
+      {editing && !paused && fileDrop && (fileDrop.problem || !fileDrop.box) && (
+        <p className="flux-notice flux-file-drop-hint" role="status">
+          {fileDrop.problem}
+        </p>
+      )}
+      {editing && !paused && pending && slow && (
+        <span className="flux-updating" role="status" style={updatingStyle(shownBoxes.at(-1))}>
+          Updating…
+        </span>
+      )}
       {drag?.target && <div className={`flux-drop is-${drag.target.placement}${drag.target.horizontal ? " is-horizontal" : ""}`} style={dropStyle(drag.target)} />}
       {drag && (
         <div className="flux-drag-label" style={{ left: drag.x + 14, top: drag.y + 14 }}>
@@ -736,6 +1332,7 @@ export function App({ host }: { host: HTMLElement }) {
           source={sources[card.documentId]}
           file={fileOf(card.documentId)?.path ?? ""}
           box={boxes.at(-1)}
+          point={cardAt}
           components={components}
           currentComponent={currentComponent(card.documentId)}
           config={project?.config}
@@ -754,7 +1351,7 @@ export function App({ host }: { host: HTMLElement }) {
           searchable
           x={properties.x}
           y={properties.y}
-          items={propertyItems(properties.mark)}
+          items={propertyItems(properties.mark, { x: properties.x, y: properties.y })}
           onClose={() => setTimeout(() => setProperties((open) => (open === properties ? undefined : open)))}
         />
       )}
@@ -773,12 +1370,22 @@ export function App({ host }: { host: HTMLElement }) {
             throw new Error("Add components as files in components/: flux dev doesn't import Studio's library yet.");
           }}
           readOnly={false}
-          onEdit={(edit) => apply(menu.mark.documentId, edit)}
+          onEdit={(edit) => {
+            const documentId = menu.mark.documentId;
+            const before = sources[documentId];
+            const saved = apply(documentId, edit);
+            if (saved === undefined || before === undefined) return;
+            // An If or For each just added (or wrapped around the widget)
+            // starts on a stand-in: its condition or list opens on its card.
+            // Imports the save added sit above the edit: past them.
+            const started = startedLogic(before, saved, edit.selection.from + saved.length - edit.source.length);
+            if (started) openCard({ documentId, from: started.from, to: started.to }, started.property, false, { x: menu.request.x, y: menu.request.y });
+          }}
           onError={setError}
           config={project?.config}
           onClose={() => setMenu(undefined)}
           only={menu.only}
-          onProperty={(name, adding) => openCard(menu.mark, name, adding)}
+          onProperty={(name, adding) => openCard(menu.mark, name, adding, { x: menu.request.x, y: menu.request.y })}
         />
       )}
 
@@ -792,6 +1399,14 @@ export function App({ host }: { host: HTMLElement }) {
             if (!editing) setEditing(true);
             select(mark, add);
             elementFor(mark)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          }}
+          onMenu={(mark, x, y, properties) => {
+            // A row's widget may draw nothing to point at (an empty Box):
+            // its menu is here. The row is selected, as its menu is about it.
+            if (!editing) setEditing(true);
+            if (card || paused) return;
+            if (!selection.some((item) => same(item, mark))) select(mark, false);
+            menuFor(mark, x, y, properties);
           }}
           onClose={() => {
             setTreeOpen(false);
@@ -828,9 +1443,39 @@ export function App({ host }: { host: HTMLElement }) {
         </div>
       )}
 
+      {codeOpen && project && codeDocument && (
+        <CodePanel
+          project={project}
+          components={components}
+          documentId={codeDocument}
+          reveal={codeReveal}
+          onDocument={(documentId) => {
+            setCodeDocument(documentId);
+            setCodeReveal(undefined);
+          }}
+          onCursor={(where) => (codeCursor.current = where)}
+          onClose={() => setCodeOpen(false)}
+        />
+      )}
+      {claudeOpen && (
+        <ClaudeFloat>
+          <ClaudePanel
+            mode={claudeMode}
+            onClose={() => setClaudeOpen(false)}
+            intro="Ask Claude to change this project. It edits the files here, flux check runs after each edit, and the page rebuilds as it goes."
+            suggestions={["Add a contact page with a form", "Make the header sticky on scroll", "Explain how this page gets its data"]}
+          />
+        </ClaudeFloat>
+      )}
       <Launcher
+        codeOpen={codeOpen}
+        claudeOpen={claudeOpen}
+        onToggleCode={toggleCode}
+        onToggleClaude={() => setClaudeOpen((on) => !on)}
+        devicesOpen={devicesOpen}
+        onToggleDevices={IN_DEVICE ? undefined : () => setDevicesOpen((on) => !on)}
         editing={editing}
-        status={paused ? "Paused: fix the error above" : saving ? "Saving…" : multi ? `${selection.length} selected` : undefined}
+        status={paused ? "Paused: fix the error above" : multi ? `${selection.length} selected` : undefined}
         treeOpen={treeOpen}
         canAddData={project ? undefined : "Loading the project…"}
         onToggleEditing={() => {
@@ -840,6 +1485,9 @@ export function App({ host }: { host: HTMLElement }) {
         onToggleTree={() => setTreeOpen((on) => !on)}
         onOpenTheme={() => setThemeOpen(true)}
         onAddData={addDataList}
+        history={editing && !paused ? { canUndo: history.undo.length > 0, canRedo: history.redo.length > 0 } : undefined}
+        onUndo={() => travel("undo")}
+        onRedo={() => travel("redo")}
       />
 
       {notice && !error && (
@@ -887,8 +1535,115 @@ function reselect(documentId: string, edit: SourceEdit, current: Mark | undefine
   }
 }
 
+/**
+ * An If or For each on the value it starts with (Add widget → Logic, Wrap
+ * with → Logic): If(condition: true…), ForEach(items: []…) or its three
+ * sample values: one that wasn't in the file before the edit (compared as
+ * written, spacing aside, since a save can reformat the file), else, of
+ * several, the one nearest where the edit left the cursor; with the
+ * property to set.
+ */
+function startedLogic(before: string, after: string, near: number): { from: number; to: number; property: "condition" | "items" } | undefined {
+  const starts = (source: string): { from: number; to: number; property: "condition" | "items"; text: string }[] => {
+    try {
+      const root = parseSource(source).root;
+      if (!root) return [];
+      return callLocations(root).flatMap(({ node }) => {
+        const property = node.name === "If" ? "condition" : node.name === "ForEach" ? "items" : undefined;
+        const arg = property && node.args[property];
+        if (!property || !arg) return [];
+        const text = source.slice(arg.from, arg.to).replace(/\s+/g, "");
+        const stub = property === "condition" ? text === "true" : text === "[]" || text === '["First","Second","Third"]';
+        const written = source.slice(node.from, node.to).replace(/\s+/g, "").replace(/,(?=[)\]])/g, "");
+        return stub ? [{ from: node.from, to: node.to, property: property as "condition" | "items", text: written }] : [];
+      });
+    } catch {
+      return [];
+    }
+  };
+  // Only an edit that added one (Add widget or Wrap with): a delete or a
+  // change inside one leaves as many or fewer, though one may read
+  // differently now.
+  const earlierStarts = starts(before);
+  if (starts(after).length <= earlierStarts.length) return undefined;
+  // The ones already there, each matched once.
+  const earlier = earlierStarts.map((item) => item.text);
+  const added = starts(after).filter((item) => {
+    const index = earlier.indexOf(item.text);
+    if (index < 0) return true;
+    earlier.splice(index, 1);
+    return false;
+  });
+  if (!added.length) return undefined;
+  const distance = (node: { from: number; to: number }) => (near >= node.from && near <= node.to ? 0 : Math.min(Math.abs(near - node.from), Math.abs(near - node.to)));
+  const found = added.sort((a, b) => distance(a) - distance(b))[0];
+  return { from: found.from, to: found.to, property: found.property };
+}
+
+/**
+ * Where "Updating…" sits: on the edited widget's top edge (just inside it
+ * when that edge is at the top of the window), else at the top of the window.
+ */
+function updatingStyle(box: Box | undefined) {
+  if (!box) return { top: 12, left: "50%", transform: "translateX(-50%)" };
+  const top = box.top > 30 ? box.top - 26 : Math.max(4, box.top + 4);
+  return { top, left: Math.max(4, Math.min(box.left, window.innerWidth - 110)) };
+}
+
 function boxStyle(box: Box) {
   return { top: box.top - 2, left: box.left - 2, width: box.width + 4, height: box.height + 4 };
+}
+
+function sameMark(a: Mark, b: Mark) {
+  return a.documentId === b.documentId && a.from === b.from && a.to === b.to;
+}
+
+/**
+ * An outline's label: what the widget is, above it, or inside its top when
+ * the page's top is in the way. A widget drawn more than once (a list's
+ * item) says which copy is picked, and offers all of them, or just this one.
+ */
+function BoxLabel({
+  box,
+  text,
+  selected,
+  copies = 1,
+  mark,
+  onCopies,
+}: {
+  box: Box;
+  text: string;
+  selected?: boolean;
+  copies?: number;
+  mark?: Mark;
+  onCopies?: (all: boolean) => void;
+}) {
+  const inside = box.top < 22;
+  const several = selected && copies > 1 && mark && onCopies;
+  return (
+    <span className={"flux-box-label" + (selected ? " is-selected" : "") + (inside ? " is-inside" : "") + (several ? " has-copies" : "")}>
+      <span aria-hidden="true">{text}</span>
+      {several && (
+        <>
+          <span className="flux-box-copies" aria-hidden="true">
+            {mark.all ? `all ${copies}` : `${(mark.instance ?? 0) + 1} of ${copies}`}
+          </span>
+          <button
+            type="button"
+            className="flux-box-copies-toggle"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onCopies(!mark.all);
+            }}
+            title={mark.all ? "Outline only the one you picked" : "Outline every copy of this list's item"}
+          >
+            {mark.all ? "Just this one" : `All ${copies}`}
+          </button>
+        </>
+      )}
+    </span>
+  );
 }
 
 /** Where a dragged widget would land: a line on the target's edge, or around it for inside. */

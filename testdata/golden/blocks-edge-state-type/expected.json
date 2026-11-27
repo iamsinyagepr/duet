@@ -13,7 +13,7 @@
   {
    "code": "syntax",
    "severity": "error",
-   "message": "State entries are name: String(…), Number(…), Bool(…).",
+   "message": "State entries are name: String(…), Number(…), Bool(…), List(…), Record(…).",
    "from": 91,
    "to": 105,
    "documentId": ""

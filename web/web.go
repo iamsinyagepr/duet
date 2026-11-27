@@ -46,12 +46,25 @@ type Input struct {
 	EntryPageID      string
 	ComponentSources *js.Object[string]
 	Config           *js.JSON
+	// LibSource is lib.flx: a Let(...) block every page and component can read.
+	LibSource string
+	// Custom is the project's own widgets' React code (custom/<Name>.tsx), by
+	// name; Packages what they need, from npm.
+	Custom   map[string]string
+	Packages map[string]string
+	// Messages are what t("key") says in each language (JSON); Language the
+	// project's own ("en" without one).
+	Messages json.RawMessage
+	Language string
 	// APIURL is the tenant API; StoreID pins a single-store site to its store.
 	APIURL  string
 	StoreID string
 	// Site is the business's website settings (repository.WebMeta, as JSON):
 	// its head, canonical address and structured data.
 	Site json.RawMessage
+	// Auth is the project's own sign-in (flux.json's providers.auth), in
+	// place of the shop's; nil without one.
+	Auth *Account
 
 	// Marks wraps each widget in an element saying where it's written,
 	// <span data-flx="<document>:<from>:<to>" style="display: contents">,
@@ -109,7 +122,8 @@ func Compile(in Input) Result {
 		source, _ := in.ComponentSources.Get(name)
 		sources = append(sources, cdsl.Source{Name: name, Source: source})
 	}
-	analyses, entries := cdsl.AnalyzeComponents(sources, customTokens)
+	lib := cdsl.AnalyzeLib(in.LibSource)
+	analyses, entries := cdsl.AnalyzeComponents(sources, customTokens, lib)
 
 	var definitions []*definition
 	components := map[string]*definition{}
@@ -135,7 +149,7 @@ func Compile(in Input) Result {
 			file += "-" + js.NumberString(float64(index+1))
 		}
 		files[file] = true
-		analysis := cdsl.AnalyzeSource(page.Source, cdsl.Context{Components: entries, CustomTokens: customTokens,
+		analysis := cdsl.AnalyzeSource(page.Source, cdsl.Context{Components: entries, CustomTokens: customTokens, Lib: lib,
 			Data: pagedata.ImportScope(page.Data)})
 		d := &definition{documentID: page.ID, name: "StudioPage" + js.NumberString(float64(index+1)) + class.String(),
 			file: "src/pages/" + file + ".tsx", analysis: analysis}
@@ -165,24 +179,55 @@ func Compile(in Input) Result {
 	}
 	sourceFiles := map[string]string{}
 	dependencies := map[*definition][]*definition{}
+	// Each document's output, kept from the last compile unless what it's
+	// made from changed (emitcache.go).
+	shared := sharedKey(&in).Sum(nil)
+	byID := map[string]*definition{}
+	sourceOf := map[*definition]string{}
+	for _, d := range definitions {
+		byID[d.documentID] = d
+	}
+	for name, d := range components {
+		sourceOf[d], _ = in.ComponentSources.Get(name)
+	}
+	for _, page := range in.Pages {
+		if d := pages[page.ID]; d != nil {
+			sourceOf[d] = page.Source
+		}
+	}
 	for _, d := range definitions {
 		if failed[d] {
 			continue
 		}
-		e := newEmitter(&in, d, components)
-		source, failure := e.tryEmit()
-		if failure != nil {
+		out := emitCached(emitKey(shared, d, sourceOf[d]), func() emitted {
+			e := newEmitter(&in, d, components)
+			source, failure := e.tryEmit()
+			if failure != nil {
+				return emitted{failed: true, failure: emittedWarning{failure.message, failure.node.From, failure.node.To}}
+			}
+			result := emitted{source: source}
+			for _, w := range e.warnings {
+				result.warnings = append(result.warnings, emittedWarning{w.message, w.node.From, w.node.To})
+			}
+			for _, dep := range e.deps {
+				result.deps = append(result.deps, dep.documentID)
+			}
+			return result
+		})
+		if out.failed {
 			failed[d] = true
 			result.Diagnostics = append(result.Diagnostics, dart.Diagnostic{DocumentID: d.documentID, Code: "WEB_UNSUPPORTED",
-				Severity: "error", Message: failure.message, From: failure.node.From, To: failure.node.To})
+				Severity: "error", Message: out.failure.message, From: out.failure.from, To: out.failure.to})
 			continue
 		}
-		for _, w := range e.warnings {
+		for _, w := range out.warnings {
 			result.Diagnostics = append(result.Diagnostics, dart.Diagnostic{DocumentID: d.documentID, Code: "WEB_INTEGRATION",
-				Severity: "warning", Message: w.message, From: w.node.From, To: w.node.To})
+				Severity: "warning", Message: w.message, From: w.from, To: w.to})
 		}
-		sourceFiles[d.file] = source
-		dependencies[d] = e.deps
+		sourceFiles[d.file] = out.source
+		for _, id := range out.deps {
+			dependencies[d] = append(dependencies[d], byID[id])
+		}
 	}
 	// A document is only as good as what it places.
 	for changed := true; changed; {
@@ -257,8 +302,16 @@ func Compile(in Input) Result {
 		name = "Storefront"
 	}
 	add("package.json", packageJSON(name, nil))
-	data, secrets := siteData(in.Pages)
-	add("vite.config.ts", viteConfig(in.Pages, entry, secrets))
+	// The components' own data is fetched through the site's server too.
+	withOwn := append(append([]dart.Page{}, in.Pages...), componentData(in.ComponentSources)...)
+	data, secrets := siteData(withOwn)
+	// The Request actions it sends, through its own server (requests.go).
+	requests := collectRequests(definitions)
+	add("vite.config.ts", viteConfig(in.Pages, entry, secrets, len(requests) > 0, in.Auth != nil, in.Marks))
+	if in.Marks {
+		// flux dev's instant updates (hot.go): a dev build only.
+		add("flux-hot.mjs", fluxHotPlugin)
+	}
 	add("public/manifest.json", manifest(name, in.Config, hasIcon(in.Site)))
 	robots, sitemap := robotsAndSitemap(in)
 	add("public/robots.txt", robots)
@@ -286,10 +339,21 @@ func Compile(in Input) Result {
 	// /studio-data only for one with data the apps can't fetch themselves.
 	if data {
 		add("src/data.ts", dataTS)
-		add("src/data.server.ts", dataServerTS(in, pageFields(in.Pages, pages, components)))
+		tables := in
+		tables.Pages = withOwn
+		add("src/data.server.ts", dataServerTS(tables, pageFields(in.Pages, pages, components)))
 	}
 	if secrets {
 		add("src/routes/studio-data.ts", studioDataRoute)
+	}
+	if len(requests) > 0 {
+		add("src/requests.server.ts", requestsServerTS(requests))
+		add("src/routes/studio-request.ts", studioRequestRoute)
+	}
+	if in.Auth != nil {
+		// The project's own sign-in, through this site's server (account.go).
+		add("src/auth.server.ts", accountServerTS(in.Auth))
+		add("src/routes/studio-auth.ts", studioAuthRoute)
 	}
 	for _, page := range in.Pages {
 		add("src/routes/"+routeFile(page), routes[page.ID])
@@ -303,8 +367,19 @@ func Compile(in Input) Result {
 	}
 	// Only the runtime those files use.
 	out = append(out, runtimeFor(out)...)
-	// The Library's packages, for what the site draws of it.
-	if extra := libraryDependencies(out); len(extra) > 0 {
+	// The project's own widgets (custom/), as they are.
+	for name, source := range in.Custom {
+		out = append(out, File{Path: "src/custom/" + name + ".tsx", Content: source})
+	}
+	// The Library's packages, for what the site draws of it, and the project's own.
+	extra := libraryDependencies(out)
+	for name, version := range in.Packages {
+		if extra == nil {
+			extra = map[string]string{}
+		}
+		extra[name] = version
+	}
+	if len(extra) > 0 {
 		for i := range out {
 			if out[i].Path == "package.json" {
 				out[i].Content = packageJSON(name, extra)
@@ -468,7 +543,21 @@ func themeCSS(cfg *js.JSON, toggles bool) string {
 		css += ":root[data-theme=\"light\"] {\n  color-scheme: light;\n" + light + "}\n" +
 			":root[data-theme=\"dark\"] {\n  color-scheme: dark;\n" + cssVars(palette(cfg, true), "  ") + "}\n"
 	}
-	return css
+	return css + bandCSS(cfg)
+}
+
+// bandCSS shows a widget drawn per screen size (rt.ByViewport, until the
+// page has loaded) only at its own size: the server can't know the
+// screen's width, the browser's CSS can, before any script runs. The bands
+// are isMobile(), isTablet() and isDesktop()'s, at the project's breakpoints.
+func bandCSS(cfg *js.JSON) string {
+	tablet, desktop := config.Breakpoints(cfg)
+	below := func(width float64) string { return js.NumberString(width-0.02) + "px" }
+	return "/* A widget drawn for each screen size until the page has loaded: only this size's shows. */\n" +
+		".flux-band {\n  display: contents;\n}\n" +
+		"@media (min-width: " + js.NumberString(tablet) + "px) {\n  .flux-band-mobile {\n    display: none;\n  }\n}\n" +
+		"@media (max-width: " + below(tablet) + "), (min-width: " + js.NumberString(desktop) + "px) {\n  .flux-band-tablet {\n    display: none;\n  }\n}\n" +
+		"@media (max-width: " + below(desktop) + ") {\n  .flux-band-desktop {\n    display: none;\n  }\n}\n"
 }
 
 // scaffolded is whether a page draws its own Scaffold (directly, or as the

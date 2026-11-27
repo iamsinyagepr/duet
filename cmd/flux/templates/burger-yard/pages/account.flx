@@ -1,0 +1,21 @@
+Page(name: "Account", route: Route(path: "/account"))
+
+usingClient(
+  me<Me>(src: Tenant.me()),
+)
+
+Build(
+  Scaffold(
+    appBar: BurgerYardHeader(),
+    body: ScrollView(label: "Account", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Box(shape: BoxShape.circle, width: 80, height: 80, alignment: Anchor.center, background: Color.surfaceAlt, child: Icon(name: Icons.user, color: Color.primary)),
+    Text(child: me.is_anonymous ? "Your account" : me.display_name, size: FontSize.xxl, weight: FontWeight.bold, fontFamily: "Arial Black", lineHeight: 1.15),
+    Text(child: me.is_anonymous ? "Save your details for next time." : me.email, size: FontSize.sm, color: Color.textMuted, fontFamily: "Arial Black"),
+    Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Button(label: "Orders", style: ButtonStyle.ghost, icon: Icons.orders, fullWidth: true, onTap: Navigate(to: Route.orders)), Button(label: "Addresses", style: ButtonStyle.ghost, icon: Icons.location, fullWidth: true, onTap: Navigate(to: Route.addresses)), Button(label: "Password", style: ButtonStyle.ghost, icon: Icons.settings, fullWidth: true, onTap: Navigate(to: Route.resetPassword))])),
+    If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOut()))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: BurgerYardTabs()),
+  )
+)

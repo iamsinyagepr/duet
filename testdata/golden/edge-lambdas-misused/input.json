@@ -1,0 +1,4 @@
+{
+ "name": "lambdas-misused",
+ "source": "Component(dsl: 1, id: \"test/lambdas-misused\", name: \"lambdas-misused\", kind: Kind.section, description: \"Golden case\",\n  options: [DataOption(name: \"items\", type: Product, list: true)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Text(child: x => x), Text(child: map(options.items, options => options.name)), Text(child: map(options.items, P => P.name)), Text(child: map(options.items, p => p.nmae)), Text(child: take(options.items, p => 1))]))])"
+}

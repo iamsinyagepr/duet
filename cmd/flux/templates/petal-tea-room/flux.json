@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A pastel tea room app: serif italics, centred pages and gentle pink tones.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#c8678e",
+      "primaryInk": "#ffffff",
+      "background": "#fff7fa",
+      "surface": "#ffffff",
+      "surfaceAlt": "#fbe6ee",
+      "text": "#3d2430",
+      "textMuted": "#8c6877",
+      "border": "#f2d6e1",
+      "warning": "#e9a6c1"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

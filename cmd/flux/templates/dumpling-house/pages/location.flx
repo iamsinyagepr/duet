@@ -1,0 +1,29 @@
+Page(name: "Select location", route: Route(path: "/select-location"))
+
+usingServer(
+  cities<StoreCity[]>(src: Tenant.cities()),
+)
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+)
+
+Build(
+  Scaffold(
+    appBar: DumplingHouseHeader(),
+    body: ScrollView(label: "Select location", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "Step 1 of 2", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted),
+    Text(child: "Where should we steam for?", size: FontSize.xxl, weight: FontWeight.semibold, align: TextAlign.center, lineHeight: 1.15),
+    Text(child: "Search your address or use your location to find the nearest dumpling house.", size: FontSize.sm, color: Color.textMuted, align: TextAlign.center),
+    Divider(),
+    Box(padding: Insets(y: 8), onTap: UseMyLocation(), ariaLabel: "Use my current location", child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Text(child: "1", size: FontSize.lg, weight: FontWeight.semibold, align: TextAlign.center, lineHeight: 1.15), Expanded(child: Text(child: location.locating ? "Finding you..." : "Use my current location")), Icon(name: Icons.chevronRight, color: Color.primary)])),
+    If(condition: location.error, then: Text(child: location.error, size: FontSize.sm, color: Color.danger)),
+    Divider(),
+    Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Text(child: "2", size: FontSize.lg, weight: FontWeight.semibold, align: TextAlign.center, lineHeight: 1.15), Expanded(child: SearchField(ariaLabel: "Search address", placeholder: "Street, suburb or city", onChanged: SearchPlaces(query: input.value), background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.lg))]),
+    ForEach(items: location.places, as: "place", child: Column(children: [Box(padding: Insets(y: 10), onTap: ChoosePlace(place: place), ariaLabel: place.label, child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Column(children: [Text(child: place.main_text, weight: FontWeight.semibold), Text(child: place.secondary_text, color: Color.textMuted, size: FontSize.xs)])), Icon(name: Icons.chevronRight, size: Size.sm, color: Color.textMuted)])), Divider()])),
+    If(condition: cities.length > 0, then: Column(gap: Space.xs, children: [Text(child: "Or by city", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted), ScrollView(direction: Axis.horizontal, label: "Cities", child: Row(gap: Space.md, children: [ForEach(items: cities, as: "city", child: Box(padding: Insets(y: 4), onTap: ChooseCity(city: city), ariaLabel: city.name, child: Text(child: city.name, color: Color.primary, fontStyle: FontStyle.italic)))]))]))
+  ])]))
+    ])),
+  )
+)

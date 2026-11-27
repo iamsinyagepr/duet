@@ -26,6 +26,10 @@ export interface MenuItem {
   menuLabel?: string;
   /** The submenu opens with a search box: type to narrow a long list. */
   searchable?: boolean;
+  /** More words a search finds it by (a widget's description). */
+  keywords?: string;
+  /** What it is, shown beside the menu while it's hovered or reached with the arrow keys (a widget's info card). */
+  info?: ReactNode;
   onSelect?: () => void;
 }
 

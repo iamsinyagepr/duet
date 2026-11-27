@@ -1,0 +1,35 @@
+Page(name: "Cart", route: Route(path: "/stores/$storeId/cart"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Scaffold(
+    appBar: JuiceJunctionHeader(),
+    body: ScrollView(label: "Cart", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "Your selection", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted, fontFamily: "Verdana"),
+    Text(child: "Your cup holder", size: FontSize.xxl, weight: FontWeight.bold, fontFamily: "Verdana", lineHeight: 1.15),
+    Divider(),
+    ForEach(items: cart.lines, as: "line", child: Column(gap: Space.sm, children: [
+      Row(gap: Space.md, children: [Expanded(child: Text(child: "${line.quantity} × ${line.name}", fontFamily: "Verdana", size: FontSize.lg)), Text(child: formatMoney(line.line_total_cents), fontFamily: "Verdana")]),
+      Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [ForEach(items: line.choices, as: "choice", child: Text(child: choice, size: FontSize.xs, color: Color.textMuted))]),
+      Row(gap: Space.lg, children: [
+        Box(padding: Insets(y: 4), onTap: ChangeCartLine(line: line.id, by: -1), ariaLabel: "One fewer", child: Text(child: "one fewer", fontFamily: "Verdana", size: FontSize.sm, color: Color.primary)),
+        Box(padding: Insets(y: 4), onTap: ChangeCartLine(line: line.id, by: 1), ariaLabel: "One more", child: Text(child: "one more", fontFamily: "Verdana", size: FontSize.sm, color: Color.primary)),
+        Box(padding: Insets(y: 4), onTap: RemoveCartLine(line: line.id), ariaLabel: "Remove", child: Text(child: "remove", fontFamily: "Verdana", size: FontSize.sm, color: Color.textMuted))
+      ]),
+      Divider()
+    ]), empty: Text(child: "Your cup holder is empty.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Verdana")),
+    If(condition: cart.count > 0, then: Column(gap: Space.md, children: [Row(children: [Expanded(child: Text(child: "Subtotal", weight: FontWeight.semibold, fontFamily: "Verdana")), Text(child: formatMoney(cart.total_cents), weight: FontWeight.semibold, fontFamily: "Verdana")]), Box(padding: Insets(x: 16, y: 14), radius: Radius.full, alignment: Anchor.center, background: Color.primary, onTap: Navigate(to: Route.checkout), ariaLabel: "Checkout", child: Text(child: "Checkout", weight: FontWeight.semibold, fontFamily: "Verdana", color: Color.primaryInk))])),
+    Button(label: "Keep shopping", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: JuiceJunctionTabs()),
+  )
+)

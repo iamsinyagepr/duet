@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A soft peach bakery app: rounded cards, a friendly voice and fresh bakes from the nearest bakehouse.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#e8774a",
+      "primaryInk": "#ffffff",
+      "background": "#fff8f3",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffe9dc",
+      "text": "#3a2418",
+      "textMuted": "#8a6a58",
+      "border": "#f3dccd",
+      "warning": "#f4b860"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

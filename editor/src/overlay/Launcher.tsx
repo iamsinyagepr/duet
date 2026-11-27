@@ -1,8 +1,10 @@
 // The editor's one control on the page: a round button with Upskale's mark,
 // glowing in the brand's teal and its yellow, and a menu that floats above
 // it: editing on or off, the page's tree, the theme, and data lists to add.
+// While editing, Undo and Redo sit beside it.
 import { useEffect, useRef, useState } from "react";
-import { MdAccountTree, MdChevronRight, MdExpandMore, MdPalette, MdViewList } from "react-icons/md";
+import { MdAccountTree, MdChevronRight, MdCode, MdDevices, MdExpandMore, MdPalette, MdRedo, MdUndo, MdViewList } from "react-icons/md";
+import { SiClaude } from "react-icons/si";
 import { LOGO_BACK, LOGO_BODY, LOGO_FOLD, LOGO_HEAD, LOGO_VIEWBOX } from "../studio/constants/ui/index";
 import { DATA_LISTS, type DataList } from "./dataLists";
 
@@ -18,6 +20,12 @@ export function UpskaleMark() {
 }
 
 export function Launcher({
+  codeOpen,
+  claudeOpen,
+  onToggleCode,
+  onToggleClaude,
+  devicesOpen,
+  onToggleDevices,
   editing,
   status,
   treeOpen,
@@ -26,7 +34,17 @@ export function Launcher({
   onToggleTree,
   onOpenTheme,
   onAddData,
+  history,
+  onUndo,
+  onRedo,
 }: {
+  codeOpen: boolean;
+  claudeOpen: boolean;
+  onToggleCode(): void;
+  onToggleClaude(): void;
+  devicesOpen: boolean;
+  /** Absent in a device of the Devices view: no devices inside a device. */
+  onToggleDevices?(): void;
   editing: boolean;
   /** A word beside the button when there's something to say (saving, paused). */
   status?: string;
@@ -37,6 +55,10 @@ export function Launcher({
   onToggleTree(): void;
   onOpenTheme(): void;
   onAddData(list: DataList): void;
+  /** Whether there's an edit to undo or redo; undefined hides the buttons (not editing). */
+  history?: { canUndo: boolean; canRedo: boolean };
+  onUndo(): void;
+  onRedo(): void;
 }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(false);
@@ -84,6 +106,23 @@ export function Launcher({
             <span>Page tree</span>
             <kbd>T</kbd>
           </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={codeOpen} className="flux-launcher-item" onClick={run(onToggleCode)}>
+            <MdCode className="flux-launcher-icon" aria-hidden="true" />
+            <span>Code</span>
+            <kbd>C</kbd>
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={claudeOpen} className="flux-launcher-item" onClick={run(onToggleClaude)}>
+            <SiClaude className="flux-launcher-icon" aria-hidden="true" />
+            <span>Claude</span>
+            <kbd>K</kbd>
+          </button>
+          {onToggleDevices && (
+            <button type="button" role="menuitemcheckbox" aria-checked={devicesOpen} className="flux-launcher-item" onClick={run(onToggleDevices)}>
+              <MdDevices className="flux-launcher-icon" aria-hidden="true" />
+              <span>Devices</span>
+              <kbd>D</kbd>
+            </button>
+          )}
           <button type="button" role="menuitem" className="flux-launcher-item" onClick={run(onOpenTheme)}>
             <MdPalette className="flux-launcher-icon" aria-hidden="true" />
             <span>Theme and settings…</span>
@@ -113,7 +152,7 @@ export function Launcher({
             </div>
           )}
           <p className="flux-launcher-hint">
-            Shift+click selects several · Ctrl+right-click: a widget's properties · drag a selected widget to move it
+            Shift+click selects several · double-click a text to edit it · Ctrl+Z / Ctrl+Shift+Z: undo / redo · Alt+click: its parent · right-click: its menu (Ctrl: its properties) · drag a selected widget to move it
           </p>
         </div>
       )}
@@ -128,6 +167,16 @@ export function Launcher({
       >
         <UpskaleMark />
       </button>
+      {history && (
+        <div className="flux-history" role="group" aria-label="Undo and redo">
+          <button type="button" className="flux-history-button" disabled={!history.canUndo} onClick={onUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
+            <MdUndo aria-hidden="true" />
+          </button>
+          <button type="button" className="flux-history-button" disabled={!history.canRedo} onClick={onRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+            <MdRedo aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {status && (
         <span className="flux-launcher-status" role="status">
           {status}

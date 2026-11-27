@@ -1,0 +1,30 @@
+{
+  "name": "{{name}}",
+  "description": "A warm café app on the full storefront flow: find the nearest branch, order from its menu, delivery or collection as the branch allows, and follow the order live.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#8a5a3c",
+      "primaryInk": "#ffffff",
+      "background": "#fbf6f1",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f1e6dc",
+      "text": "#2b1d14",
+      "textMuted": "#7a6556",
+      "border": "#e6d8cb"
+    },
+    "spacing": {},
+    "radii": {
+      "md": 14,
+      "lg": 22
+    },
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

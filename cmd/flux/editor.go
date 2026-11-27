@@ -43,6 +43,39 @@ type editor struct {
 	// build: while there are any, the page shows that last build.
 	built   map[string]string
 	failing []editorProblem
+	// saved is nudged when the overlay writes a file, so flux dev rebuilds
+	// at once rather than at its next look at the sources.
+	saved chan struct{}
+	// claude is the editor's Claude: one reply at a time, and who hears it (claude.go).
+	claude claudeSession
+	// paths is each document's file, as the last build found them: a save
+	// writes straight there, without loading the whole project first.
+	paths map[string]string
+	// loaded is the project as the last build read it, and patches the
+	// saves made here, each that project with the one file changed
+	// (project.Patched): flux dev compiles them without reading every file.
+	loaded  *project.Loaded
+	patches chan patch
+	// diagnostics are the latest the dev loop found: the website compile's
+	// on each rebuild, then the full check's. The project the overlay reads
+	// carries these, rather than checking everything again on each read.
+	diagnostics []diagnostic
+	diagnosed   bool
+}
+
+// setDiagnostics keeps the dev loop's latest diagnostics for the overlay.
+func (e *editor) setDiagnostics(diagnostics []diagnostic) {
+	e.mu.Lock()
+	e.diagnostics, e.diagnosed = diagnostics, true
+	e.mu.Unlock()
+}
+
+// nudge asks for a rebuild now (one waiting is enough).
+func (e *editor) nudge() {
+	select {
+	case e.saved <- struct{}{}:
+	default:
+	}
 }
 
 // editorProblem is an error that stops the build, where it is.
@@ -56,16 +89,56 @@ type editorProblem struct {
 // builtFrom records a build that succeeded: the sources the page now shows.
 func (e *editor) builtFrom(loaded *project.Loaded) {
 	built := map[string]string{}
+	paths := map[string]string{}
 	for _, f := range loaded.Files {
 		built[f.DocumentID] = f.Source
+		paths[f.DocumentID] = f.Path
 	}
 	e.mu.Lock()
 	e.built, e.failing = built, nil
+	e.paths = paths
+	e.loaded = loaded
 	e.mu.Unlock()
+}
+
+// patch is a save made here: the project with it (project.Patched), and
+// the file it wrote (from the project's folder).
+type patch struct {
+	loaded *project.Loaded
+	path   string
+}
+
+// patch hands flux dev a save's project to compile, in place of one it
+// hasn't taken yet (each is made on the one before, so it has that too).
+func (e *editor) patch(next patch) {
+	for {
+		select {
+		case e.patches <- next:
+			return
+		default:
+			select {
+			case <-e.patches:
+			default:
+			}
+		}
+	}
+}
+
+// pathOf is where a document's source is, as the last build found it ("" when it doesn't know).
+func (e *editor) pathOf(documentID string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.paths[documentID]
 }
 
 // buildFailed records a build stopped by errors: the page keeps the last one.
 func (e *editor) buildFailed(loaded *project.Loaded, diagnostics []diagnostic, err error) {
+	if loaded != nil {
+		// The project as it now is, for the next save to patch.
+		e.mu.Lock()
+		e.loaded = loaded
+		e.mu.Unlock()
+	}
 	var problems []editorProblem
 	if err != nil {
 		problems = append(problems, editorProblem{Path: project.ConfigFile, Message: err.Error()})
@@ -93,17 +166,38 @@ func (e *editor) buildFailed(loaded *project.Loaded, diagnostics []diagnostic, e
 }
 
 func newEditor(root string, sitePort int) *editor {
-	raw := make([]byte, 16)
-	rand.Read(raw)
 	return &editor{
 		root:  root,
-		token: hex.EncodeToString(raw),
+		token: sessionToken(root),
 		origins: map[string]bool{
 			fmt.Sprintf("http://localhost:%d", sitePort): true,
 			fmt.Sprintf("http://127.0.0.1:%d", sitePort): true,
 		},
 		clients: map[chan struct{}]bool{},
+		saved:   make(chan struct{}, 1),
+		patches: make(chan patch, 1),
 	}
+}
+
+// sessionToken is the editor's token, kept in .flux/ from one flux dev to
+// the next: a page still showing the last build (while the project has an
+// error) asks for the editor with it, and the editor is what fixes it.
+func sessionToken(root string) string {
+	file := filepath.Join(root, ".flux", "editor-token")
+	if raw, err := os.ReadFile(file); err == nil {
+		if token := strings.TrimSpace(string(raw)); len(token) == 32 {
+			if _, err := hex.DecodeString(token); err == nil {
+				return token
+			}
+		}
+	}
+	raw := make([]byte, 16)
+	rand.Read(raw)
+	token := hex.EncodeToString(raw)
+	if os.MkdirAll(filepath.Dir(file), 0o755) == nil {
+		_ = os.WriteFile(file, []byte(token+"\n"), 0o600)
+	}
+	return token
 }
 
 // listen starts the server, on port if it's free or the next one that is.
@@ -173,6 +267,8 @@ func (e *editor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		e.upload(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/__flux/events":
 		e.events(w, r)
+	case strings.HasPrefix(r.URL.Path, "/__flux/claude/"):
+		e.serveClaude(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -227,7 +323,13 @@ func (e *editor) project(w http.ResponseWriter) {
 		pages[i] = editorPage{p.ID, p.Name, p.Path}
 	}
 	diagnostics := map[string][]editorDiagnostic{}
-	for _, d := range diagnose(loaded) {
+	e.mu.Lock()
+	known, diagnosed := e.diagnostics, e.diagnosed
+	e.mu.Unlock()
+	if !diagnosed {
+		known = diagnose(loaded)
+	}
+	for _, d := range known {
 		if id, ok := byPath[d.File]; ok {
 			diagnostics[id] = append(diagnostics[id], editorDiagnostic{d.Code, d.Severity, d.Message, d.From, d.To})
 		}
@@ -263,31 +365,59 @@ func (e *editor) save(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadRequest, "expected {documentId, source, before}")
 		return
 	}
-	loaded, err := project.Load(e.root)
-	if err != nil {
-		problem(w, http.StatusUnprocessableEntity, err.Error())
-		return
+	// The document's file: as the last build found it, else from the project.
+	rel := e.pathOf(body.DocumentID)
+	if rel == "" {
+		loaded, err := project.Load(e.root)
+		if err != nil {
+			problem(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		file := loaded.FileFor(body.DocumentID)
+		if file == nil {
+			problem(w, http.StatusNotFound, "there's no source "+body.DocumentID)
+			return
+		}
+		rel = file.Path
 	}
-	file := loaded.FileFor(body.DocumentID)
-	if file == nil {
+	full := filepath.Join(e.root, filepath.FromSlash(rel))
+	raw, err := os.ReadFile(full)
+	if err != nil {
 		problem(w, http.StatusNotFound, "there's no source "+body.DocumentID)
 		return
 	}
-	if file.Source != body.Before {
-		problem(w, http.StatusConflict, file.Path+" changed on disk since that edit was made")
+	// As project.Load reads it: Windows line endings as Unix ones.
+	if strings.ReplaceAll(string(raw), "\r\n", "\n") != body.Before {
+		problem(w, http.StatusConflict, rel+" changed on disk since that edit was made")
 		return
 	}
-	full := filepath.Join(e.root, filepath.FromSlash(file.Path))
 	source := body.Source
 	// A file written with Windows line endings keeps them.
-	if raw, err := os.ReadFile(full); err == nil && strings.Contains(string(raw), "\r\n") {
+	if strings.Contains(string(raw), "\r\n") {
 		source = strings.ReplaceAll(source, "\n", "\r\n")
 	}
 	if err := os.WriteFile(full, []byte(source), 0o644); err != nil {
 		problem(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	reply(w, http.StatusOK, map[string]string{"path": file.Path})
+	// Compiled from the project as the last build read it, this file changed;
+	// else (a file it can't patch, no build yet) from disk.
+	e.mu.Lock()
+	var patched *project.Loaded
+	if e.loaded != nil {
+		patched, _ = e.loaded.Patched(body.DocumentID, body.Source)
+	}
+	if patched != nil {
+		// The next save is made on this one, built or not yet.
+		e.loaded = patched
+	}
+	e.mu.Unlock()
+	if patched != nil {
+		e.patch(patch{patched, rel})
+	} else {
+		e.nudge()
+	}
+	reply(w, http.StatusOK, map[string]string{"path": rel})
 }
 
 var (
@@ -468,5 +598,6 @@ func (e *editor) saveConfig(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	e.nudge()
 	reply(w, http.StatusOK, map[string]string{"path": project.ConfigFile})
 }

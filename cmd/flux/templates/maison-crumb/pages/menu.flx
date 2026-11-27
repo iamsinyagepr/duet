@@ -1,0 +1,57 @@
+Page(
+  name: "Menu",
+  route: Route(path: "/stores/$storeId"),
+  seo: Seo(title: menu.store.name, description: menu.store.description, image: menu.store.banner_url, schema: Schema.restaurant(of: store)),
+)
+
+usingServer(
+  menu<Menu>(src: Tenant.menu(store: route.storeId)),
+)
+
+usingClient(
+  store<Store>(src: Client.store()),
+  products<Product[]>(src: Tenant.products(store: store.id)),
+)
+
+State(
+  category: String(default: ""),
+  query: String(default: ""),
+)
+
+Build(
+  Scaffold(
+    appBar: BakeryHeader(),
+    body: ScrollView(label: "Menu", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 20, y: 12), children: [
+    Text(child: "Bread worth getting up for.", size: FontSize.display, fontFamily: "Georgia", lineHeight: 1.05),
+    Box(padding: Space.md, border: Border(width: 1, color: Color.text), child: Column(gap: Space.xs, children: [
+      Text(child: store.name, fontFamily: "Georgia", size: FontSize.lg),
+      Text(child: store.address_line1, color: Color.textMuted),
+      Text(child: store.is_open ? "Open now" : "Closed right now", size: FontSize.sm, color: store.is_open ? Color.success : Color.danger),
+      Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
+      If(condition: store.accepts_delivery, then: Badge(label: "Delivery", tone: Tone.success)),
+      If(condition: store.accepts_collect, then: Badge(label: "Collection", tone: Tone.primary))
+    ])
+    ])),
+    Text(child: "THE SHOP", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted),
+    Text(child: "Naturally leavened, baked before sunrise.", fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.textMuted),
+    ScrollView(direction: Axis.horizontal, label: "Categories", child: Row(gap: Space.lg, children: [
+      Box(padding: Insets(y: 4), onTap: SetState(state: "category", value: ""), ariaLabel: "EVERYTHING", child: Column(gap: Space.xs, children: [Text(child: "EVERYTHING", size: FontSize.xs, letterSpacing: 2, fontFamily: "Georgia", color: state.category == "" ? Color.text : Color.textMuted), Box(width: 24, height: 1, background: state.category == "" ? Color.primary : Color.background)])),
+      ForEach(items: menu.categories, as: "cat", child: Box(padding: Insets(y: 4), onTap: SetState(state: "category", value: cat.id), ariaLabel: cat.name, child: Column(gap: Space.xs, children: [Text(child: cat.name, size: FontSize.xs, letterSpacing: 2, fontFamily: "Georgia", color: state.category == cat.id ? Color.text : Color.textMuted), Box(width: 24, height: 1, background: state.category == cat.id ? Color.primary : Color.background)])))
+    ])),
+    SearchField(state: "query", ariaLabel: "Search the menu", placeholder: "Search the menu", background: Color.background, border: Border(width: 1, color: Color.text), radius: Radius.none),
+    Divider(),
+    If(condition: isDesktop(), then: Grid(cols: 2, gap: Space.md, children: [ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Column(gap: Space.md, children: [Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Box(width: 76, onTap: OpenProduct(product: item), ariaLabel: item.name, child: Image(src: item.image_url, alt: item.name, aspectRatio: 1, radius: Radius.none)),
+      Expanded(child: Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Column(gap: Space.xs, children: [Text(child: item.name, size: FontSize.lg, fontFamily: "Georgia"), Text(child: item.description, size: FontSize.sm, fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted), Text(child: formatMoney(item.display_price_cents), fontFamily: "Georgia", color: Color.primary)]))),
+      Button(label: "ADD", style: ButtonStyle.secondary, size: Size.sm, onTap: AddToCart(product: item))
+    ]), Divider()]), empty: Text(child: "Nothing by that name today.", fontFamily: "Georgia", fontStyle: FontStyle.italic))]), else: ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Column(gap: Space.md, children: [Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Box(width: 76, onTap: OpenProduct(product: item), ariaLabel: item.name, child: Image(src: item.image_url, alt: item.name, aspectRatio: 1, radius: Radius.none)),
+      Expanded(child: Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Column(gap: Space.xs, children: [Text(child: item.name, size: FontSize.lg, fontFamily: "Georgia"), Text(child: item.description, size: FontSize.sm, fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted), Text(child: formatMoney(item.display_price_cents), fontFamily: "Georgia", color: Color.primary)]))),
+      Button(label: "ADD", style: ButtonStyle.secondary, size: Size.sm, onTap: AddToCart(product: item))
+    ]), Divider()]), empty: Text(child: "Nothing by that name today.", fontFamily: "Georgia", fontStyle: FontStyle.italic)))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: BakeryTabs()),
+  )
+)

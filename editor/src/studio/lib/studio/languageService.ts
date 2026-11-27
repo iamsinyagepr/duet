@@ -1,19 +1,23 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/languageService.ts). Edit it there, then npm run sync.
+import { RENAMED, SUPERSEDED } from "./renames";
+import { isMaterialIcon } from "./materialIcons";
 import { FLUTTER_PLACEHOLDERS } from "./flutterSupport";
-import { clientImportsOf } from "./clientData";
 import { validInputName } from "./formRuntime";
 import {
   rootBindingTypes,
   notImportedMessage,
   referenceType,
   expressionType,
+  fieldsType,
+  LAMBDA_FUNCTIONS,
+  lambdaItemType,
   elementType,
   bindingFields,
   type BindingScope,
 } from "./dataBindings";
 import { componentReferences } from "./projectComponents";
-import { CLIENT_RESOURCES, importScope } from "./pageData";
-import { readPageFields } from "./pageSource";
+import { importScope } from "./pageData";
+import { readComponentData, readPageFields } from "./pageSource";
 import { dataOptionType, pageVariant } from "./pageModel";
 import { activeCustomTokens } from "./projectConfig";
 import type { ReferenceEntry } from "./registry";
@@ -44,6 +48,12 @@ export interface SourceAnalysis {
   options: CallExpr[];
   parts: Map<string, Expr>;
   states: Map<string, Expr>;
+  /** Let(...)'s values by name, in order: each read where it's named. */
+  lets: Map<string, Expr>;
+  /** Each Let's type, as the names after it read it. */
+  letTypes: Map<string, string>;
+  /** The states kept between visits (saved: true), in order. */
+  saved: string[];
   kind: string;
   name: string;
 }
@@ -60,6 +70,14 @@ const widgetGroups = [
   "Forms",
   "Library",
 ];
+/** A value fixed in the source: a literal, or a list or record of them. */
+function fixedValue(node: Expr): boolean {
+  if (node.type === "literal") return !node.segments;
+  if (node.type === "unary" && node.op === "-") return numericLiteral(node) !== undefined;
+  if (node.type === "list") return node.items.every(fixedValue);
+  if (node.type === "record") return Object.values(node.entries).every(fixedValue);
+  return false;
+}
 function numericLiteral(node: Expr | undefined): number | undefined {
   const value = literalValue(node);
   if (typeof value === "number") return value;
@@ -78,6 +96,8 @@ export function analyzeSource(
    * source that doesn't declare its own: one with data: [...] uses that.
    */
   data: Record<string, string> = {},
+  /** The project's lib.flx: its lets, in scope here before the source's own. */
+  lib?: SharedLib,
 ): SourceAnalysis {
   const parsed = parseSource(source);
   const result: SourceAnalysis = {
@@ -87,6 +107,9 @@ export function analyzeSource(
     options: [],
     parts: new Map(),
     states: new Map(),
+    lets: new Map(),
+    letTypes: new Map(),
+    saved: [],
     kind: "",
     name: "",
   };
@@ -102,13 +125,12 @@ export function analyzeSource(
     if (page.has.data) data = importScope(page.data);
     for (const problem of page.problems)
       result.diagnostics.push({ code: "page-data", severity: "error", ...problem });
-  } else if (root.name === "Component" && root.args.data?.type === "list") {
-    // A component's usingClient: the customer's own data, nothing fetched.
-    const own = clientImportsOf(root);
-    for (const item of root.args.data.items)
-      if (item.type !== "call" || item.args.from?.type !== "call" || !item.args.from.name.startsWith("Client."))
-        result.diagnostics.push({ code: "page-data", severity: "error", message: "A component imports only the customer's own data (Client.cart(), Client.store(), …): pass anything else in as an option.", from: item.from, to: item.to });
-    data = { ...data, ...Object.fromEntries(Object.entries(own).map(([name, resource]) => [name, CLIENT_RESOURCES[resource].type])) };
+  } else if (root.name === "Component" && root.args.data) {
+    // A component's usingClient: the customer's own data, and what it
+    // fetches itself where it's drawn, its params from its options.
+    const own = readComponentData(root);
+    for (const problem of own.problems) result.diagnostics.push({ code: "page-data", severity: "error", ...problem });
+    data = { ...data, ...importScope(own.data) };
   }
   function issue(node: Expr, message: string, code = "local-check") {
     if (result.diagnostics.length < 60)
@@ -147,7 +169,21 @@ export function analyzeSource(
       result.parts.set(name, part.args.build);
     }
   }
+  for (const state of list(root.args.states))
+    if (state.type === "call" && literalValue(state.args.saved) === true && !result.saved.includes(text(state.args.name)))
+      result.saved.push(text(state.args.name));
   for (const state of list(root.args.states)) {
+    if (state.type === "call" && (state.name === "ListState" || state.name === "RecordState") && state.args.default) {
+      // A list or a record of fixed values.
+      const name = text(state.args.name);
+      if (!validInputName(name)) issue(state, "State names must be valid identifiers.");
+      if (result.states.has(name)) issue(state, "Duplicate state: " + name);
+      const given = state.args.default;
+      if (given.type !== (state.name === "ListState" ? "list" : "record") || !fixedValue(given))
+        issue(state, state.name === "ListState" ? "A List state's default is a list of fixed values." : "A Record state's default is a record of fixed values.");
+      result.states.set(name, given);
+      continue;
+    }
     if (
       state.type === "call" &&
       ["BoolState", "StringState", "NumberState"].includes(state.name) &&
@@ -198,7 +234,7 @@ export function analyzeSource(
       if (active) issue(node, "Forms cannot be nested.");
       active = { names: new Set(), node };
     }
-    const fields = ["TextField", "SearchField", "Checkbox", "SelectField"];
+    const fields = ["TextField", "SearchField", "Checkbox", "SelectField", "Switch", "Slider", "RadioGroup", "FileInput"];
     if (fields.includes(node.name)) {
       const name = text(node.args.name) || text(node.args.state),
         bound = text(node.args.state);
@@ -215,12 +251,18 @@ export function analyzeSource(
       if (node.args.state && !result.states.has(bound))
         issue(node, "Unknown state binding: " + bound);
       const defaultValue = result.states.get(bound);
-      if (bound && defaultValue) {
+      if (node.name === "FileInput") {
+        // A file is a record: { name, type, size, data }.
+        if (bound && defaultValue && defaultValue.type !== "record" && !(defaultValue.type === "literal" && defaultValue.value === null))
+          issue(node, "A FileInput's state is a Record: the file it holds.");
+        const most = numericLiteral(node.args.maxSize);
+        if (node.args.maxSize && (most === undefined || most <= 0 || most > 10)) issue(node, "maxSize is in MB: more than 0, at most 10.");
+      } else if (bound && defaultValue) {
         const expected =
-          node.name === "Checkbox"
+          node.name === "Checkbox" || node.name === "Switch"
             ? "boolean"
-            : node.args.type?.type === "ref" &&
-                node.args.type.name === "InputType.number"
+            : node.name === "Slider" ||
+                (node.args.type?.type === "ref" && node.args.type.name === "InputType.number")
               ? "number"
               : "string";
         const value =
@@ -254,6 +296,16 @@ export function analyzeSource(
       issue(node, node.name + " must be inside Form.");
     if (node.name === "SelectOption" && !select)
       issue(node, "SelectOption must be inside SelectField.options.");
+    if (["Append", "RemoveAt", "Update"].includes(node.name)) {
+      const name = text(node.args.state),
+        kind = result.states.get(name)?.type;
+      if (!result.states.has(name)) issue(node, "Unknown state binding: " + name);
+      else if (node.name !== "Update" && kind !== "list") issue(node, node.name + " needs a List state.");
+      else if (node.name === "Update") {
+        if (kind === "list" ? !node.args.index || node.args.field : kind === "record" ? !node.args.field || node.args.index : true)
+          issue(node, "Update changes a List state's item (index:) or a Record state's field (field:).");
+      }
+    }
     if (["SetState", "Toggle"].includes(node.name)) {
       const name = text(node.args.state);
       if (!result.states.has(name))
@@ -286,7 +338,7 @@ export function analyzeSource(
       checkForms(
         child,
         active,
-        select || (node.name === "SelectField" && key === "options"),
+        select || ((node.name === "SelectField" || node.name === "RadioGroup") && key === "options"),
       );
     node.positional.forEach((child) => checkForms(child, active, select));
   }
@@ -323,8 +375,14 @@ export function analyzeSource(
     options: Object.fromEntries(
       result.options.map((option) => [text(option.args.name), dataOptionType(option) ?? "unknown"]),
     ),
-    state: [...result.states.keys()],
+    // A list or a record holds anything; the rest are read as they are.
+    state: Object.fromEntries(
+      [...result.states].map(([name, given]) => [name, given.type === "list" ? "json[]" : given.type === "record" ? "json" : "unknown"]),
+    ),
   };
+  // Where each import is (FLUX.md, Data states): imports.dish.loading, .error, .empty.
+  const importNames = Object.keys(data);
+  if (importNames.length) baseScope.imports = Object.fromEntries(importNames.map((name) => [name, "ImportStatus"]));
   function visit(
     node: Expr,
     scope: BindingScope,
@@ -343,6 +401,7 @@ export function analyzeSource(
         if (
           !(
             tokenFamilies[family]?.includes(field) ||
+            (family === "MaterialIcons" && isMaterialIcon(field)) ||
             activeCustomTokens(family).includes(field)
           ) ||
           rest.length
@@ -352,6 +411,20 @@ export function analyzeSource(
         issue(node, notImportedMessage(family, !isPage) ?? "Unknown data scope: " + family);
       else if (field && !referenceType(node.name, scope))
         issue(node, "Unknown field: " + node.name);
+      return;
+    }
+    if (node.type === "index" && node.index.type === "literal" && typeof node.index.value === "string" && !node.index.segments) {
+      // A field by its name: one the value's type has, when its type is known.
+      const key = node.index.value,
+        type = expressionType(node.target, scope);
+      if (["__proto__", "prototype", "constructor"].includes(key)) issue(node.index, "This reference is not available.");
+      else if (type && type !== "unknown" && type !== "json" && !fieldsType(type, [key]))
+        issue(node.index, "Unknown field: " + key);
+    }
+    if (node.type === "lambda") {
+      // Reached here, it isn't a list function's: see visitLambda.
+      issue(node, "x => … goes to a list function: " + [...LAMBDA_FUNCTIONS].join(", ") + ".");
+      visit(node.body, { ...scope, [node.param]: "json" }, parent, param);
       return;
     }
     if (node.type !== "call") {
@@ -372,6 +445,13 @@ export function analyzeSource(
           ...Object.fromEntries(localOptions.map((option) => [text(option.args.name), dataOptionType(option) ?? "unknown"])),
         },
       };
+    }
+    // A function of the page's own: a Let whose value is x => ….
+    if (result.lets.get(node.name)?.type === "lambda" && !functionRegistry.has(node.name)) {
+      if (node.positional.length !== 1 || Object.keys(node.args).length)
+        issue(node, node.name + " takes one value: " + node.name + "(…).");
+      node.positional.forEach((value) => visit(value, scope, node));
+      return;
     }
     const definition =
       (node.name === currentComponent && constructorRegistry.has(node.name)
@@ -427,14 +507,19 @@ export function analyzeSource(
     }
     if (variantRule) checkVariantRule(variantRule);
     if (functionRegistry.has(node.name)) {
-      if (node.positional.length !== definition.required.length)
+    {
+      // Arguments after the required ones can be left out.
+      const most = Object.keys(definition.parameters).length,
+        least = definition.required.length;
+      if (node.positional.length < least || node.positional.length > Math.max(least, most))
         issue(
           node,
           node.name +
             " expects " +
-            definition.required.length +
+            (most > least ? least + " to " + most : least) +
             " positional arguments.",
         );
+    }
     } else {
       for (const name of definition.required)
         if (!Object.hasOwn(node.args, name))
@@ -537,6 +622,20 @@ export function analyzeSource(
         if (value !== undefined && value < 0)
           issue(dimension!, key + " must be non-negative.");
       }
+    if (Object.hasOwn(RENAMED, node.name) || Object.hasOwn(SUPERSEDED, node.name))
+      result.diagnostics.push({
+        code: "renamed",
+        severity: "warning",
+        message: Object.hasOwn(RENAMED, node.name)
+          ? node.name + " is " + RENAMED[node.name] + " now: Studio renames it as the project opens, and flux migrate does."
+          : node.name + " is " + SUPERSEDED[node.name] + " now: use " + SUPERSEDED[node.name] + " in new pages.",
+        from: node.from,
+        to: node.to,
+      });
+    if (node.name === "Custom" && !/^[A-Z][A-Za-z0-9]{0,59}$/.test(text(node.args.name)))
+      issue(node, "Custom's name is its files' name, capitalised: custom/Confetti.tsx and custom/Confetti.dart.");
+    if (node.name === "Outlet" && isPage)
+      issue(node, "An Outlet goes in a component: where what it's given (child:) is drawn.");
     if (node.name === "Use" && !result.parts.has(text(node.args.part)))
       issue(node, "Unknown part: " + text(node.args.part));
     if (node.name === "Toggle" && !result.states.has(text(node.args.state)))
@@ -657,6 +756,7 @@ export function analyzeSource(
     for (const [key, value] of Object.entries(node.args)) {
       const nextParent = node;
       if (node === root && !isPage && key === "data") continue;
+      if (node === root && key === "lets") continue;
       if (node === root && !isPage && (key === "route" || key === "seo")) {
         issue(
           value,
@@ -681,9 +781,43 @@ export function analyzeSource(
         value.items.forEach((item) => visit(item, scope, nextParent, key));
       } else visit(value, scope, node, key);
     }
-    node.positional.forEach((value) => visit(value, scope, node));
+    node.positional.forEach((value, index) => {
+      if (value.type === "lambda" && index === 1 && LAMBDA_FUNCTIONS.has(node.name)) visitLambda(value, scope, node);
+      else visit(value, scope, node);
+    });
   }
-  visit(root, baseScope);
+  /** A list function's x => …: x is each item, of the list's item type. */
+  function visitLambda(node: Extract<Expr, { type: "lambda" }>, scope: BindingScope, call: CallExpr) {
+    if (!/^[a-z][A-Za-z0-9]*$/.test(node.param) || Object.hasOwn(scope, node.param))
+      issue(node, "A function's item needs a new name, such as x => ….");
+    visit(node.body, { ...scope, [node.param]: lambdaItemType(call, scope) }, call);
+  }
+  // Let(...): each value in scope from the next one on, typed as it is
+  // (any field, when that isn't known).
+  const scope: BindingScope = { ...baseScope };
+  // The project's shared lets (lib.flx): checked there, in scope here.
+  for (const [name, value] of lib?.lets ?? []) {
+    scope[name] = lib!.types.get(name) ?? "json";
+    result.lets.set(name, value);
+    result.letTypes.set(name, String(scope[name]));
+  }
+  for (const entry of list(root.args.lets)) {
+    if (entry.type !== "call" || !entry.args.value) continue;
+    const name = text(entry.args.name);
+    if (!validInputName(name) || Object.hasOwn(scope, name) || functionRegistry.has(name) || ["__proto__", "constructor", "prototype"].includes(name))
+      issue(entry, "A Let's name must be a new name: " + name + " is taken.");
+    const value = entry.args.value;
+    if (value.type === "lambda") {
+      // A function of the page's own: name(…) calls it; its value can be anything.
+      if (!/^[a-z][A-Za-z0-9]*$/.test(value.param) || Object.hasOwn(scope, value.param))
+        issue(value, "A function's item needs a new name, such as x => ….");
+      visit(value.body, { ...scope, [value.param]: "json" });
+    } else visit(value, scope);
+    scope[name] = value.type === "lambda" ? "unknown" : (expressionType(value, scope) ?? "json");
+    result.letTypes.set(name, String(scope[name]));
+    result.lets.set(name, entry.args.value);
+  }
+  visit(root, scope);
   if (isPage) {
     // A page: a name and what it builds; no dsl, id, kind, variants or options.
     if (!result.name.trim() || result.name.length > 60)
@@ -763,14 +897,37 @@ export const localLanguageService: StudioLanguageService = {
   },
 };
 
+/** A project's lib.flx: lets every page and component can read. */
+export interface SharedLib {
+  lets: Map<string, Expr>;
+  types: Map<string, string>;
+  diagnostics: StudioDiagnostic[];
+}
+const LIB_HEADER = 'Page(name: "lib")\n';
+/**
+ * A project's lib.flx (one or more Let(...) blocks), checked on its own: its
+ * lets can read the built-ins and each other, not a page's data or state.
+ */
+export function analyzeLib(source: string | undefined): SharedLib | undefined {
+  if (!source?.trim()) return undefined;
+  const analysis = analyzeSource(LIB_HEADER + source + "\nBuild(Empty())");
+  const shift = LIB_HEADER.length;
+  const diagnostics = analysis.diagnostics.map((issue) => ({
+    ...issue,
+    from: Math.max(0, issue.from - shift),
+    to: Math.max(0, Math.min(source.length, issue.to - shift)),
+  }));
+  return { lets: analysis.lets, types: analysis.letTypes, diagnostics };
+}
 export function analyzeComponents(
   sources: Record<string, string> = {},
+  lib?: SharedLib,
 ): Record<string, SourceAnalysis> {
   const registry = componentReferences(sources);
   const analyses = Object.fromEntries(
     Object.entries(sources).map(([name, source]) => [
       name,
-      analyzeSource(source, registry, name),
+      analyzeSource(source, registry, name, {}, lib),
     ]),
   );
   for (const [name, analysis] of Object.entries(analyses)) {

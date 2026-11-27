@@ -4,9 +4,11 @@
 package flutter
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"regexp"
+	"sort"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -47,6 +49,50 @@ type Input struct {
 	// SiteURL is the business's website: pages' imports sent with a secret
 	// are fetched through its server.
 	SiteURL string
+	// Messages are what t("key") says in each language (JSON, its keys in
+	// order); Language the project's own ("en" without one).
+	Messages json.RawMessage
+	Language string
+	// Custom is the project's own widgets' Dart (custom/<Name>.dart), by name:
+	// each replaces its stand-in. Packages are what they need, from pub.
+	Custom   map[string]string
+	Packages map[string]string
+	// Auth is the project's own sign-in (flux.json's providers.auth), in
+	// place of the shop's; nil without one.
+	Auth *Account
+}
+
+// Account is where a project's own sign-in goes (flutterProject.ts's AccountSettings).
+type Account struct {
+	SignIn  string `json:"signIn"`
+	SignUp  string `json:"signUp,omitempty"`
+	Me      string `json:"me"`
+	SignOut string `json:"signOut,omitempty"`
+	// Token and User are where the sign-in answer keeps them ("token"; the
+	// user, else me is asked).
+	Token string `json:"token,omitempty"`
+	User  string `json:"user,omitempty"`
+}
+
+// accountSetup is main.dart's StudioAccount for a project's own sign-in.
+func accountSetup(auth *Account) string {
+	named := []string{"signInUrl: " + dartString(auth.SignIn)}
+	if auth.SignUp != "" {
+		named = append(named, "signUpUrl: "+dartString(auth.SignUp))
+	}
+	named = append(named, "meUrl: "+dartString(auth.Me))
+	if auth.SignOut != "" {
+		named = append(named, "signOutUrl: "+dartString(auth.SignOut))
+	}
+	if auth.Token != "" {
+		named = append(named, "tokenPath: "+dartString(auth.Token))
+	}
+	if auth.User != "" {
+		named = append(named, "userPath: "+dartString(auth.User))
+	}
+	return "  // The project's own sign-in (flux.json's providers.auth): its token kept on the device.\n" +
+		"  WidgetsFlutterBinding.ensureInitialized();\n" +
+		"  studioAccount = StudioAccount(" + strings.Join(named, ", ") + ")..restore();\n"
 }
 
 // File is one project file.
@@ -117,7 +163,14 @@ func Files(compilation dart.Compilation, input Input) []File {
 		files = append(files[:3], append(native, files[3:]...)...)
 	}
 	for _, f := range compilation.Files {
-		files = append(files, File{f.Path, f.Source})
+		source := f.Source
+		// A Custom widget's stand-in, replaced by the project's own code.
+		for name, own := range input.Custom {
+			if f.Path == "lib/custom/"+dart.CustomFile(name)+".dart" {
+				source = own
+			}
+		}
+		files = append(files, File{f.Path, source})
 	}
 	return files
 }
@@ -154,6 +207,18 @@ func pubspec(input Input, name string, compilation dart.Compilation) string {
 	}
 	if len(library) > 0 {
 		iconBlock += "  # Upskale's library, for the components this app draws.\n" + strings.Join(library, "\n") + "\n"
+	}
+	// The project's own packages (flux.json), for its own widgets.
+	if len(input.Packages) > 0 {
+		names := make([]string, 0, len(input.Packages))
+		for name := range input.Packages {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		iconBlock += "  # The project's own packages (flux.json), for its custom/ widgets.\n"
+		for _, name := range names {
+			iconBlock += "  " + name + ": " + input.Packages[name] + "\n"
+		}
 	}
 	return "name: " + name + "\ndescription: " + js.Stringify(description) + `
 publish_to: none
@@ -400,10 +465,20 @@ func mainSource(compilation dart.Compilation, input Input) string {
 			"      }" + theme + ", brightness: Brightness.dark),\n" +
 			"      themeMode: " + modeOver + "ThemeMode." + config.ThemeMode(input.Config) + ",\n"
 	}
+	// An address no page has: the not-found page (Route(path: "*")), else the entry page.
+	fallback := "return _scoped(" + dartString(entry.ID) + ", " + dartString(entry.Path) + ", uri.path, const {}, values);"
+	for _, p := range routes {
+		if p.Path == "*" {
+			fallback = "return _scoped(" + dartString(p.ID) + ", '*', uri.path, const {}, values);"
+			break
+		}
+	}
 	var routePaths, patterns, cases []string
 	for _, p := range routes {
 		routePaths = append(routePaths, "    "+dartString(p.ID)+": "+dartString(p.Path)+",")
-		patterns = append(patterns, "  "+dartString(p.Path)+": "+dartString(p.ID)+",")
+		if p.Path != "*" {
+			patterns = append(patterns, "  "+dartString(p.Path)+": "+dartString(p.ID)+",")
+		}
 		cases = append(cases, "    case "+dartString(p.ID)+":\n      return const "+pageWidget(p, className)+";")
 	}
 	importSDK, configure := "", ""
@@ -504,8 +579,28 @@ PageRouteBuilder<void> _transitionRoute(
 }
 `
 	}
+	messages, convert := "", ""
+	scopes := "StudioStorefrontScope(child: child!)"
+	if compact := compactMessages(input.Messages); compact != "" {
+		language := input.Language
+		if language == "" {
+			language = "en"
+		}
+		convert = "import 'dart:convert';\n\n"
+		scopes = "StudioLanguageScope(child: StudioStorefrontScope(child: child!))"
+		messages = "  // The project's messages (t(\"key\")), and the language it starts in.\n" +
+			"  WidgetsFlutterBinding.ensureInitialized();\n" +
+			"  studioMessages = jsonDecode(" + dartString(compact) + ") as Map<String, dynamic>;\n" +
+			"  studioDefaultLanguage = " + dartString(language) + ";\n" +
+			"  studioStartLanguage();\n"
+	}
+	account := ""
+	if input.Auth != nil {
+		account = accountSetup(input.Auth)
+		scopes = "StudioAccountScope(notifier: studioAccount, child: " + scopes + ")"
+	}
 	return `// Generated by Upskale Studio. The app entry point: one route per page.
-import 'package:flutter/material.dart';
+` + convert + `import 'package:flutter/material.dart';
 ` + importSDK + `
 import 'studio_generated.dart';
 
@@ -514,7 +609,7 @@ void main() {
   studioRoutePaths.addAll(const {
 ` + strings.Join(routePaths, "\n") + `
   });
-` + noticeStyle(input.Config) + `  runApp(const StudioApp());
+` + messages + account + noticeStyle(input.Config) + `  runApp(const StudioApp());
 }
 
 class StudioApp extends StatelessWidget {
@@ -530,7 +625,7 @@ class StudioApp extends StatelessWidget {
 ` + strings.Join(colors, "\n") + `
       }` + theme + `),
 ` + dark + `      // The storefront (location, stores, menu, cart) above every page.
-      builder: (context, child) => StudioStorefrontScope(child: child!),
+      builder: (context, child) => ` + scopes + `,
       initialRoute: ` + dartString(start.Path) + `,
       // Only the first page: not the pages its path is nested under.
       onGenerateInitialRoutes: (initial) => [_route(RouteSettings(name: initial))],
@@ -624,7 +719,7 @@ Widget _page(String location, Map<String, dynamic> values) {
     if (params == null) continue;
     return _scoped(pageId, pattern, uri.path, params, values);
   }
-  return _scoped(` + dartString(entry.ID) + `, ` + dartString(entry.Path) + `, uri.path, const {}, values);
+  ` + fallback + `
 }
 
 Map<String, String>? _match(String pattern, List<String> segments) {
@@ -723,51 +818,7 @@ func pageWidget(p dart.Page, className func(string) string) string {
 	}
 	imports := make([]string, len(p.Data))
 	for i, item := range p.Data {
-		fields := []string{"name: " + dartString(item.Name)}
-		if item.Source == "client" {
-			imports[i] = "StudioImport(" + fields[0] + ", client: " + dartString(item.Resource) + ")"
-			continue
-		}
-		switch {
-		case item.Source == "tenant":
-			resource := pagedata.Resources[item.Resource]
-			fields = append(fields, "path: "+dartString(resource.Path))
-			var query []string
-			for _, param := range resource.Params {
-				if !strings.Contains(resource.Path, "{"+param.Name+"}") {
-					query = append(query, dartString(param.Name))
-				}
-			}
-			if len(query) > 0 {
-				fields = append(fields, "query: ["+strings.Join(query, ", ")+"]")
-			}
-		case item.Secret != "":
-			fields = append(fields, "viaSite: true")
-		default:
-			fields = append(fields, "url: "+dartString(item.URL))
-		}
-		if item.Select != "" && !(item.Source == "external" && item.Secret != "") {
-			fields = append(fields, "select: "+dartString(item.Select))
-		}
-		// The signed-in customer's: asked with their session.
-		if item.Source == "tenant" && pagedata.Resources[item.Resource].Auth {
-			fields = append(fields, "auth: true")
-		}
-		if len(item.Params) > 0 {
-			params := make([]string, len(item.Params))
-			for j, param := range item.Params {
-				args := []string{dartString(param.Name), dartString(param.From)}
-				if param.Value != "" || param.Fallback != nil {
-					args = append(args, dartString(param.Value))
-				}
-				if param.Fallback != nil {
-					args = append(args, dartString(*param.Fallback))
-				}
-				params[j] = "StudioImportParam(" + strings.Join(args, ", ") + ")"
-			}
-			fields = append(fields, "params: ["+strings.Join(params, ", ")+"]")
-		}
-		imports[i] = "StudioImport(" + strings.Join(fields, ", ") + ")"
+		imports[i] = dart.StudioImport(item)
 	}
 	return "StudioPageData(page: " + dartString(p.ID) + ", imports: [" + strings.Join(imports, ", ") + "], child: " + className(p.ID) + "())"
 }
@@ -794,4 +845,18 @@ func noticeStyle(cfg *js.JSON) string {
 	}
 	return "  // How the messages actions show look (Config's notice).\n" +
 		"  studioNotice = const StudioNoticeStyle(" + strings.Join(parts, ", ") + ");\n"
+}
+
+// compactMessages is a project's messages as compact JSON, its keys in the
+// order written (JSON.stringify's), or "" without any.
+func compactMessages(raw json.RawMessage) string {
+	var probe map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &probe) != nil || len(probe) == 0 {
+		return ""
+	}
+	var out bytes.Buffer
+	if json.Compact(&out, raw) != nil {
+		return ""
+	}
+	return out.String()
 }

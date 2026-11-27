@@ -2,6 +2,7 @@ package pagedata
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/iamsinyagepr/flux/cdsl"
@@ -58,6 +59,32 @@ var schemaNames = map[string]string{"Schema.product": "Product", "Schema.restaur
 type reader struct {
 	source string
 	fields *Fields
+	// component is a component's own data: its params read its options,
+	// never the page's route.
+	component bool
+}
+
+func init() {
+	cdsl.ReadComponentData = func(root *cdsl.Expr) (map[string]string, []cdsl.Diagnostic) {
+		data, problems := ReadComponentData(root)
+		var out []cdsl.Diagnostic
+		for _, p := range problems {
+			out = append(out, cdsl.Diagnostic{Code: "page-data", Severity: "error", Message: p.Message, From: p.From, To: p.To})
+		}
+		return ImportScope(data), out
+	}
+}
+
+// ReadComponentData is a component's own data (its usingClient): the
+// customer's own (Client.…), and what it fetches itself where it's drawn,
+// its params read from its options (pageSource.ts's readComponentData).
+func ReadComponentData(root *cdsl.Expr) ([]Import, []Problem) {
+	if root == nil || !root.IsCall("Component") || root.Arg("data") == nil {
+		return nil, nil
+	}
+	r := &reader{fields: &Fields{}, component: true}
+	data := r.data(root.Arg("data"))
+	return data, r.fields.Problems
 }
 
 func (r *reader) problem(node *cdsl.Expr, message string) {
@@ -174,17 +201,23 @@ func (r *reader) value(expr *cdsl.Expr, earlier map[string]bool, label string) (
 		family, field, dotted := strings.Cut(expr.Name, ".")
 		single := dotted && !strings.Contains(field, ".")
 		switch {
-		case family == "route" && single:
+		case !r.component && family == "route" && single:
 			return Param{From: "route", Value: field}, true
-		case family == "query" && single:
+		case !r.component && family == "query" && single:
 			return Param{From: "query", Value: field}, true
+		case r.component && family == "options" && single:
+			return Param{From: "option", Value: field}, true
 		case expr.Name == "site.store":
 			return Param{From: "store"}, true
 		case earlier[family]:
 			return Param{From: "import", Value: expr.Name}, true
 		}
 	}
-	r.problem(expr, label+" needs a value it can be fetched with: route.x (the path), query.x (the address), site.store, an earlier Data's field (such as dish.store_id) or a plain value.")
+	if r.component {
+		r.problem(expr, label+" needs a value it can be fetched with: options.x (what the component is given), site.store, an earlier Data's field or a plain value.")
+	} else {
+		r.problem(expr, label+" needs a value it can be fetched with: route.x (the path), query.x (the address), site.store, an earlier Data's field (such as dish.store_id) or a plain value.")
+	}
 	return Param{}, false
 }
 
@@ -201,6 +234,61 @@ func (r *reader) withFallback(p Param) Param {
 	}
 	return p
 }
+
+// pages is Pages(param:, start:, size:, next:): how an API pages a list,
+// or nil with a problem (pageSource.ts's readPages).
+func (r *reader) pages(node *cdsl.Expr) *Pages {
+	if !node.IsCall("Pages") {
+		r.problem(node, "pages is Pages(param: \"page\") (numbered pages) or Pages(param: \"cursor\", next: \"next_cursor\") (a cursor).")
+		return nil
+	}
+	for _, key := range node.Args.Keys() {
+		switch key {
+		case "param", "start", "size", "next":
+		default:
+			r.problem(node.Args.Get(key), "Pages has no "+key+": it takes param, start, size and next.")
+		}
+	}
+	param := cdsl.LiteralValue(node.Arg("param"))
+	if param.Kind() != js.String || !pagesParam.MatchString(param.Str()) {
+		at := node.Arg("param")
+		if at == nil {
+			at = node
+		}
+		r.problem(at, "Pages needs param: the query parameter each page is asked with (\"page\", \"cursor\").")
+		return nil
+	}
+	pages := &Pages{Param: param.Str()}
+	whole := func(key string, min, max int) *int {
+		given := node.Arg(key)
+		if given == nil {
+			return nil
+		}
+		v := cdsl.LiteralValue(given)
+		if v.Kind() != js.Number || v.Num() != float64(int(v.Num())) || v.Num() < float64(min) || v.Num() > float64(max) {
+			r.problem(given, key+" is a whole number, "+strconv.Itoa(min)+" to "+strconv.Itoa(max)+".")
+			return nil
+		}
+		n := int(v.Num())
+		return &n
+	}
+	pages.Start = whole("start", 0, 1000000)
+	pages.Size = whole("size", 1, 1000)
+	if given := node.Arg("next"); given != nil {
+		next := cdsl.LiteralValue(given)
+		switch {
+		case next.Kind() != js.String || next.Str() == "":
+			r.problem(given, "next is where the answer says the next page's cursor: a dotted path (\"meta.next_cursor\").")
+		case node.Arg("start") != nil:
+			r.problem(node.Arg("start"), "start is for numbered pages: a cursor's first page is asked without one.")
+		default:
+			pages.Next = next.Str()
+		}
+	}
+	return pages
+}
+
+var pagesParam = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]*$`)
 
 func optionalText(e *cdsl.Expr) (string, bool) {
 	if e == nil {
@@ -277,6 +365,10 @@ func (r *reader) data(list *cdsl.Expr) []Import {
 					entry.Params = append(entry.Params, r.withFallback(p))
 				}
 			}
+			if r.component && known.Auth {
+				r.problem(from, from.Name+" is the signed-in customer's: import it in the page, and give it to the component as an option.")
+				continue
+			}
 		case from.Name == "Http":
 			entry = Import{Name: name, Source: "external", URL: cdsl.Text(from.Arg("url"))}
 			if secret, ok := optionalText(from.Arg("secret")); ok {
@@ -284,6 +376,17 @@ func (r *reader) data(list *cdsl.Expr) []Import {
 			}
 			if header, ok := optionalText(from.Arg("header")); ok {
 				entry.SecretHeader = header
+			}
+			if given := from.Arg("auth"); given != nil {
+				auth := cdsl.LiteralValue(given)
+				switch {
+				case auth.Kind() != js.Boolean:
+					r.problem(given, "auth is true or false: whether it's sent with the signed-in visitor's token.")
+				case auth.Truthy() && entry.Secret != "" && (entry.SecretHeader == "" || strings.EqualFold(entry.SecretHeader, "authorization")):
+					r.problem(given, "The visitor's token goes in Authorization: send the secret in another header (header: \"X-Api-Key\").")
+				default:
+					entry.Auth = auth.Truthy()
+				}
 			}
 			given := from.Arg("params")
 			if given != nil && given.Kind != cdsl.List {
@@ -309,6 +412,38 @@ func (r *reader) data(list *cdsl.Expr) []Import {
 		}
 		if fetch.Kind() == js.String && fetch.Str() == "client" {
 			entry.Fetch = "client"
+		}
+		if given := item.Arg("poll"); given != nil {
+			poll := cdsl.LiteralValue(given)
+			switch {
+			case poll.Kind() != js.Number || poll.Num() != float64(int(poll.Num())) || poll.Num() < 5 || poll.Num() > 86400:
+				r.problem(given, "poll is how often, in seconds, the browser asks for it again while the page is open: 5 to 86400.")
+			case entry.Fetch != "client" || entry.Source == "client":
+				r.problem(given, "poll is for usingClient data from an API: the browser asks for it again while the page is open.")
+			default:
+				entry.Poll = int(poll.Num())
+			}
+		}
+		if given := item.Arg("pages"); given != nil {
+			if pages := r.pages(given); pages != nil {
+				inURL, inParams := false, false
+				for _, name := range Placeholders(entry.URL) {
+					inURL = inURL || name == pages.Param
+				}
+				for _, p := range entry.Params {
+					inParams = inParams || p.Name == pages.Param
+				}
+				switch {
+				case entry.Fetch != "client" || entry.Source != "external":
+					r.problem(given, "pages is for usingClient data from an API (Http): the browser asks for a page at a time, LoadMore the next.")
+				case inURL:
+					r.problem(given, "pages sends "+pages.Param+" in the address's query (?"+pages.Param+"=2): leave {"+pages.Param+"} out of the url.")
+				case inParams:
+					r.problem(given, "pages sends "+pages.Param+" itself: leave it out of params.")
+				default:
+					entry.Pages = pages
+				}
+			}
 		}
 		if typeArg := item.Arg("type"); typeArg != nil {
 			if typeArg.Kind != cdsl.Ref {
@@ -352,7 +487,16 @@ func (r *reader) seo(seo *cdsl.Expr) {
 		return ""
 	}
 	out.Title, out.Description, out.Image = text("title"), text("description"), text("image")
-	if schema := seo.Arg("schema"); schema != nil {
+	if schema := seo.Arg("schema"); schema.IsCall("Schema") {
+		// Any schema.org type, its fields a record over the page's data.
+		kind := cdsl.LiteralValue(schema.Arg("type"))
+		values := schema.Arg("values")
+		if kind.Kind() != js.String || !SchemaType.MatchString(kind.Str()) || values == nil {
+			r.problem(schema, "schema is Schema(type: \"Event\", values: { … }), Schema.product(of: dish) or Schema.restaurant(of: store).")
+		} else {
+			out.Schema, out.Values = kind.Str(), js.Slice(r.source, values.From, values.To)
+		}
+	} else if schema != nil {
 		kind := ""
 		var subject *cdsl.Expr
 		if schema.Kind == cdsl.Call {
@@ -360,7 +504,7 @@ func (r *reader) seo(seo *cdsl.Expr) {
 			subject = schema.Arg("of")
 		}
 		if kind == "" || subject == nil || subject.Kind != cdsl.Ref || strings.Contains(subject.Name, ".") {
-			r.problem(schema, "schema is Schema.product(of: dish) or Schema.restaurant(of: store): what it describes, by its Data name.")
+			r.problem(schema, "schema is Schema(type: \"Event\", values: { … }), Schema.product(of: dish) or Schema.restaurant(of: store).")
 		} else {
 			out.Schema, out.Subject = kind, subject.Name
 		}
@@ -402,7 +546,7 @@ func declaredResourceType(resource string) string {
 // DeclaredType holds dish<Product> or stores<Store[]> to the import's source
 // (pageData.ts's declaredType).
 func DeclaredType(imp Import, declared string) Held {
-	if declared == "Json" {
+	if declared == "Json" || declared == "Json[]" {
 		return Held{}
 	}
 	element := strings.TrimSuffix(declared, "[]")

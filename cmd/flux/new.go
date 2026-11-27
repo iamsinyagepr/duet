@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -19,6 +21,33 @@ var templates embed.FS
 var templateNames = []string{"site", "app", "store"}
 
 var projectName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,99}$`)
+var storefrontTemplateName = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+type storefrontTemplate struct {
+	ID string `json:"id"`
+}
+
+func embeddedStorefrontTemplates() (map[string]struct{}, error) {
+	raw, err := templates.ReadFile("templates/catalog.json")
+	if err != nil {
+		return nil, fmt.Errorf("read storefront template catalog: %w", err)
+	}
+	var catalog []storefrontTemplate
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		return nil, fmt.Errorf("decode storefront template catalog: %w", err)
+	}
+	ids := make(map[string]struct{}, len(catalog))
+	for _, item := range catalog {
+		if !storefrontTemplateName.MatchString(item.ID) {
+			return nil, fmt.Errorf("invalid storefront template ID %q", item.ID)
+		}
+		if _, exists := ids[item.ID]; exists {
+			return nil, fmt.Errorf("duplicate storefront template ID %q", item.ID)
+		}
+		ids[item.ID] = struct{}{}
+	}
+	return ids, nil
+}
 
 // title is a project's name as a person reads it: "my-shop" → "My Shop".
 func title(name string) string {
@@ -31,10 +60,10 @@ func title(name string) string {
 
 func runNew(args []string) error {
 	flags := flag.NewFlagSet("new", flag.ExitOnError)
-	template := flags.String("template", "site", "site (a website), app (a Flutter app) or store (a storefront on an Upskale business's API)")
+	template := flags.String("template", "site", "site, app, store or a storefront template slug")
 	flags.Parse(flagsAnywhere(args))
 	if flags.NArg() != 1 {
-		return errors.New("usage: flux new <name> [--template site|app|store]")
+		return errors.New("usage: flux new <name> [--template site|app|store|<storefront-template>]")
 	}
 	dir := flags.Arg(0)
 	name := strings.ToLower(filepath.Base(dir))
@@ -45,19 +74,30 @@ func runNew(args []string) error {
 	if !projectName.MatchString(name) {
 		return fmt.Errorf("%q isn't a usable project name: lowercase letters, digits, dots, dashes and underscores", name)
 	}
+	storefrontTemplates, err := embeddedStorefrontTemplates()
+	if err != nil {
+		return err
+	}
 	known := false
 	for _, t := range templateNames {
 		known = known || t == *template
 	}
+	_, storefront := storefrontTemplates[*template]
+	known = known || storefront
 	if !known {
-		return fmt.Errorf("unknown template %q: %s", *template, strings.Join(templateNames, ", "))
+		names := append([]string{}, templateNames...)
+		for name := range storefrontTemplates {
+			names = append(names, name)
+		}
+		sort.Strings(names[len(templateNames):])
+		return fmt.Errorf("unknown template %q: %s", *template, strings.Join(names, ", "))
 	}
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
 		return fmt.Errorf("%s isn't empty", dir)
 	}
 	root := path.Join("templates", *template)
 	replace := strings.NewReplacer("{{name}}", name, "{{title}}", title(name))
-	err := fs.WalkDir(templates, root, func(p string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(templates, root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -90,7 +130,11 @@ func runNew(args []string) error {
 	case "store":
 		fmt.Printf("  cd %s\n  flux dev\n\nIt runs on sample data. Put your business's API address in flux.json\n(providers.upskale.api) for its real stores.\n", dir)
 	default:
-		fmt.Printf("  cd %s\n  flux dev\n", dir)
+		if storefront {
+			fmt.Printf("  cd %s\n  flux dev\n\nIt runs on sample data. Put your business's API address in flux.json\n(providers.upskale.api) for its real stores.\n", dir)
+		} else {
+			fmt.Printf("  cd %s\n  flux dev\n", dir)
+		}
 	}
 	return nil
 }

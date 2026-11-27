@@ -181,6 +181,10 @@ func (w *fieldWalk) value(n *cdsl.Expr, s fieldScope) [][]string {
 		if alias, ok := s[head]; ok {
 			return extend(alias, rest...)
 		}
+		// A Let's name: what its value reads.
+		if value := w.def.analysis.Lets.Get(head); value != nil {
+			return extend(w.value(value, fieldScope{}), rest...)
+		}
 		if head == "" || (head[0] >= 'A' && head[0] <= 'Z') || w.clients[head] != "" {
 			return nil
 		}
@@ -225,6 +229,10 @@ func (w *fieldWalk) value(n *cdsl.Expr, s fieldScope) [][]string {
 		return nil
 	case cdsl.Call:
 		return w.call(n, s)
+	case cdsl.Lambda:
+		// A function handed to something not followed: its item could be anything.
+		w.use(n.Child, s.with(n.Name, nil))
+		return nil
 	}
 	// Something not followed: whatever it reads, it reads whole.
 	for _, child := range cdsl.Children(n) {
@@ -300,6 +308,11 @@ func (w *fieldWalk) function(n *cdsl.Expr, s fieldScope) [][]string {
 	// reads the items whole.
 	fieldsOf := func(list [][]string, keys ...*cdsl.Expr) {
 		for _, key := range keys {
+			if key != nil && key.Kind == cdsl.Lambda {
+				// x => …: what it reads of x, it reads of each item.
+				w.use(key.Child, s.with(key.Name, list))
+				continue
+			}
 			v := cdsl.LiteralValue(key)
 			if v.Kind() != js.String {
 				for _, p := range list {
@@ -314,10 +327,63 @@ func (w *fieldWalk) function(n *cdsl.Expr, s fieldScope) [][]string {
 		}
 	}
 	switch n.Name {
-	case "take", "first":
+	case "take", "first", "last", "reverse":
 		list := w.value(arg(0), s)
 		rest(1)
 		return list
+	case "map":
+		// Each item's field, or what x => … makes of it.
+		list := w.value(arg(0), s)
+		rest(2)
+		switch key := arg(1); {
+		case key != nil && key.Kind == cdsl.Lambda:
+			return w.value(key.Child, s.with(key.Name, list))
+		case cdsl.LiteralValue(key).Kind() == js.String:
+			return extend(list, strings.Split(cdsl.LiteralValue(key).Str(), ".")...)
+		}
+		w.use(arg(1), s)
+		for _, p := range list {
+			w.reads.mark(p, true)
+		}
+		return nil
+	case "find":
+		list := w.value(arg(0), s)
+		fieldsOf(list, arg(1))
+		rest(2)
+		return list
+	case "any", "all":
+		fieldsOf(w.value(arg(0), s), arg(1))
+		rest(2)
+		return nil
+	case "groupBy":
+		// Its groups' items are read through key and items: all of each.
+		w.use(arg(0), s)
+		w.use(arg(1), s)
+		rest(2)
+		return nil
+	case "unique", "sort":
+		// By a field of each item (all of each, without one).
+		list := w.value(arg(0), s)
+		if key := arg(1); key != nil {
+			fieldsOf(list, key)
+		} else {
+			for _, p := range list {
+				w.reads.mark(p, true)
+			}
+		}
+		rest(2)
+		return list
+	case "sum":
+		list := w.value(arg(0), s)
+		if key := arg(1); key != nil {
+			fieldsOf(list, key)
+		} else {
+			for _, p := range list {
+				w.reads.mark(p, true)
+			}
+		}
+		rest(2)
+		return nil
 	case "filter":
 		list := w.value(arg(0), s)
 		fieldsOf(list, arg(1))

@@ -87,6 +87,11 @@ export function MenuLevel({
     all[next]?.focus();
   };
   const submenu = open && items[open.index]?.children;
+  // The item hovered or reached with the arrow keys: its info card, if it has one, beside the menu.
+  const [active, setActive] = useState<number>();
+  const listed = items.map((item) => item.label).join("\n");
+  useEffect(() => setActive(undefined), [listed]);
+  const info = active !== undefined && !submenu ? items[active]?.info : undefined;
   return (
     <div ref={menu} role="menu" aria-label={label} className="studio-context-menu" style={position} onKeyDown={keyDown}>
       {search}
@@ -141,9 +146,11 @@ export function MenuLevel({
             aria-expanded={item.children ? open?.index === index : undefined}
             className={[item.children && open?.index === index ? "is-open" : "", item.danger ? "is-danger" : ""].filter(Boolean).join(" ") || undefined}
             onMouseEnter={(event) => {
+              setActive(index);
               if (item.children && !item.disabled) openAt(index, event.currentTarget);
               else if (open) setOpen(undefined);
             }}
+            onFocus={() => setActive(index)}
             onClick={(event) => {
               if (item.children) return openAt(index, event.currentTarget);
               onCloseAll();
@@ -173,6 +180,29 @@ export function MenuLevel({
         </div>
         ),
       )}
+      {info && <MenuInfo menu={menu}>{info}</MenuInfo>}
+    </div>
+  );
+}
+
+/** An item's info card, beside its menu: on the right, or the left when the right has no room. */
+function MenuInfo({ menu, children }: { menu: { current: HTMLDivElement | null }; children: ReactNode }) {
+  const card = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number }>();
+  useLayoutEffect(() => {
+    const box = menu.current?.getBoundingClientRect();
+    const width = card.current?.getBoundingClientRect().width ?? 340;
+    const height = card.current?.getBoundingClientRect().height ?? 0;
+    if (!box) return;
+    const right = box.right + 6;
+    setPlace({
+      left: right + width + 8 <= window.innerWidth ? right : Math.max(8, box.left - width - 6),
+      top: Math.max(8, Math.min(box.top, window.innerHeight - height - 8)),
+    });
+  }, [children, menu]);
+  return (
+    <div ref={card} className="studio-context-menu-info" role="note" style={place ?? { visibility: "hidden", left: 0, top: 0 }}>
+      {children}
     </div>
   );
 }

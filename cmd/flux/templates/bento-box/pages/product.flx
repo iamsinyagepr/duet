@@ -1,0 +1,45 @@
+Page(
+  name: "Product options",
+  route: Route(path: "/stores/$storeId/products/$productId"),
+  seo: Seo(title: "${product.name} | ${store.name}", description: product.description, image: product.image_url, schema: Schema.product(of: product)),
+)
+
+usingServer(
+  product<Product>(src: Tenant.product(id: route.productId)),
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  choices<ProductChoices>(src: Client.choices()),
+)
+
+State(
+  quantity: Number(default: 1),
+)
+
+Build(
+  Scaffold(
+    appBar: BentoBoxHeader(),
+    body: ScrollView(label: "Product options", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 8), children: [
+    Button(label: "BACK TO THE MENU", style: ButtonStyle.ghost, icon: Icons.chevronLeft, onTap: Navigate(to: Route.menu)),
+    If(condition: product != null, then: Column(gap: Space.lg, children: [
+      Image(src: product.image_url, alt: product.name, aspectRatio: 1, radius: Radius.none),
+      Text(child: product.name, size: FontSize.xxl, weight: FontWeight.regular, letterSpacing: 3, align: TextAlign.center, lineHeight: 1.15),
+      Text(child: formatMoney(product.display_price_cents), size: FontSize.lg, fontStyle: FontStyle.italic, color: Color.primary),
+      Text(child: product.description, size: FontSize.sm, color: Color.textMuted),
+      Divider(),
+      If(condition: choices.groups.length > 0, then: Text(child: "ARRANGE IT", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted)),
+      ForEach(items: choices.groups, as: "group", child: Column(gap: Space.xs, children: [
+        Row(gap: Space.md, children: [Expanded(child: Text(child: group.depth > 0 ? "— ${group.label}" : group.label, size: FontSize.lg)), Text(child: group.single ? "Choose one" : "Up to ${group.max}", color: Color.textMuted, size: FontSize.xs, fontStyle: FontStyle.italic)]),
+        ForEach(items: group.choices, as: "choice", child: Box(padding: Insets(y: 6), onTap: ToggleOption(group: group.id, choice: choice.id), ariaLabel: choice.label, child: Row(gap: Space.md, children: [Text(child: choice.selected ? "●" : "○", color: Color.primary), Expanded(child: Text(child: choice.label, color: choice.disabled ? Color.textMuted : Color.text)), Text(child: choice.price_cents > 0 ? "+ ${formatMoney(choice.price_cents)}" : "Included", size: FontSize.sm, color: Color.textMuted, fontStyle: FontStyle.italic)]))),
+        Divider()
+      ])),
+      TextField(state: "quantity", label: "Quantity", type: InputType.number, min: 1, max: 99, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.none),
+      Row(children: [Expanded(child: Text(child: "Total", weight: FontWeight.semibold)), Text(child: formatMoney((product.display_price_cents + choices.addon_price_cents) * state.quantity), weight: FontWeight.semibold)]),
+      Button(label: "ADD TO BOX", fullWidth: true, disabled: !product.is_available, onTap: AddConfiguredProduct(quantity: state.quantity))
+    ]), else: Text(child: "Choose something from the menu.", size: FontSize.sm, color: Color.textMuted))
+  ])]))
+    ])),
+  )
+)

@@ -1,0 +1,17 @@
+{
+ "name": "Lib",
+ "libSource": "Let(\n  vat: 0.15,\n  withVat: cents => cents * (1 + vat),\n  brand: upper(\"Bean & Bloom\"),\n)",
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Text(child: brand), Text(child: formatMoney(withVat(1000))), Badge(label: \"${vat * 100}% VAT\")]))])"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": "",
+ "componentSources": {
+  "Price": "Component(dsl: 1, id: \"custom/price\", name: \"Price\", kind: Kind.section, description: \"Price\",\n      options: [NumberOption(name: \"cents\", label: \"Cents\", min: 0, max: 1000000, default: 100)],\n      variants: [Variant(id: \"default\", label: \"Default\", build: Text(child: formatMoney(withVat(options.cents))))])"
+ }
+}

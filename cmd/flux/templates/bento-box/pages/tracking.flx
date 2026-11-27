@@ -1,0 +1,35 @@
+Page(name: "Order tracking", route: Route(path: "/orders/$orderId"))
+
+usingClient(
+  order<Order>(src: Tenant.order(id: route.orderId)),
+  review<OrderReview>(src: Client.review()),
+)
+
+Build(
+  Scaffold(
+    appBar: BentoBoxHeader(),
+    body: ScrollView(label: "Order tracking", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 8), children: [
+    Text(child: "YOUR BOX IS ON THE WAY", size: FontSize.xxl, weight: FontWeight.regular, letterSpacing: 3, align: TextAlign.center, lineHeight: 1.15),
+    If(condition: order != null, then: Column(gap: Space.md, children: [
+      Grid(cols: 2, gap: Space.sm, children: [Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [Text(child: "Order", color: Color.textMuted, size: FontSize.xs), Text(child: order.order_number, weight: FontWeight.semibold)])), Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [Text(child: "Total", color: Color.textMuted, size: FontSize.xs), Text(child: formatMoney(order.total_cents), weight: FontWeight.semibold)]))]),
+      If(condition: order.status == "cancelled" || order.status == "failed", then: Badge(label: order.status == "pending" ? "Received" : order.status == "confirmed" ? "Confirmed" : order.status == "preparing" ? "Being prepared" : order.status == "ready" ? "Ready" : order.status == "out_for_delivery" ? "On its way" : order.status == "delivered" ? "Delivered" : order.status == "cancelled" ? "Cancelled" : "Not completed", tone: Tone.danger), else: Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.check, size: Size.sm, color: (order.status == "pending" || order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Expanded(child: Text(child: "Received", weight: order.status == "pending" ? FontWeight.bold : FontWeight.regular, color: (order.status == "pending" || order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)), If(condition: order.status == "pending", then: Badge(label: "Now", tone: Tone.primary))]),
+        Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.check, size: Size.sm, color: (order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Expanded(child: Text(child: "Confirmed", weight: order.status == "confirmed" ? FontWeight.bold : FontWeight.regular, color: (order.status == "confirmed" || order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)), If(condition: order.status == "confirmed", then: Badge(label: "Now", tone: Tone.primary))]),
+        Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.check, size: Size.sm, color: (order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Expanded(child: Text(child: "Preparing", weight: order.status == "preparing" ? FontWeight.bold : FontWeight.regular, color: (order.status == "preparing" || order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)), If(condition: order.status == "preparing", then: Badge(label: "Now", tone: Tone.primary))]),
+        Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.check, size: Size.sm, color: (order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Expanded(child: Text(child: "Ready", weight: order.status == "ready" ? FontWeight.bold : FontWeight.regular, color: (order.status == "ready" || order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)), If(condition: order.status == "ready", then: Badge(label: "Now", tone: Tone.primary))]),
+        If(condition: order.fulfilment_type == "delivery", then: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.check, size: Size.sm, color: (order.status == "out_for_delivery" || order.status == "delivered") ? Color.primary : Color.border), Expanded(child: Text(child: "On its way", weight: order.status == "out_for_delivery" ? FontWeight.bold : FontWeight.regular, color: (order.status == "out_for_delivery" || order.status == "delivered") ? Color.text : Color.textMuted)), If(condition: order.status == "out_for_delivery", then: Badge(label: "Now", tone: Tone.primary))])),
+        Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.check, size: Size.sm, color: (order.status == "delivered") ? Color.primary : Color.border), Expanded(child: Text(child: "Delivered", weight: order.status == "delivered" ? FontWeight.bold : FontWeight.regular, color: (order.status == "delivered") ? Color.text : Color.textMuted)), If(condition: order.status == "delivered", then: Badge(label: "Now", tone: Tone.primary))])]))),
+      Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [ForEach(items: order.items, as: "line", child: Row(gap: Space.sm, children: [Badge(label: line.quantity, tone: Tone.primary), Expanded(child: Text(child: line.product_name)), Text(child: formatMoney(line.line_total_cents))]))])),
+      If(condition: order.status == "pending" || order.status == "confirmed", then: Button(label: "Cancel order", style: ButtonStyle.secondary, onTap: CancelOrder())),
+      If(condition: order.status == "delivered" && review == null, then: Wrap(spacing: Space.sm, children: [
+        Text(child: "Rate your food"),
+        Button(label: "5 stars", style: ButtonStyle.secondary, size: Size.sm, onTap: SubmitReview(foodRating: 5)),
+        Button(label: "4 stars", style: ButtonStyle.ghost, size: Size.sm, onTap: SubmitReview(foodRating: 4)),
+      ])),
+      If(condition: review != null, then: Text(child: "Thanks for your review: ${review.food_rating}/5", color: Color.textMuted))
+    ]), else: Text(child: "Place an order to track it here.", size: FontSize.sm, color: Color.textMuted)),
+    Button(label: "All orders", style: ButtonStyle.ghost, onTap: Navigate(to: Route.orders))
+  ])]))
+    ])),
+  )
+)

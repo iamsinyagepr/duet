@@ -1,0 +1,30 @@
+{
+  "name": "{{name}}",
+  "description": "A bright grocery app: the chosen store's city, hours and delivery options up top, and produce three to a row.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#2f7d32",
+      "primaryInk": "#ffffff",
+      "background": "#ffffff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#eef7ee",
+      "text": "#16301a",
+      "textMuted": "#5d7461",
+      "border": "#dbe8dc"
+    },
+    "spacing": {},
+    "radii": {
+      "md": 16,
+      "lg": 24
+    },
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

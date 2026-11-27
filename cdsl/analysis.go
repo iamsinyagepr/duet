@@ -38,17 +38,24 @@ type Analysis struct {
 	Options     []*Expr
 	Parts       NamedExprs
 	States      NamedExprs
-	Name        string
+	// Lets are Let(...)'s values by name, in order: each read where it's named.
+	Lets NamedExprs
+	// LetTypes are each Let's type, as the names after it read it.
+	LetTypes map[string]string
+	// Saved are the states kept between visits (saved: true), in order.
+	Saved []string
+	Name  string
 }
 
 var (
 	inputName    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,59}$`)
 	identifier   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	customName   = regexp.MustCompile(`^[A-Z][A-Za-z0-9]{0,59}$`)
 	componentID  = regexp.MustCompile(`^[a-z0-9-]+/[a-z0-9-]+$`)
 	widgetGroups = []string{"Layout", "Content", "Behavior", "Composition", "Storefront", "Storefront controls", "Components", "Forms", "Library"}
 	protoNames   = map[string]bool{"__proto__": true, "prototype": true, "constructor": true}
 	stateTypes   = map[string]string{"BoolState": "boolean", "StringState": "string", "NumberState": "number"}
-	formFields   = map[string]bool{"TextField": true, "SearchField": true, "Checkbox": true, "SelectField": true}
+	formFields   = map[string]bool{"TextField": true, "SearchField": true, "Checkbox": true, "SelectField": true, "Switch": true, "Slider": true, "RadioGroup": true, "FileInput": true}
 )
 
 // ValidInputName is formRuntime's validInputName.
@@ -66,6 +73,11 @@ func contains(list []string, s string) bool {
 }
 
 // Context is what analysis checks a source against.
+// ReadComponentData is a component's own data (its usingClient), as names
+// and types, and what's wrong with it: package pagedata's, set as it loads
+// (pagedata imports cdsl, so cdsl can't call it).
+var ReadComponentData func(root *Expr) (map[string]string, []Diagnostic)
+
 type Context struct {
 	// Components are the project's own components, by name.
 	Components map[string]*registry.Entry
@@ -76,6 +88,8 @@ type Context struct {
 	// Data are a page's imports (its Data settings) by name, with their
 	// types: names its Flux may read (pagedata.ImportScope).
 	Data map[string]string
+	// Lib is the project's lib.flx: its lets, in scope before the source's own.
+	Lib *Lib
 }
 
 func (c Context) customTokens(family string) []string {
@@ -130,6 +144,35 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		}
 	}
 	for _, state := range ListItems(root.Arg("states")) {
+		if name := Text(state.Arg("name")); state.Kind == Call && js.StrictEquals(LiteralValue(state.Arg("saved")), js.BoolValue(true)) && !contains(result.Saved, name) {
+			result.Saved = append(result.Saved, name)
+		}
+	}
+	for _, state := range ListItems(root.Arg("states")) {
+		if state.Kind == Call && (state.Name == "ListState" || state.Name == "RecordState") && state.Arg("default") != nil {
+			// A list or a record of fixed values.
+			name := Text(state.Arg("name"))
+			if !ValidInputName(name) {
+				issue(state, "State names must be valid identifiers.")
+			}
+			if result.States.Has(name) {
+				issue(state, "Duplicate state: "+name)
+			}
+			given := state.Arg("default")
+			want := List
+			if state.Name == "RecordState" {
+				want = Record
+			}
+			if given.Kind != want || !fixedValue(given) {
+				if state.Name == "ListState" {
+					issue(state, "A List state's default is a list of fixed values.")
+				} else {
+					issue(state, "A Record state's default is a record of fixed values.")
+				}
+			}
+			result.States.Set(name, given)
+			continue
+		}
 		expected, isState := stateTypes[state.Name]
 		if state.Kind != Call || !isState || state.Arg("default") == nil {
 			continue
@@ -204,11 +247,21 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			if node.Arg("state") != nil && !result.States.Has(bound) {
 				issue(node, "Unknown state binding: "+bound)
 			}
-			if def := result.States.Get(bound); bound != "" && def != nil {
+			if node.Name == "FileInput" {
+				// A file is a record: { name, type, size, data }.
+				if def := result.States.Get(bound); bound != "" && def != nil && def.Kind != Record && !(def.Kind == Literal && def.Value.IsNull()) {
+					issue(node, "A FileInput's state is a Record: the file it holds.")
+				}
+				if node.Arg("maxSize") != nil {
+					if most, ok := NumericLiteral(node.Arg("maxSize")); !ok || most <= 0 || most > 10 {
+						issue(node, "maxSize is in MB: more than 0, at most 10.")
+					}
+				}
+			} else if def := result.States.Get(bound); bound != "" && def != nil {
 				expected := "string"
-				if node.Name == "Checkbox" {
+				if node.Name == "Checkbox" || node.Name == "Switch" {
 					expected = "boolean"
-				} else if t := node.Arg("type"); t != nil && t.Kind == Ref && t.Name == "InputType.number" {
+				} else if t := node.Arg("type"); node.Name == "Slider" || (t != nil && t.Kind == Ref && t.Name == "InputType.number") {
 					expected = "number"
 				}
 				got := LiteralValue(def).TypeOf()
@@ -249,6 +302,24 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		if node.Name == "SelectOption" && !sel {
 			issue(node, "SelectOption must be inside SelectField.options.")
 		}
+		if node.Name == "Append" || node.Name == "RemoveAt" || node.Name == "Update" {
+			name := Text(node.Arg("state"))
+			var kind ExprKind = Literal
+			if given := result.States.Get(name); given != nil {
+				kind = given.Kind
+			}
+			switch {
+			case !result.States.Has(name):
+				issue(node, "Unknown state binding: "+name)
+			case node.Name != "Update" && kind != List:
+				issue(node, node.Name+" needs a List state.")
+			case node.Name == "Update":
+				index, field := node.Arg("index") != nil, node.Arg("field") != nil
+				if !(kind == List && index && !field) && !(kind == Record && field && !index) {
+					issue(node, "Update changes a List state's item (index:) or a Record state's field (field:).")
+				}
+			}
+		}
 		if node.Name == "SetState" || node.Name == "Toggle" {
 			name := Text(node.Arg("state"))
 			switch {
@@ -275,7 +346,7 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			issue(node, "Actions supports up to 20 steps.")
 		}
 		for _, key := range node.Args.Keys() {
-			checkForms(node.Args.Get(key), active, sel || (node.Name == "SelectField" && key == "options"))
+			checkForms(node.Args.Get(key), active, sel || ((node.Name == "SelectField" || node.Name == "RadioGroup") && key == "options"))
 		}
 		for _, child := range node.Positional {
 			checkForms(child, active, sel)
@@ -312,21 +383,28 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		return false
 	}
 	base := rootScope()
+	imported := map[string]bool{}
 	for name, t := range ctx.Data {
 		base[name] = registry.ScopeEntry{Type: t}
+		imported[name] = true
 	}
-	// A component's usingClient: the customer's own data, nothing fetched.
-	if !isPage && root.Arg("data") != nil {
-		for _, item := range ListItems(root.Arg("data")) {
-			from := item.Arg("from")
-			if item.Kind != Call || from == nil || from.Kind != Call || !strings.HasPrefix(from.Name, "Client.") {
-				result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "page-data", Severity: "error",
-					Message: "A component imports only the customer's own data (Client.cart(), Client.store(), …): pass anything else in as an option.", From: item.From, To: item.To})
-			}
+	// A component's usingClient: the customer's own data, and what it
+	// fetches itself where it's drawn, its params from its options.
+	if !isPage && root.Arg("data") != nil && ReadComponentData != nil {
+		types, problems := ReadComponentData(root)
+		result.Diagnostics = append(result.Diagnostics, problems...)
+		for name, t := range types {
+			base[name] = registry.ScopeEntry{Type: t}
+			imported[name] = true
 		}
-		for name, resource := range ClientImports(root) {
-			base[name] = registry.ScopeEntry{Type: ClientResources[resource]}
+	}
+	// Where each import is (FLUX.md, Data states): imports.dish.loading, .error, .empty.
+	if len(imported) > 0 {
+		status := map[string]string{}
+		for name := range imported {
+			status[name] = "ImportStatus"
 		}
+		base["imports"] = registry.ScopeEntry{Typed: status}
 	}
 	base["viewport"] = registry.ScopeEntry{IsList: true, Fields: []string{"width", "height"}}
 	base["route"] = registry.ScopeEntry{IsList: true, Fields: []string{"path", "pattern", "pageId"}}
@@ -340,7 +418,19 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		typedOptions[Text(option.Arg("name"))] = t
 	}
 	base["options"] = registry.ScopeEntry{Typed: typedOptions}
-	base["state"] = registry.ScopeEntry{IsList: true, Fields: result.States.Keys()}
+	// A list or a record holds anything; the rest are read as they are.
+	stateFields := map[string]string{}
+	for _, name := range result.States.Keys() {
+		switch result.States.Get(name).Kind {
+		case List:
+			stateFields[name] = "json[]"
+		case Record:
+			stateFields[name] = "json"
+		default:
+			stateFields[name] = "unknown"
+		}
+	}
+	base["state"] = registry.ScopeEntry{Typed: stateFields}
 
 	var visit func(node *Expr, scope Scope, parent *Expr, param string)
 	visit = func(node *Expr, scope Scope, parent *Expr, param string) {
@@ -379,6 +469,23 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			}
 			return
 		}
+		if k := node.IndexExpr; node.Kind == Index && k != nil && k.Kind == Literal && k.Segments == nil && k.Value.Kind() == js.String {
+			// A field by its name: one the value's type has, when its type is known.
+			key, t := k.Value.Str(), ExpressionType(node.Target, scope)
+			if key == "__proto__" || key == "prototype" || key == "constructor" {
+				issue(k, "This reference is not available.")
+			} else if t != "" && t != "unknown" && t != "json" && FieldsType(t, []string{key}) == "" {
+				issue(k, "Unknown field: "+key)
+			}
+		}
+		if node.Kind == Lambda {
+			// Reached here, it isn't a list function's: see visitLambda.
+			issue(node, "x => … goes to a list function: "+strings.Join(LambdaFunctions, ", ")+".")
+			inner := scope.clone()
+			inner[node.Name] = registry.ScopeEntry{Type: "json"}
+			visit(node.Child, inner, parent, param)
+			return
+		}
 		if node.Kind != Call {
 			for _, child := range Children(node) {
 				visit(child, scope, parent, param)
@@ -399,6 +506,16 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			}
 			scope = scope.clone()
 			scope["options"] = registry.ScopeEntry{Typed: options}
+		}
+		// A function of the page's own: a Let whose value is x => ….
+		if own := result.Lets.Get(node.Name); own != nil && own.Kind == Lambda && registry.Functions[node.Name] == nil {
+			if len(node.Positional) != 1 || node.Args.Len() > 0 {
+				issue(node, node.Name+" takes one value: "+node.Name+"(…).")
+			}
+			for _, value := range node.Positional {
+				visit(value, scope, node, "")
+			}
+			return
 		}
 		var definition *registry.Entry
 		if node.Name == ctx.Current && registry.Constructors[node.Name] != nil {
@@ -463,8 +580,14 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			checkVariantRule(variantRule)
 		}
 		if registry.Functions[node.Name] != nil {
-			if len(node.Positional) != len(definition.Required) {
-				issue(node, node.Name+" expects "+js.NumberString(float64(len(definition.Required)))+" positional arguments.")
+			// Arguments after the required ones can be left out.
+			least, most := len(definition.Required), len(definition.Params)
+			if len(node.Positional) < least || len(node.Positional) > max(least, most) {
+				count := js.NumberString(float64(least))
+				if most > least {
+					count += " to " + js.NumberString(float64(most))
+				}
+				issue(node, node.Name+" expects "+count+" positional arguments.")
 			}
 		} else {
 			for _, name := range definition.Required {
@@ -567,6 +690,19 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 					issue(node.Arg(key), key+" must be non-negative.")
 				}
 			}
+		}
+		if to, ok := Renamed[node.Name]; ok {
+			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "renamed", Severity: "warning", From: node.From, To: node.To,
+				Message: node.Name + " is " + to + " now: Studio renames it as the project opens, and flux migrate does."})
+		} else if to, ok := Superseded[node.Name]; ok {
+			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "renamed", Severity: "warning", From: node.From, To: node.To,
+				Message: node.Name + " is " + to + " now: use " + to + " in new pages."})
+		}
+		if node.Name == "Custom" && !customName.MatchString(Text(node.Arg("name"))) {
+			issue(node, "Custom's name is its files' name, capitalised: custom/Confetti.tsx and custom/Confetti.dart.")
+		}
+		if node.Name == "Outlet" && isPage {
+			issue(node, "An Outlet goes in a component: where what it's given (child:) is drawn.")
 		}
 		if node.Name == "Use" && !result.Parts.Has(Text(node.Arg("part"))) {
 			issue(node, "Unknown part: "+Text(node.Arg("part")))
@@ -684,6 +820,9 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			if node == root && !isPage && key == "data" {
 				continue
 			}
+			if node == root && key == "lets" {
+				continue
+			}
 			if node == root && !isPage && (key == "route" || key == "seo") {
 				issue(value, key+` is a Page's, not a component's: a component gets data through options, DataOption(name: "product", type: Product).`)
 				continue
@@ -717,11 +856,70 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 				visit(value, scope, node, key)
 			}
 		}
-		for _, value := range node.Positional {
+		for i, value := range node.Positional {
+			if value.Kind == Lambda && i == 1 && IsLambdaFunction(node.Name) {
+				// A list function's x => …: x is each item, of the list's item type.
+				if !lambdaParam.MatchString(value.Name) {
+					issue(value, "A function's item needs a new name, such as x => ….")
+				} else if _, taken := scope[value.Name]; taken {
+					issue(value, "A function's item needs a new name, such as x => ….")
+				}
+				inner := scope.clone()
+				inner[value.Name] = registry.ScopeEntry{Type: LambdaItemType(node, scope)}
+				visit(value.Child, inner, node, "")
+				continue
+			}
 			visit(value, scope, node, "")
 		}
 	}
-	visit(root, base, nil, "")
+	// Let(...): each value in scope from the next one on, typed as it is
+	// (any field, when that isn't known).
+	scope := base.clone()
+	result.LetTypes = map[string]string{}
+	// The project's shared lets (lib.flx): checked there, in scope here.
+	if lib := ctx.Lib; lib != nil {
+		for _, name := range lib.Lets.Keys() {
+			t := lib.Types[name]
+			if t == "" {
+				t = "json"
+			}
+			scope[name] = registry.ScopeEntry{Type: t}
+			result.Lets.Set(name, lib.Lets.Get(name))
+			result.LetTypes[name] = t
+		}
+	}
+	for _, entry := range ListItems(root.Arg("lets")) {
+		if entry.Kind != Call || entry.Arg("value") == nil {
+			continue
+		}
+		name := Text(entry.Arg("name"))
+		if _, taken := scope[name]; !ValidInputName(name) || taken || registry.Functions[name] != nil || name == "__proto__" || name == "constructor" || name == "prototype" {
+			issue(entry, "A Let's name must be a new name: "+name+" is taken.")
+		}
+		value := entry.Arg("value")
+		t := ""
+		if value.Kind == Lambda {
+			// A function of the page's own: name(…) calls it; its value can be anything.
+			_, taken := scope[value.Name]
+			if !lambdaParam.MatchString(value.Name) || taken {
+				issue(value, "A function's item needs a new name, such as x => ….")
+			}
+			inner := scope.clone()
+			inner[value.Name] = registry.ScopeEntry{Type: "json"}
+			visit(value.Child, inner, nil, "")
+			t = "unknown"
+		} else {
+			visit(value, scope, nil, "")
+			t = ExpressionType(value, scope)
+		}
+		if t == "" {
+			t = "json"
+		}
+		scope[name] = registry.ScopeEntry{Type: t}
+		result.Lets.Set(name, value)
+		result.LetTypes[name] = t
+	}
+	visit(root, scope, nil, "")
 
 	orRoot := func(e *Expr) *Expr {
 		if e == nil {
@@ -815,4 +1013,24 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 
 func sameKey(a, b *Expr, key func(*Expr) js.Value) bool {
 	return js.StrictEquals(key(a), key(b))
+}
+
+// fixedValue reports whether e is fixed in the source: a literal, or a list
+// or record of them.
+func fixedValue(e *Expr) bool {
+	switch e.Kind {
+	case Literal:
+		return e.Segments == nil
+	case Unary:
+		_, ok := NumericLiteral(e)
+		return e.Op == "-" && ok
+	case List, Record:
+		for _, child := range Children(e) {
+			if !fixedValue(child) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }

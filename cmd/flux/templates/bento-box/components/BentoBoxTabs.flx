@@ -1,0 +1,15 @@
+Component(
+  id: "bento-box/nav",
+  name: "BentoBoxTabs",
+  kind: Kind.navigation,
+  description: "The app's bottom navigation: menu, cart, orders and account",
+)
+
+Build(
+  Box(padding: Insets(x: 12, y: 10), background: Color.surface, child: Row(gap: Space.xs, children: [
+    Expanded(child: Box(padding: Insets(y: 10), radius: Radius.none, alignment: Anchor.center, background: isCurrentRoute(Route.menu) ? Color.primary : Color.surface, onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Row(gap: Space.xs, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.home, size: Size.sm, color: isCurrentRoute(Route.menu) ? Color.primaryInk : Color.textMuted), If(condition: isCurrentRoute(Route.menu), then: Text(child: "Menu", size: FontSize.xs, weight: FontWeight.bold, color: Color.primaryInk))]))),
+    Expanded(child: Box(padding: Insets(y: 10), radius: Radius.none, alignment: Anchor.center, background: isCurrentRoute(Route.cart) ? Color.primary : Color.surface, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Row(gap: Space.xs, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.cart, size: Size.sm, color: isCurrentRoute(Route.cart) ? Color.primaryInk : Color.textMuted), If(condition: isCurrentRoute(Route.cart), then: Text(child: "Cart", size: FontSize.xs, weight: FontWeight.bold, color: Color.primaryInk))]))),
+    Expanded(child: Box(padding: Insets(y: 10), radius: Radius.none, alignment: Anchor.center, background: isCurrentRoute(Route.orders) ? Color.primary : Color.surface, onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Row(gap: Space.xs, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.orders, size: Size.sm, color: isCurrentRoute(Route.orders) ? Color.primaryInk : Color.textMuted), If(condition: isCurrentRoute(Route.orders), then: Text(child: "Orders", size: FontSize.xs, weight: FontWeight.bold, color: Color.primaryInk))]))),
+    Expanded(child: Box(padding: Insets(y: 10), radius: Radius.none, alignment: Anchor.center, background: isCurrentRoute(Route.account) ? Color.primary : Color.surface, onTap: Navigate(to: Route.account), ariaLabel: "Account", child: Row(gap: Space.xs, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.user, size: Size.sm, color: isCurrentRoute(Route.account) ? Color.primaryInk : Color.textMuted), If(condition: isCurrentRoute(Route.account), then: Text(child: "Account", size: FontSize.xs, weight: FontWeight.bold, color: Color.primaryInk))])))
+  ]))
+)

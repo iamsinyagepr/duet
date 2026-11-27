@@ -23,6 +23,7 @@ export function appFiles(project: StudioAppFiles): StudioAppFiles {
     config: project.config ? structuredClone(project.config) : undefined,
     pages: project.pages ? structuredClone(project.pages) : undefined,
     shellSource: project.shellSource,
+    ...(project.libSource !== undefined && { libSource: project.libSource }),
     entryPageId: project.entryPageId,
     componentSources: project.componentSources
       ? structuredClone(project.componentSources)
@@ -33,6 +34,8 @@ export function appFiles(project: StudioAppFiles): StudioAppFiles {
 }
 export function validAppFiles(value: StudioAppFiles): boolean {
   if (!validStudioConfig(value.config)) return false;
+  // lib.flx: one source, as large as a page's.
+  if (value.libSource !== undefined && (typeof value.libSource !== "string" || sourceBytes(value.libSource) > MAX_SOURCE_BYTES)) return false;
   if (value.language !== undefined && value.language !== "dart") return false;
   // A Dart project's source is its Flutter files (dartMode.ts): Studio checks their paths and sizes only.
   if (value.language === "dart") return !dartProjectProblem(value.dartProject) && validStudioConfig(value.config);

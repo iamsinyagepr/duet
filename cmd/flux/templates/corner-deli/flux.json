@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A mustard and brown-paper deli app: typewriter type, ruled lists and stacked sandwiches.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#c98b00",
+      "primaryInk": "#1d140a",
+      "background": "#fbf6ea",
+      "surface": "#fffdf6",
+      "surfaceAlt": "#f3e6c4",
+      "text": "#2a1e10",
+      "textMuted": "#7a6a50",
+      "border": "#e6d6ae",
+      "warning": "#d65a31"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

@@ -1,0 +1,48 @@
+Page(
+  name: "Menu",
+  route: Route(path: "/stores/$storeId"),
+  seo: Seo(title: menu.store.name, description: menu.store.description, image: menu.store.banner_url, schema: Schema.restaurant(of: store)),
+)
+
+usingServer(
+  menu<Menu>(src: Tenant.menu(store: route.storeId)),
+)
+
+usingClient(
+  store<Store>(src: Client.store()),
+  products<Product[]>(src: Tenant.products(store: store.id)),
+)
+
+State(
+  category: String(default: ""),
+  query: String(default: ""),
+)
+
+Build(
+  Scaffold(
+    appBar: GrocerHeader(),
+    body: ScrollView(label: "Menu", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Grid(cols: Responsive(base: 3, lg: 4), gap: Space.sm, children: [
+      Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.clock, color: Color.primary), Text(child: store.is_open ? "Open" : "Closed", size: FontSize.sm, weight: FontWeight.semibold, align: TextAlign.center)])),
+      Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.location, color: Color.primary), Text(child: "${formatMoney(store.delivery_fee_cents)} delivery", size: FontSize.sm, weight: FontWeight.semibold, align: TextAlign.center)])),
+      Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.cart, color: Color.primary), Text(child: "${formatMoney(store.min_order_cents)} min", size: FontSize.sm, weight: FontWeight.semibold, align: TextAlign.center)]))
+    ]),
+    Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
+      If(condition: store.accepts_delivery, then: Badge(label: "Delivery", tone: Tone.success)),
+      If(condition: store.accepts_collect, then: Badge(label: "Collection", tone: Tone.primary))
+    ]),
+    SearchField(state: "query", ariaLabel: "Search the menu", placeholder: "Search the menu", background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.md),
+    ScrollView(direction: Axis.horizontal, label: "Aisles", child: Row(gap: Space.sm, children: [
+      Box(padding: Insets(x: 14, y: 8), radius: Radius.full, border: Border(width: 1, color: state.category == "" ? Color.primary : Color.border), background: state.category == "" ? Color.surfaceAlt : Color.surface, onTap: SetState(state: "category", value: ""), ariaLabel: "All aisles", child: Row(gap: Space.xs, children: [If(condition: state.category == "", then: Icon(name: Icons.check, size: Size.sm, color: Color.primary)), Text(child: "All aisles", size: FontSize.sm, weight: FontWeight.semibold)])),
+      ForEach(items: menu.categories, as: "cat", child: Box(padding: Insets(x: 14, y: 8), radius: Radius.full, border: Border(width: 1, color: state.category == cat.id ? Color.primary : Color.border), background: state.category == cat.id ? Color.surfaceAlt : Color.surface, onTap: SetState(state: "category", value: cat.id), ariaLabel: cat.name, child: Row(gap: Space.xs, children: [If(condition: state.category == cat.id, then: Icon(name: Icons.check, size: Size.sm, color: Color.primary)), Text(child: cat.name, size: FontSize.sm, weight: FontWeight.semibold)])))
+    ])),
+    Grid(cols: Responsive(base: 3, lg: 4), gap: Space.sm, children: [ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Box(padding: Space.sm, radius: Radius.md, border: Border(width: 1, color: Color.border), child: Column(gap: Space.xs, children: [
+      Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Column(gap: Space.xs, children: [Box(padding: Space.xs, radius: Radius.md, background: Color.surfaceAlt, child: Image(src: item.image_url, alt: item.name, aspectRatio: 1, radius: Radius.sm)), Text(child: item.name, size: FontSize.sm, weight: FontWeight.semibold), Text(child: formatMoney(item.display_price_cents), size: FontSize.sm, weight: FontWeight.bold, color: Color.primary)])),
+      Button(label: "Add", size: Size.sm, fullWidth: true, onTap: AddToCart(product: item))
+    ])))])
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: GrocerTabs()),
+  )
+)

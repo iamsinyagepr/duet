@@ -1,0 +1,40 @@
+Page(
+  name: "Menu",
+  route: Route(path: "/stores/$storeId"),
+  seo: Seo(title: menu.store.name, description: menu.store.description, image: menu.store.banner_url, schema: Schema.restaurant(of: store)),
+)
+
+usingServer(
+  menu<Menu>(src: Tenant.menu(store: route.storeId)),
+)
+
+usingClient(
+  store<Store>(src: Client.store()),
+  products<Product[]>(src: Tenant.products(store: store.id)),
+)
+
+State(
+  category: String(default: ""),
+  query: String(default: ""),
+)
+
+Build(
+  Scaffold(
+    appBar: SunriseBakehouseHeader(),
+    body: ScrollView(label: "Menu", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Column(gap: Space.xs, align: Align.center, children: [Text(child: "Menu", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.primary), Text(child: store.name, size: FontSize.xxl, align: TextAlign.center), Text(child: store.is_open ? "Open now" : "Closed right now", size: FontSize.sm, color: Color.textMuted, align: TextAlign.center)]),
+    ScrollView(direction: Axis.horizontal, label: "Categories", child: Row(gap: Space.lg, children: [
+      Box(padding: Insets(y: 4), onTap: SetState(state: "category", value: ""), ariaLabel: "All", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "All", size: FontSize.xs, letterSpacing: 3, color: state.category == "" ? Color.primary : Color.textMuted), Box(width: 16, height: 1, background: state.category == "" ? Color.primary : Color.background)])),
+      ForEach(items: menu.categories, as: "cat", child: Box(padding: Insets(y: 4), onTap: SetState(state: "category", value: cat.id), ariaLabel: cat.name, child: Column(gap: Space.xs, align: Align.center, children: [Text(child: cat.name, size: FontSize.xs, letterSpacing: 3, color: state.category == cat.id ? Color.primary : Color.textMuted), Box(width: 16, height: 1, background: state.category == cat.id ? Color.primary : Color.background)])))
+    ])),
+    SearchField(state: "query", ariaLabel: "Search the menu", placeholder: "Search the menu", background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.lg),
+    Grid(cols: Responsive(base: 2, lg: 3), gap: Space.lg, children: [ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Column(gap: Space.sm, align: Align.center, children: [
+      Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Column(gap: Space.xs, align: Align.center, children: [Image(src: item.image_url, alt: item.name, aspectRatio: 1, radius: Radius.lg), Text(child: item.name, align: TextAlign.center), Text(child: formatMoney(item.display_price_cents), size: FontSize.sm, letterSpacing: 1, color: Color.primary)])),
+      Box(shape: BoxShape.circle, width: 32, height: 32, alignment: Anchor.center, border: Border(width: 1, color: Color.primary), onTap: AddToCart(product: item), ariaLabel: "Add ${item.name}", child: Icon(name: Icons.plus, size: Size.sm, color: Color.primary))
+    ]))])
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: SunriseBakehouseTabs()),
+  )
+)

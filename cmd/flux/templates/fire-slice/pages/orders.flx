@@ -1,0 +1,21 @@
+Page(name: "Order history", route: Route(path: "/orders"))
+
+usingClient(
+  orders<Order[]>(src: Tenant.history()),
+)
+
+Build(
+  Scaffold(
+    appBar: PizzaHeader(),
+    body: ScrollView(label: "Order history", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "ORDER AGAIN", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 1, lineHeight: 1),
+    Box(width: 56, height: 6, radius: Radius.full, background: Color.primary),
+    Text(child: "Your orders", color: Color.textMuted),
+    ForEach(items: orders, as: "past", child: Box(padding: Space.md, radius: Radius.lg, background: Color.surface, onTap: OpenOrder(order: past.id), ariaLabel: "Order ${past.order_number}", child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 6, height: 40, radius: Radius.full, background: Color.primary), Expanded(child: Column(gap: Space.xs, children: [Text(child: "#${past.order_number}", weight: FontWeight.bold), Text(child: past.status == "pending" ? "Received" : past.status == "confirmed" ? "Confirmed" : past.status == "preparing" ? "Being prepared" : past.status == "ready" ? "Ready" : past.status == "out_for_delivery" ? "On its way" : past.status == "delivered" ? "Delivered" : past.status == "cancelled" ? "Cancelled" : "Not completed", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 1, color: Color.warning)])), Text(child: formatMoney(past.total_cents), size: FontSize.lg, weight: FontWeight.bold)])), empty: Text(child: "No pizzas yet.", weight: FontWeight.bold)),
+    Button(label: "HIT THE MENU", fullWidth: true, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: PizzaTabs()),
+  )
+)

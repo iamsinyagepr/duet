@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A yellow-on-black burger joint app: loud capitals, heavy blocks and stacked burgers.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#ffcc00",
+      "primaryInk": "#111111",
+      "background": "#111111",
+      "surface": "#1d1d1d",
+      "surfaceAlt": "#2a2a2a",
+      "text": "#fafafa",
+      "textMuted": "#a6a6a6",
+      "border": "#333333",
+      "warning": "#ff6b00"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

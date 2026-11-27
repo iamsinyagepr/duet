@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/iamsinyagepr/flux/js"
 	"github.com/iamsinyagepr/flux/registry"
 )
 
@@ -105,7 +106,15 @@ func ReferenceType(name string, scope Scope) string {
 		}
 		return ""
 	}
-	t := entry.Type
+	return FieldsType(entry.Type, fields)
+}
+
+// FieldsType is the type of these fields, one inside the next, of a value of
+// type t ("" when one isn't there).
+func FieldsType(t string, fields []string) string {
+	if t == "" {
+		return ""
+	}
 	for _, field := range fields {
 		t = nonNull(t)
 		// An external API's answer: any field, of any shape.
@@ -129,6 +138,34 @@ func ReferenceType(name string, scope Scope) string {
 	return t
 }
 
+// LambdaFunctions take x => … as their second argument.
+var LambdaFunctions = []string{"map", "filter", "find", "any", "all", "groupBy", "sort", "sum", "unique"}
+
+var lambdaParam = regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`)
+
+// IsLambdaFunction reports whether name takes x => ….
+func IsLambdaFunction(name string) bool {
+	for _, f := range LambdaFunctions {
+		if f == name {
+			return true
+		}
+	}
+	return false
+}
+
+// LambdaItemType is the type of a list function's x => …'s item: its list's
+// items' ("json", any, when that isn't known).
+func LambdaItemType(call *Expr, scope Scope) string {
+	var list *Expr
+	if len(call.Positional) > 0 {
+		list = call.Positional[0]
+	}
+	if t := ElementType(ExpressionType(list, scope)); t != "" {
+		return t
+	}
+	return "json"
+}
+
 // ExpressionType is the type of an expression, when it is known ("" otherwise).
 func ExpressionType(e *Expr, scope Scope) string {
 	if e == nil {
@@ -138,6 +175,10 @@ func ExpressionType(e *Expr, scope Scope) string {
 	case Ref:
 		return ReferenceType(e.Name, scope)
 	case Index:
+		// A field by its name (items[0].name), or an item by its number.
+		if k := e.IndexExpr; k != nil && k.Kind == Literal && k.Segments == nil && k.Value.Kind() == js.String {
+			return FieldsType(ExpressionType(e.Target, scope), []string{k.Value.Str()})
+		}
 		return ElementType(ExpressionType(e.Target, scope))
 	case Conditional:
 		if t := ExpressionType(e.Yes, scope); t != "" {
@@ -150,11 +191,39 @@ func ExpressionType(e *Expr, scope Scope) string {
 			first = e.Positional[0]
 		}
 		switch e.Name {
-		case "take", "search", "filter":
+		case "take", "search", "filter", "reverse", "unique", "sort":
 			return ExpressionType(first, scope)
-		case "first":
+		case "first", "last":
 			return ElementType(ExpressionType(first, scope))
+		case "split":
+			return "string[]"
+		case "find":
+			return ElementType(ExpressionType(first, scope))
+		case "map":
+			var by *Expr
+			if len(e.Positional) > 1 {
+				by = e.Positional[1]
+			}
+			item := LambdaItemType(e, scope)
+			t := ""
+			switch {
+			case by != nil && by.Kind == Lambda:
+				inner := scope.clone()
+				inner[by.Name] = registry.ScopeEntry{Type: item}
+				t = ExpressionType(by.Child, inner)
+			case by != nil && by.Kind == Literal && by.Segments == nil && by.Value.Kind() == js.String:
+				t = FieldsType(item, strings.Split(by.Value.Str(), "."))
+			}
+			if t != "" {
+				return t + "[]"
+			}
+			return ""
+		case "groupBy":
+			// Groups: any field (what they hold isn't typed).
+			return "json[]"
 		}
+	case Record:
+		return "json"
 	case List:
 		var first *Expr
 		if len(e.Items) > 0 {

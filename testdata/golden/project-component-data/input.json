@@ -1,0 +1,16 @@
+{
+ "name": "Component data",
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Stock(sku: \"B2\", child: Text(child: \"Given\")), Stock()]))])"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": "",
+ "componentSources": {
+  "Stock": "Component(id: \"custom/stock\", name: \"Stock\", kind: Kind.section, description: \"What is in stock\")\n\nOptions(\n  sku: String(label: \"SKU\", maxLength: 20, default: \"A1\"),\n)\n\nusingClient(\n  stock<Json>(src: Http(url: \"https://api.example.com/stock/{sku}\", params: [Param(name: \"sku\", value: options.sku)])),\n  cities<StoreCity[]>(src: Tenant.cities()),\n)\n\nBuild(Column(children: [If(condition: imports.stock.loading, then: Spinner(), else: Text(child: \"In stock: ${stock.count}\")), Text(child: \"Cities: ${cities.length}\"), Outlet()]))\n"
+ }
+}

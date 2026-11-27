@@ -1,0 +1,26 @@
+{
+ "name": "Usage",
+ "pages": [
+  {
+   "id": "usage",
+   "name": "Usage",
+   "path": "/usage/$store/$id/$dish",
+   "source": "Page(name: \"Usage\", route: Route(path: \"/usage/$store/$id/$dish\"))\n\nusingClient(posts<Json[]>(src: Http(url: \"https://api.example.com/posts\"), select: \"items\", pages: Pages(param: \"page\", size: 20)))\n\nBuild(\n  Text(child: \"x\")\n)\n",
+   "data": [
+    {
+     "name": "posts",
+     "source": "external",
+     "url": "https://api.example.com/posts",
+     "select": "items",
+     "fetch": "client",
+     "pages": {
+      "param": "page",
+      "size": 20
+     }
+    }
+   ]
+  }
+ ],
+ "entryPageId": "usage",
+ "shellSource": ""
+}

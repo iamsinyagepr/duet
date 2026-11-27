@@ -20,12 +20,12 @@ import (
 // placed where what it stands for is written, exactly as parser.ts places it.
 
 var (
-	pageBlocks      = []string{"usingServer", "usingClient", "State", "Parts", "Build"}
-	componentBlocks = []string{"Options", "usingClient", "State", "Parts", "Build", "Variants"}
+	pageBlocks      = []string{"usingServer", "usingClient", "State", "Let", "Parts", "Build"}
+	componentBlocks = []string{"Options", "usingClient", "State", "Let", "Parts", "Build", "Variants"}
 	blockFields     = map[string]string{
-		"data": "usingServer", "states": "State", "parts": "Parts", "build": "Build", "options": "Options", "variants": "Variants",
+		"data": "usingServer", "states": "State", "lets": "Let", "parts": "Parts", "build": "Build", "options": "Options", "variants": "Variants",
 	}
-	blockStateTypes  = [][2]string{{"String", "StringState"}, {"Number", "NumberState"}, {"Bool", "BoolState"}}
+	blockStateTypes  = [][2]string{{"String", "StringState"}, {"Number", "NumberState"}, {"Bool", "BoolState"}, {"List", "ListState"}, {"Record", "RecordState"}}
 	blockOptionTypes = [][2]string{
 		{"String", "StringOption"}, {"Number", "NumberOption"}, {"Bool", "BoolOption"}, {"Color", "ColorOption"},
 		{"Enum", "EnumOption"}, {"Slot", "ComponentOption"}, {"Action", "ActionOption"},
@@ -112,6 +112,8 @@ func (p *parser) blocks(head *Expr) *Expr {
 			items = p.optionItems()
 		case "State":
 			items = p.entries(func() *Expr { return p.typedEntry(blockStateTypes, "State") })
+		case "Let":
+			items = p.entries(p.letEntry)
 		case "Parts":
 			items = p.entries(p.partEntry)
 		case "Variants":
@@ -135,6 +137,8 @@ func (p *parser) blocks(head *Expr) *Expr {
 			args.set("options", list())
 		case "State":
 			args.set("states", list())
+		case "Let":
+			args.set("lets", list())
 		case "Parts":
 			args.set("parts", list())
 		case "Variants":
@@ -366,4 +370,15 @@ func (p *parser) variantEntry() *Expr {
 	}
 	close := p.expect(")")
 	return &Expr{Kind: Call, Name: "Variant", Args: args, From: token.From, To: close.To}
+}
+
+// letEntry is total: sum(…) as Let(name: "total", value: sum(…)).
+func (p *parser) letEntry() *Expr {
+	token, name := p.entryName()
+	p.expect(":")
+	value := p.expression(0)
+	args := &Args{}
+	args.set("name", name)
+	args.set("value", value)
+	return &Expr{Kind: Call, Name: "Let", Args: args, From: token.From, To: value.To}
 }

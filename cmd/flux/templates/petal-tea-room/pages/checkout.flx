@@ -1,0 +1,50 @@
+Page(name: "Checkout", route: Route(path: "/stores/$storeId/checkout"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+  checkout<ClientCheckout>(src: Client.checkout()),
+  location<ClientLocation>(src: Client.location()),
+  deliveryOptions<DeliveryOptions>(src: Tenant.deliveryOptions(store: store.id)),
+)
+
+State(
+  fulfilment: String(default: "pickup"),
+  saveDetails: Bool(default: false),
+)
+
+Build(
+  Scaffold(
+    appBar: PetalTeaRoomHeader(),
+    body: ScrollView(label: "Checkout", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "Checkout", size: FontSize.xxl, weight: FontWeight.regular, fontStyle: FontStyle.italic, fontFamily: "Georgia", align: TextAlign.center, lineHeight: 1.15),
+    If(condition: cart.count > 0, then: Form(id: "checkout", onSubmit: PlaceOrder(fulfilment: state.fulfilment), child: Column(gap: Space.lg, children: [
+      Box(padding: Space.lg, radius: Radius.xl, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Text(child: "Your details", weight: FontWeight.semibold, fontFamily: "Georgia"), TextField(name: "name", label: "Name", required: true, maxLength: 80, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full), TextField(name: "phone", label: "Phone", type: InputType.tel, required: true, maxLength: 24, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full)])),
+      Box(padding: Space.lg, radius: Radius.xl, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Text(child: "Collection or delivery", weight: FontWeight.semibold, fontFamily: "Georgia"), Row(gap: Space.sm, children: [Expanded(child: Box(padding: Insets(y: 12), radius: Radius.xl, alignment: Anchor.center, background: state.fulfilment == "pickup" ? Color.primary : Color.surfaceAlt, onTap: SetState(state: "fulfilment", value: "pickup"), ariaLabel: "Collection", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Collection", weight: FontWeight.semibold, fontFamily: "Georgia", color: state.fulfilment == "pickup" ? Color.primaryInk : Color.text)]))), Expanded(child: Box(padding: Insets(y: 12), radius: Radius.xl, alignment: Anchor.center, background: state.fulfilment == "delivery" ? Color.primary : Color.surfaceAlt, onTap: SetState(state: "fulfilment", value: "delivery"), ariaLabel: "Delivery", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Delivery", weight: FontWeight.semibold, fontFamily: "Georgia", color: state.fulfilment == "delivery" ? Color.primaryInk : Color.text)])))]),
+    If(condition: state.fulfilment == "delivery", then: Column(gap: Space.md, children: [
+          If(condition: deliveryOptions.mode == "preset", then: Column(gap: Space.sm, children: [
+            Text(child: "Where should we deliver?", fontFamily: "Georgia", weight: FontWeight.semibold),
+            ForEach(items: deliveryOptions.presets, as: "spot", child: Box(padding: Insets(x: 14, y: 10), radius: Radius.xl, border: Border(width: 1, color: checkout.delivery_preset_id == spot.id ? Color.primary : Color.border), background: checkout.delivery_preset_id == spot.id ? Color.surfaceAlt : Color.surface, onTap: SetCheckout(field: "delivery_preset_id", value: spot.id), ariaLabel: spot.place_name, child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(child: spot.place_name, weight: FontWeight.semibold, fontFamily: "Georgia")), Text(child: formatMoney(spot.fee_cents), size: FontSize.sm, color: Color.textMuted), If(condition: checkout.delivery_preset_id == spot.id, then: Icon(name: Icons.check, size: Size.sm, color: Color.primary))])))
+          ]), else: Column(gap: Space.sm, children: [
+            Text(child: "Confirm where we deliver", fontFamily: "Georgia", weight: FontWeight.semibold),
+            Text(child: "We deliver to ${location.label}", fontFamily: "Georgia", color: Color.textMuted),
+            Button(label: checkout.delivery_point_confirmed ? "Location confirmed" : "Confirm this location", style: checkout.delivery_point_confirmed ? ButtonStyle.secondary : ButtonStyle.primary, onTap: ConfirmDeliveryPoint()),
+            If(condition: checkout.delivery_point_confirmed, then: Text(child: "Delivery location confirmed.", fontFamily: "Georgia", size: FontSize.sm, color: Color.success), else: Text(child: "Confirm the location above to continue.", fontFamily: "Georgia", size: FontSize.sm, color: Color.textMuted))
+          ])),
+          TextField(name: "address", label: deliveryOptions.mode == "preset" ? "Street, building and unit" : "Building, unit and any landmark", required: true, maxLength: 200, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full),
+          TextField(name: "instructions", label: "Delivery instructions", maxLength: 200, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full)
+        ]))])),
+      Box(padding: Space.lg, radius: Radius.xl, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Text(child: "Payment and tip", weight: FontWeight.semibold, fontFamily: "Georgia"), SelectField(name: "payment", label: "Payment", value: "cash", background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full, options: [SelectOption(value: "cash", label: "Cash on collection / delivery"), SelectOption(value: "card", label: "Card on collection / delivery")]), Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [Box(padding: Insets(x: 14, y: 8), radius: Radius.full, background: checkout.tip_cents == 0 ? Color.primary : Color.surfaceAlt, onTap: SetTip(cents: 0), ariaLabel: "No tip", child: Text(child: "No tip", size: FontSize.sm, color: checkout.tip_cents == 0 ? Color.primaryInk : Color.text)), Box(padding: Insets(x: 14, y: 8), radius: Radius.full, background: checkout.tip_cents == round(cart.total_cents * 10 / 100) ? Color.primary : Color.surfaceAlt, onTap: SetTip(percent: 10), ariaLabel: "10% tip", child: Text(child: "10%", size: FontSize.sm, color: checkout.tip_cents == round(cart.total_cents * 10 / 100) ? Color.primaryInk : Color.text)), Box(padding: Insets(x: 14, y: 8), radius: Radius.full, background: checkout.tip_cents == round(cart.total_cents * 15 / 100) ? Color.primary : Color.surfaceAlt, onTap: SetTip(percent: 15), ariaLabel: "15% tip", child: Text(child: "15%", size: FontSize.sm, color: checkout.tip_cents == round(cart.total_cents * 15 / 100) ? Color.primaryInk : Color.text)), Box(padding: Insets(x: 14, y: 8), radius: Radius.full, background: checkout.tip_cents == round(cart.total_cents * 20 / 100) ? Color.primary : Color.surfaceAlt, onTap: SetTip(percent: 20), ariaLabel: "20% tip", child: Text(child: "20%", size: FontSize.sm, color: checkout.tip_cents == round(cart.total_cents * 20 / 100) ? Color.primaryInk : Color.text))])])),
+      Box(padding: Space.lg, radius: Radius.xl, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Text(child: "Notes", weight: FontWeight.semibold, fontFamily: "Georgia"), TextField(name: "notes", label: "Order notes", rows: 3, maxLength: 400, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full), Box(padding: Insets(y: 6), onTap: SetState(state: "saveDetails", value: !state.saveDetails), ariaLabel: "Save my details for next time", child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 22, height: 22, radius: Radius.sm, alignment: Anchor.center, border: Border(width: 2, color: Color.primary), background: state.saveDetails ? Color.primary : Color.surface, child: If(condition: state.saveDetails, then: Icon(name: Icons.check, size: Size.sm, color: Color.primaryInk))), Expanded(child: Text(child: "Save my details for next time"))])), If(condition: state.saveDetails, then: Column(gap: Space.md, children: [TextField(name: "email", label: "Email", type: InputType.email, required: true, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full), TextField(name: "password", label: "Password", type: InputType.password, minLength: 8, required: true, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full)]))])),
+      Box(padding: Space.md, radius: Radius.xl, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Row(children: [Expanded(child: Text(child: "Subtotal", size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia")), Text(child: formatMoney(checkout.quote.items_subtotal_cents), fontFamily: "Georgia")]), If(condition: state.fulfilment == "delivery", then: Row(children: [Expanded(child: Text(child: "Delivery", size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia")), Text(child: formatMoney(checkout.quote.delivery_fee_cents), fontFamily: "Georgia")])), If(condition: checkout.tip_cents > 0, then: Row(children: [Expanded(child: Text(child: "Tip", size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia")), Text(child: formatMoney(checkout.tip_cents), fontFamily: "Georgia")])), Row(children: [Expanded(child: Text(child: "Total", weight: FontWeight.semibold, fontFamily: "Georgia")), Text(child: formatMoney(cart.total_cents + checkout.tip_cents + (state.fulfilment == "delivery" ? checkout.quote.delivery_fee_cents : 0)), weight: FontWeight.semibold, fontFamily: "Georgia", size: FontSize.lg)])])),
+      Text(child: "The store confirms the final total with your order.", color: Color.textMuted, fontFamily: "Georgia", size: FontSize.xs),
+      SubmitButton(label: "Place order", fullWidth: true)
+    ])), else: Text(child: "Add something to your order first.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia"))
+  ])]))
+    ])),
+  )
+)

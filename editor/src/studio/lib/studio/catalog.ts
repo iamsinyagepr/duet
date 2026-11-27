@@ -3,7 +3,7 @@ import type { StudioExample, StudioPage } from "./types";
 import { STORE_PAGE_PATHS, withStorefrontData } from "./storefrontPageData";
 import { templateWithImports } from "./migrateImports";
 import { storeTemplatePages, type StoreCopy, type StorePageBuild, type StorePageId } from "./storeTemplatePages";
-import { kitLayout, kitTemplate, type KitBrand } from "./storeTemplateKit";
+import { desktopLinkItems, kitLayout, kitTemplate, withDesktopLinks, type KitBrand } from "./storeTemplateKit";
 import { kitSpecs, voiced, type KitSpec } from "./storeKitTemplates";
 
 /**
@@ -404,8 +404,8 @@ const forms: CatalogItem[] = [
       SubmitButton(label: "Subscribe", fullWidth: true)
     ])))`,
   }, ["newsletter", "email", "signup"]),
-  item("Forms", "contact-form", "Contact form", "Name, email and a message.", {
-    build: `Form(id: "contact", onSubmit: ShowMessage(message: "Message sent. We'll reply within a day."), child: Column(gap: Space.md, children: [
+  item("Forms", "contact-form", "Contact form", "Name, email and a message, sent to your API.", {
+    build: `Form(id: "contact", onSubmit: Request(url: "https://api.example.com/contact", body: form.values, onSuccess: ShowMessage(message: "Message sent. We'll reply within a day."), onError: ShowMessage(message: event.error)), child: Column(gap: Space.md, children: [
       TextField(name: "name", label: "Name", required: true),
       TextField(name: "email", label: "Email", type: InputType.email, required: true),
       TextField(name: "message", label: "Message", rows: 4, required: true, maxLength: 500),
@@ -846,11 +846,11 @@ const storefront: CatalogItem[] = [
       Divider(),
       Box(padding: Space.md, onTap: Navigate(to: Route.resetPassword), ariaLabel: "Change password", child: Row(gap: Space.md, children: [Icon(name: Icons.settings, color: Color.primary), Expanded(child: Text(child: "Change password")), Icon(name: Icons.chevronRight, color: Color.textMuted)])),
       Divider(),
-      Box(padding: Space.md, onTap: SignOutPreviewCustomer(), ariaLabel: "Sign out", child: Row(gap: Space.md, children: [Icon(name: Icons.close, color: Color.danger), Expanded(child: Text(child: "Sign out", color: Color.danger))]))
+      Box(padding: Space.md, onTap: SignOut(), ariaLabel: "Sign out", child: Row(gap: Space.md, children: [Icon(name: Icons.close, color: Color.danger), Expanded(child: Text(child: "Sign out", color: Color.danger))]))
     ]))`,
   }, ["account", "menu", "settings"]),
   sdk("Account", "sign-out-button", "Sign out button", "Signs the customer out.", {
-    build: `Button(label: "Sign out", style: ButtonStyle.secondary, fullWidth: true, onTap: SignOutPreviewCustomer())`,
+    build: `Button(label: "Sign out", style: ButtonStyle.secondary, fullWidth: true, onTap: SignOut())`,
   }, ["sign out", "account"]),
 
   // ---- Checkout, tips and reviews (the storefront API's own features)
@@ -974,8 +974,44 @@ interface StoreDesign {
   radii?: Record<string, number>;
 }
 
-/** The pages a bottom navigation leads to, and so shows on. */
+/** The pages a bottom navigation leads to, and so shows on (not on desktop: the app bar's links). */
 const TAB_PAGES = new Set(["menu", "cart", "orders", "account"]);
+
+/**
+ * How wide a page's content is on desktop, centred in the window: the menu
+ * and a product have room for a grid and a picture, the rest read as one
+ * column. Both fit the narrowest desktop (1024px) with its gutters. A phone
+ * or tablet fills its screen as before.
+ */
+const DESKTOP_WIDTH: Record<string, number> = { menu: 940, product: 940 };
+const READING_WIDTH = 720;
+
+/**
+ * A menu on desktop: its product grid takes one more column, and a menu
+ * listing its products one per row (no grid) lists them two per row, as a
+ * grid on desktop only, so a phone's page is as it was.
+ */
+const desktopMenu = (build: string) => {
+  if (build.includes("Grid(")) return build.replace(/Grid\(cols: (\d+)/g, (_, cols: string) => `Grid(cols: Responsive(base: ${cols}, lg: ${Number(cols) + 1})`);
+  const start = build.indexOf("ForEach(items: search(");
+  if (start < 0) return build;
+  const end = callEnd(build, start);
+  const list = build.slice(start, end);
+  return `${build.slice(0, start)}If(condition: isDesktop(), then: Grid(cols: 2, gap: Space.md, children: [${list}]), else: ${list})${build.slice(end)}`;
+};
+
+/** Where the call starting at start ends: past its closing parenthesis (strings skipped). */
+function callEnd(source: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"') {
+      for (i++; i < source.length && source[i] !== '"'; i++) if (source[i] === "\\") i++;
+    } else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i + 1;
+  }
+  throw new Error("A menu's product list isn't closed.");
+}
 
 /**
  * Each store template's words: its page copy and its brand words. Filled in
@@ -1000,14 +1036,22 @@ const store = (design: StoreDesign): CatalogItem => {
   storeVoices.set("market:" + design.slug, { copy: design.copy, brandWords: design.brandWords });
   const header = `${design.header.name}()`;
   // Every page is a screen: the header in the app bar, the page scrolling
-  // under it, and the bottom navigation on the tab pages.
-  const screen = (id: string, name: string, build: string) =>
-    `Scaffold(
+  // under it, and the bottom navigation on the tab pages (on a phone or
+  // tablet: on desktop the header has the links). On desktop the content is
+  // a centred column (DESKTOP_WIDTH): its width as its least and its most,
+  // and on a smaller screen no limit (both numbers, so Flutter's runtime
+  // reads them the same way).
+  const screen = (id: string, name: string, build: string) => {
+    const width = DESKTOP_WIDTH[id] ?? READING_WIDTH;
+    return `Scaffold(
       appBar: ${header},
-      body: ScrollView(label: ${JSON.stringify(name)}, child: Column(gap: Space.md, padding: Insets(y: 12), children: [${build}])),${
-        design.nav && TAB_PAGES.has(id) ? `\n      bottomNavigationBar: ${design.nav.name}(),` : ""
+      body: ScrollView(label: ${JSON.stringify(name)}, child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+        Box(minWidth: isDesktop() ? ${width} : 0, maxWidth: isDesktop() ? ${width} : 100000, child: Column(gap: Space.md, children: [${id === "menu" ? desktopMenu(build) : build}]))
+      ])),${
+        design.nav && TAB_PAGES.has(id) ? `\n      bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: ${design.nav.name}()),` : ""
       }
     )`;
+  };
   const page = (id: string, name: string, path: string, build: string, states?: string): StudioPage => withStorefrontData({
     id,
     name,
@@ -1096,8 +1140,10 @@ const store = (design: StoreDesign): CatalogItem => {
 const iconLink = (icon: string, label: string, route: string, color = "Color.text") =>
   `Box(shape: BoxShape.circle, width: 40, height: 40, alignment: Anchor.center, onTap: Navigate(to: Route.${route}), ariaLabel: ${JSON.stringify(label)}, child: Icon(name: Icons.${icon}, color: ${color}))`;
 
-/** The cart icon with the live item count on it. */
-const cartLink = (iconColor: string, badge: string, badgeInk: string) =>
+/** The cart icon with the live item count on it, and on desktop the app's links before it. */
+const cartLink = (iconColor: string, badge: string, badgeInk: string) => withDesktopLinks(cartIcon(iconColor, badge, badgeInk), iconColor);
+
+const cartIcon = (iconColor: string, badge: string, badgeInk: string) =>
   `Stack(width: 44, height: 44, children: [
         Positioned(top: 2, left: 2, child: ${iconLink("cart", "Cart", "cart", iconColor)}),
         Positioned(top: 0, right: 0, child: If(condition: cartCount > 0, then: Box(shape: BoxShape.circle, width: 18, height: 18, alignment: Anchor.center, background: ${badge}, child: Text(child: cartCount, size: FontSize.xs, weight: FontWeight.bold, color: ${badgeInk}))))
@@ -1163,6 +1209,7 @@ const templates: CatalogItem[] = [
       build: `Column(gap: Space.sm, align: Align.center, padding: Insets(y: 16), children: [
       Text(child: "MAISON CRUMB", size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 6, fontFamily: "Georgia", align: TextAlign.center),
       Text(child: "Boulangerie · since 1998", size: FontSize.xs, fontStyle: FontStyle.italic, color: Color.textMuted, fontFamily: "Georgia"),
+      If(condition: isDesktop(), then: Row(gap: Space.md, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [${desktopLinkItems("Color.text", `, fontFamily: "Georgia"`)}, Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.cart), ariaLabel: "Basket", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: cartCount > 0 ? "Basket \${cartCount}" : "Basket", size: FontSize.sm, weight: isCurrentRoute(Route.cart) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text, fontFamily: "Georgia"), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.cart) ? 1 : 0)]))])),
       Divider()
     ])`,
     },
@@ -1295,14 +1342,15 @@ const templates: CatalogItem[] = [
     header: {
       name: "SushiHeader",
       build: `Box(padding: Insets(x: 12, y: 10), child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [
-      Drawer(side: Side.left, trigger: TriggerButton(icon: Icons.menu, ariaLabel: "Open menu", style: ButtonStyle.ghost), child: Column(padding: Space.lg, gap: Space.md, children: [
+      // The slide-out menu is the phone's: desktop has the links.
+      If(condition: isDesktop(), then: Empty(), else: Drawer(side: Side.left, trigger: TriggerButton(icon: Icons.menu, ariaLabel: "Open menu", style: ButtonStyle.ghost), child: Column(padding: Space.lg, gap: Space.md, children: [
         Text(child: "KIRI", size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 8, color: Color.primary),
         Button(label: "Menu", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu)),
         Button(label: "Restaurants", style: ButtonStyle.ghost, onTap: Navigate(to: Route.stores)),
         Button(label: "Orders", style: ButtonStyle.ghost, onTap: Navigate(to: Route.orders)),
         Button(label: "Account", style: ButtonStyle.ghost, onTap: Navigate(to: Route.account))
-      ])),
-      Expanded(child: Text(child: "KIRI", size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 8, color: Color.primary, align: TextAlign.center)),
+      ]))),
+      Expanded(child: Text(child: "KIRI", size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 8, color: Color.primary, align: isDesktop() ? TextAlign.start : TextAlign.center)),
       ${cartLink("Color.primary", "Color.primary", "Color.primaryInk")}
     ]))`,
     },

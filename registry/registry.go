@@ -86,6 +86,9 @@ var (
 	SizeDefaults   map[string][]Size // spacing, radii, fontSizes, iconSizes
 	ColorVariables []string
 	IconNames      []string
+	// MaterialIconNames are every Material icon by Flutter's name
+	// (local_pizza): MaterialIcons.<name> draws any of them.
+	MaterialIconNames map[string]bool
 	// IconGlyphs is each library's Dart glyph for each icon name:
 	// MaterialIcons/FeatherIcons/BootstrapIcons → name → "Icons.shopping_bag".
 	IconGlyphs   map[string]map[string]string
@@ -114,13 +117,14 @@ func (r rawEntry) entry() *Entry {
 
 func init() {
 	var data struct {
-		Constructors   []rawEntry                      `json:"constructors"`
-		Functions      []rawEntry                      `json:"functions"`
-		TokenFamilies  [][2]json.RawMessage            `json:"tokenFamilies"`
-		SizeDefaults   map[string][][2]json.RawMessage `json:"sizeDefaults"`
-		ColorVariables []string                        `json:"colorVariables"`
-		IconNames      []string                        `json:"iconNames"`
-		IconGlyphs     map[string]map[string]string    `json:"iconGlyphs"`
+		Constructors      []rawEntry                      `json:"constructors"`
+		Functions         []rawEntry                      `json:"functions"`
+		TokenFamilies     [][2]json.RawMessage            `json:"tokenFamilies"`
+		SizeDefaults      map[string][][2]json.RawMessage `json:"sizeDefaults"`
+		ColorVariables    []string                        `json:"colorVariables"`
+		IconNames         []string                        `json:"iconNames"`
+		MaterialIconNames []string                        `json:"materialIconNames"`
+		IconGlyphs        map[string]map[string]string    `json:"iconGlyphs"`
 	}
 	must(json.Unmarshal(registryJSON, &data))
 	Constructors = map[string]*Entry{}
@@ -151,6 +155,10 @@ func init() {
 	ColorVariables = data.ColorVariables
 	IconNames = data.IconNames
 	IconGlyphs = data.IconGlyphs
+	MaterialIconNames = map[string]bool{}
+	for _, name := range data.MaterialIconNames {
+		MaterialIconNames[name] = true
+	}
 
 	var bindings struct {
 		Schemas          map[string][][2]string `json:"schemas"`
@@ -175,10 +183,15 @@ func init() {
 	for _, pair := range bindings.RootBindingTypes {
 		var name string
 		must(json.Unmarshal(pair[0], &name))
+		// A type ("FormPreview"), a list of fields, or each field's own type
+		// (event: { value: "json", error: "string", … }).
 		var entry ScopeEntry
 		if err := json.Unmarshal(pair[1], &entry.Type); err != nil {
-			must(json.Unmarshal(pair[1], &entry.Fields))
-			entry.IsList = true
+			if err := json.Unmarshal(pair[1], &entry.Fields); err == nil {
+				entry.IsList = true
+			} else {
+				must(json.Unmarshal(pair[1], &entry.Typed))
+			}
 		}
 		RootBindings = append(RootBindings, struct {
 			Name  string
@@ -220,6 +233,9 @@ func SizeDefault(group, name string) (float64, bool) {
 
 // InFamily is tokenFamilies[family]?.includes(name).
 func InFamily(family, name string) bool {
+	if family == "MaterialIcons" && MaterialIconNames[name] {
+		return true
+	}
 	for _, v := range TokenFamilies[family] {
 		if v == name {
 			return true

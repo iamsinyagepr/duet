@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A charcoal barbecue app with ember-orange accents: bold capitals and slow-smoked plates.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#ff7a18",
+      "primaryInk": "#1a1a1a",
+      "background": "#1a1a1a",
+      "surface": "#242424",
+      "surfaceAlt": "#2e2e2e",
+      "text": "#f5efe6",
+      "textMuted": "#b5a999",
+      "border": "#3b3b3b",
+      "warning": "#ffb347"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

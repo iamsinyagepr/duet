@@ -1,0 +1,4 @@
+{
+ "name": "library-function-arguments",
+ "source": "Component(dsl: 1, id: \"test/library-function-arguments\", name: \"library-function-arguments\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Text(child: trim()), Text(child: today(1)), Text(child: sort([\"a\"], \"\", true, 4)), Text(child: padStart(\"a\"))]))])"
+}

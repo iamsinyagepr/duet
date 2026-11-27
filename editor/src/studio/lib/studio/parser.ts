@@ -40,7 +40,11 @@ export type Expr =
       from: number;
       to: number;
     }
-  | { type: "index"; target: Expr; index: Expr; from: number; to: number };
+  | { type: "index"; target: Expr; index: Expr; from: number; to: number }
+  /** { name: "A", qty: 2 }: named values, in the order written. */
+  | { type: "record"; entries: Record<string, Expr>; from: number; to: number }
+  /** x => x.price * 2: a function of one item, for a list function. */
+  | { type: "lambda"; param: string; body: Expr; from: number; to: number };
 export type CallExpr = Extract<Expr, { type: "call" }>;
 /** One top-level block of a file: its name, its span, and inside its parentheses. */
 export interface SourceBlock {
@@ -52,19 +56,20 @@ export interface SourceBlock {
   close: number;
 }
 /** The blocks a page and a component may have, in the order Studio writes them. */
-export const PAGE_BLOCKS = ["usingServer", "usingClient", "State", "Parts", "Build"];
-export const COMPONENT_BLOCKS = ["Options", "usingClient", "State", "Parts", "Build", "Variants"];
+export const PAGE_BLOCKS = ["usingServer", "usingClient", "State", "Let", "Parts", "Build"];
+export const COMPONENT_BLOCKS = ["Options", "usingClient", "State", "Let", "Parts", "Build", "Variants"];
 /** A single-call field and the block it's written in. */
 const BLOCK_FIELDS: Record<string, string> = {
   data: "usingServer",
   states: "State",
+  lets: "Let",
   parts: "Parts",
   build: "Build",
   options: "Options",
   variants: "Variants",
 };
 /** State(...)'s types, and the state each is. */
-export const STATE_TYPES: Record<string, string> = { String: "StringState", Number: "NumberState", Bool: "BoolState" };
+export const STATE_TYPES: Record<string, string> = { String: "StringState", Number: "NumberState", Bool: "BoolState", List: "ListState", Record: "RecordState" };
 /** Options(...)'s types, and the option each is. */
 export const OPTION_TYPES: Record<string, string> = {
   String: "StringOption",
@@ -195,8 +200,8 @@ export function lex(source: string, offset = 0): Token[] {
       continue;
     }
     const pair = source.slice(p, p + 2);
-    if (["??", "||", "&&", "==", "!=", "<=", ">="].includes(pair)) p += 2;
-    else if ("()[],:.?+-*/%!<>".includes(c)) p++;
+    if (["??", "||", "&&", "==", "!=", "<=", ">=", "=>"].includes(pair)) p += 2;
+    else if ("()[]{},:.?+-*/%!<>".includes(c)) p++;
     else
       throw new SourceError(
         'Unexpected character "' + c + '".',
@@ -324,6 +329,9 @@ class Parser {
         case "State":
           items = this.entries(() => this.typedEntry(STATE_TYPES, "State"));
           break;
+        case "Let":
+          items = this.entries(() => this.letEntry());
+          break;
         case "Parts":
           items = this.entries(() => this.partEntry());
           break;
@@ -350,6 +358,9 @@ class Parser {
           break;
         case "State":
           args.states = { type: "list", items, ...span };
+          break;
+        case "Let":
+          args.lets = { type: "list", items, ...span };
           break;
         case "Parts":
           args.parts = { type: "list", items, ...span };
@@ -432,6 +443,16 @@ class Parser {
     if (list) args.list = list;
     if (client) args.fetch = { type: "literal", value: "client", from: client.from, to: client.to };
     return { type: "call", name: "Data", args, positional: [], from: token.from, to: close.to };
+  }
+  /** total: sum(…) as Let(name: "total", value: sum(…)). */
+  private letEntry(): Expr {
+    const { token, literal } = this.entryName();
+    this.expect(":");
+    const value = this.expression();
+    const args: Record<string, Expr> = Object.create(null);
+    args.name = literal;
+    args.value = value;
+    return { type: "call", name: "Let", args, positional: [], from: token.from, to: value.to };
   }
   /** quantity: Number(default: 1) as NumberState(name: "quantity", default: 1). */
   private typedEntry(types: Record<string, string>, block: string): Expr {
@@ -541,15 +562,32 @@ class Parser {
         this.peek().to,
       );
     let left = this.primary();
-    while (this.accept("[")) {
-      const index = this.expression();
-      const end = this.expect("]");
+    for (;;) {
+      if (this.accept("[")) {
+        const index = this.expression();
+        const end = this.expect("]");
+        left = {
+          type: "index",
+          target: left,
+          index,
+          from: left.from,
+          to: end.to,
+        };
+        continue;
+      }
+      // A member after a call or an index (last(orders).total, items[0].name)
+      // reads that field, as items[0]["name"] would.
+      if (this.peek().text !== "." || left.type === "ref") break;
+      this.take();
+      const name = this.take();
+      if (name.kind !== "name")
+        throw new SourceError("Expected a name after the dot.", name.from, name.to);
       left = {
         type: "index",
         target: left,
-        index,
+        index: { type: "literal", value: name.text, from: name.from, to: name.to },
         from: left.from,
-        to: end.to,
+        to: name.to,
       };
     }
     while ((precedence[this.peek().text] ?? 0) > min) {
@@ -604,6 +642,36 @@ class Parser {
       }
       const end = this.expect("]");
       return { type: "list", items, from: token.from, to: end.to };
+    }
+    if (token.text === "{") {
+      const entries: Record<string, Expr> = Object.create(null);
+      let count = 0;
+      while (this.peek().text !== "}") {
+        const key = this.take();
+        // A name, or quoted text for a key that isn't one ("@type").
+        const quoted = key.kind === "string" ? this.string(key) : undefined;
+        if (quoted && (quoted.type !== "literal" || quoted.segments || typeof quoted.value !== "string" || !quoted.value))
+          throw new SourceError("A record's quoted key is plain text.", key.from, key.to);
+        if (!quoted && (key.kind !== "name" || key.text.includes(".")))
+          throw new SourceError("A record's entries are name: value.", key.from, key.to);
+        const name = quoted ? String((quoted as { value: unknown }).value) : key.text;
+        if (["__proto__", "constructor", "prototype"].includes(name))
+          throw new SourceError("This name is not available.", key.from, key.to);
+        if (Object.hasOwn(entries, name))
+          throw new SourceError("Duplicate entry: " + name, key.from, key.to);
+        this.expect(":");
+        entries[name] = this.expression();
+        if (++count > 100)
+          throw new SourceError("A record has at most 100 entries.", token.from, this.peek().to);
+        if (!this.accept(",")) break;
+      }
+      const end = this.expect("}");
+      return { type: "record", entries, from: token.from, to: end.to };
+    }
+    if (token.kind === "name" && this.peek().text === "=>" && !token.text.includes(".")) {
+      this.take();
+      const body = this.expression();
+      return { type: "lambda", param: token.text, body, from: token.from, to: body.to };
     }
     if (token.kind === "number")
       return {
@@ -813,6 +881,10 @@ export function childrenOf(expr: Expr): Expr[] {
       return [expr.condition, expr.yes, expr.no];
     case "index":
       return [expr.target, expr.index];
+    case "record":
+      return Object.values(expr.entries);
+    case "lambda":
+      return [expr.body];
     case "literal":
       return (
         expr.segments?.filter(

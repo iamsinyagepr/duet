@@ -1,0 +1,22 @@
+{
+ "name": "Layout",
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  states: [BoolState(name: \"more\", default: false)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: AppLayout(title: \"Home\", child: Column(children: [Text(child: \"Welcome\"), Button(label: \"More\", onTap: SetState(state: \"more\", value: true))])))])"
+  },
+  {
+   "id": "about",
+   "name": "about",
+   "path": "/about",
+   "source": "Component(dsl: 1, id: \"test/about\", name: \"about\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: AppLayout(child: Text(child: \"About us\")))])"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": "",
+ "componentSources": {
+  "AppLayout": "Component(dsl: 1, id: \"custom/app-layout\", name: \"AppLayout\", kind: Kind.section, description: \"Layout\",\n      options: [StringOption(name: \"title\", label: \"Title\", maxLength: 40, default: \"Café\")],\n      variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Text(child: options.title, weight: FontWeight.bold), Outlet(), Text(child: \"Footer\")]))])"
+ }
+}

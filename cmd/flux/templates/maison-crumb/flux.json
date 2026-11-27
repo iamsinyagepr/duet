@@ -1,0 +1,31 @@
+{
+  "name": "{{name}}",
+  "description": "An elegant bakery app: a serif identity on the full storefront flow, with the shop's address and hours on its menu page and collection or delivery as each shop offers.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#6b4e2e",
+      "primaryInk": "#fffaf2",
+      "background": "#fffaf2",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f4ead9",
+      "text": "#2a2118",
+      "textMuted": "#857463",
+      "border": "#e8dcc6"
+    },
+    "spacing": {},
+    "radii": {
+      "sm": 0,
+      "md": 2,
+      "lg": 4
+    },
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

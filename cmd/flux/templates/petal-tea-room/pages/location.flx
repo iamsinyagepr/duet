@@ -1,0 +1,27 @@
+Page(name: "Select location", route: Route(path: "/select-location"))
+
+usingServer(
+  cities<StoreCity[]>(src: Tenant.cities()),
+)
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+)
+
+Build(
+  Scaffold(
+    appBar: PetalTeaRoomHeader(),
+    body: ScrollView(label: "Select location", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 24), children: [
+    Text(child: "Where to", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.primary, fontFamily: "Georgia", align: TextAlign.center),
+    Text(child: "Where should we pour your tea?", size: FontSize.xxl, align: TextAlign.center, fontFamily: "Georgia"),
+    Text(child: "Search your address or use your location to find the nearest tea room.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia", align: TextAlign.center),
+    Box(padding: Insets(x: 16, y: 14), radius: Radius.full, alignment: Anchor.center, border: Border(width: 1, color: Color.primary), onTap: UseMyLocation(), ariaLabel: "Use my current location", child: Text(child: location.locating ? "Finding you..." : "Use my current location", weight: FontWeight.semibold, fontFamily: "Georgia", color: Color.primary)),
+    If(condition: location.error, then: Text(child: location.error, size: FontSize.sm, color: Color.danger)),
+    SearchField(ariaLabel: "Search address", placeholder: "Street, suburb or city", onChanged: SearchPlaces(query: input.value), background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.full),
+    ForEach(items: location.places, as: "place", child: Column(gap: Space.sm, children: [Box(padding: Insets(y: 6), onTap: ChoosePlace(place: place), ariaLabel: place.label, child: Column(gap: Space.xs, align: Align.center, children: [Text(child: place.main_text, fontFamily: "Georgia", align: TextAlign.center), Text(child: place.secondary_text, color: Color.textMuted, fontFamily: "Georgia", size: FontSize.xs, align: TextAlign.center)])), Box(height: 1, background: Color.border)])),
+    If(condition: cities.length > 0, then: ScrollView(direction: Axis.horizontal, label: "Cities", child: Row(gap: Space.sm, children: [ForEach(items: cities, as: "city", child: Box(padding: Insets(x: 14, y: 6), radius: Radius.full, border: Border(width: 1, color: Color.border), onTap: ChooseCity(city: city), ariaLabel: city.name, child: Text(child: city.name, fontFamily: "Georgia", size: FontSize.sm)))])))
+  ])]))
+    ])),
+  )
+)

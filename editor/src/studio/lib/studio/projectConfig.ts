@@ -36,6 +36,26 @@ export interface StudioConfig {
   googleMapsKey?: string;
   /** How the messages actions show look (ShowMessage, a failed order…); absent is the default dark toast at the bottom. */
   notice?: NoticeStyle;
+  /** Where tablet and desktop widths start (isTablet(), Responsive(md:, lg:)); absent is 768 and 1024. */
+  breakpoints?: { tablet: number; desktop: number };
+}
+
+/** A project's breakpoints: its own, or 768 and 1024. */
+export function breakpointsOf(config?: { breakpoints?: { tablet: number; desktop: number } }): { tablet: number; desktop: number } {
+  return config?.breakpoints ?? { tablet: 768, desktop: 1024 };
+}
+
+/** Breakpoints as Config takes them: whole widths, 320 to 4000, tablet before desktop. */
+function validBreakpoints(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  const width = (given: unknown) => typeof given === "number" && Number.isInteger(given) && given >= 320 && given <= 4000;
+  return (
+    Object.keys(item).every((key) => key === "tablet" || key === "desktop") &&
+    width(item.tablet) &&
+    width(item.desktop) &&
+    (item.tablet as number) < (item.desktop as number)
+  );
 }
 
 /** The action message toast: its colours (colour tokens), where it shows, and for how long. */
@@ -189,8 +209,10 @@ export function validStudioConfig(
           "pageTransition",
           "googleMapsKey",
           "notice",
+          "breakpoints",
         ].includes(key),
     ) ||
+    (item.breakpoints !== undefined && !validBreakpoints(item.breakpoints)) ||
     (item.notice !== undefined && !validNoticeStyle(item.notice, item.colors)) ||
     (item.googleMapsKey !== undefined && (typeof item.googleMapsKey !== "string" || !GOOGLE_MAPS_KEY.test(item.googleMapsKey))) ||
     typeof item.iconLibrary !== "string" ||

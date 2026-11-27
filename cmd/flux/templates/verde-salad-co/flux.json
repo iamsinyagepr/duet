@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A clean green salad bar app: light surfaces, tidy grids and bowls packed with greens.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#2f9e58",
+      "primaryInk": "#ffffff",
+      "background": "#f6fbf7",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e3f4e8",
+      "text": "#13301d",
+      "textMuted": "#58735f",
+      "border": "#d4e9da",
+      "warning": "#a3d977"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

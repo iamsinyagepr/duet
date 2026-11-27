@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,9 +11,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/iamsinyagepr/flux"
 	"github.com/iamsinyagepr/flux/project"
+	"github.com/iamsinyagepr/flux/web"
 )
 
 // marker is the file flux leaves in an output folder: a folder without it
@@ -69,23 +72,13 @@ func compileWith(loaded *project.Loaded, target string, options flux.WebOptions)
 	case "web":
 		result, ok := flux.CompileWebWith(loaded.Project, loaded.Config.API(), loaded.Config.Site, options)
 		if !ok {
-			return nil, diagnostics, errors.New("a website needs pages: add pages/<id>" + project.Ext + " (a single main" + project.Ext + " builds with --target flutter)")
+			return nil, diagnostics, errNoPages
 		}
-		generated := map[string]bool{}
-		for _, f := range result.Files {
-			files = append(files, outFile{f.Path, f.Content})
-			generated[f.Path] = true
-		}
-		public, err := publicFiles(loaded.Dir)
+		site, err := siteFiles(loaded, result)
 		if err != nil {
 			return nil, diagnostics, err
 		}
-		for _, f := range public {
-			// What the compiler writes (robots.txt, sitemap.xml) wins.
-			if !generated[f.Path] {
-				files = append(files, f)
-			}
-		}
+		files = site
 	case "flutter":
 		result := flux.Compile(loaded.Project, loaded.Config.API())
 		for _, f := range result.Files {
@@ -95,6 +88,48 @@ func compileWith(loaded *project.Loaded, target string, options flux.WebOptions)
 		return nil, nil, fmt.Errorf("unknown target %q: web or flutter", target)
 	}
 	return files, diagnostics, nil
+}
+
+var errNoPages = errors.New("a website needs pages: add pages/<id>" + project.Ext + " (a single main" + project.Ext + " builds with --target flutter)")
+
+// compileDev is compileWith for one of flux dev's rebuilds: the website
+// compiled once, its own diagnostics (with the project's) deciding whether
+// it's written. The full check, the Flutter app's compile with it, isn't
+// on the way to the page (flux dev reports it after).
+func compileDev(loaded *project.Loaded, options flux.WebOptions) ([]outFile, []diagnostic, error) {
+	result, ok := flux.CompileWebWith(loaded.Project, loaded.Config.API(), loaded.Config.Site, options)
+	if !ok {
+		return nil, newFindings(loaded).sorted(), errNoPages
+	}
+	diagnostics := diagnoseWeb(loaded, result.Diagnostics)
+	for _, d := range diagnostics {
+		if d.Severity == "error" {
+			return nil, diagnostics, nil
+		}
+	}
+	files, err := siteFiles(loaded, result)
+	return files, diagnostics, err
+}
+
+// siteFiles is a website compile's files and the project's public ones
+// (what the compiler writes, robots.txt and sitemap.xml, wins).
+func siteFiles(loaded *project.Loaded, result web.Result) ([]outFile, error) {
+	var files []outFile
+	generated := map[string]bool{}
+	for _, f := range result.Files {
+		files = append(files, outFile{f.Path, f.Content})
+		generated[f.Path] = true
+	}
+	public, err := publicFiles(loaded.Dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range public {
+		if !generated[f.Path] {
+			files = append(files, f)
+		}
+	}
+	return files, nil
 }
 
 // defaultTarget is web for a project with pages, flutter for one component.
@@ -166,6 +201,10 @@ func writeOutput(dir string, files []outFile) (int, error) {
 	}
 	keep := map[string]bool{marker: true}
 	written := 0
+	// What this process last wrote here (flux dev writes on every edit):
+	// a file it wrote with the same text isn't read back to compare, and
+	// the same set of files has no stale ones to look for.
+	wrote := lastWrites.of(dir)
 	// What files use is written before them: a dev server reloads each file
 	// as it lands, and a page that arrives before the widget it now uses
 	// (the site's first Image) renders with that widget undefined.
@@ -178,7 +217,12 @@ func writeOutput(dir string, files []outFile) (int, error) {
 		}
 		keep[filepath.ToSlash(filepath.Clean(clean))] = true
 		path := filepath.Join(dir, clean)
+		sum := sha256.Sum256([]byte(f.Content))
+		if known, ok := wrote[f.Path]; ok && known == sum {
+			continue
+		}
 		if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, []byte(f.Content)) {
+			wrote[f.Path] = sum
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -187,7 +231,17 @@ func writeOutput(dir string, files []outFile) (int, error) {
 		if err := os.WriteFile(path, []byte(f.Content), 0o644); err != nil {
 			return written, err
 		}
+		wrote[f.Path] = sum
 		written++
+	}
+	paths := make([]string, 0, len(keep))
+	for path := range keep {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	set := strings.Join(paths, "\n")
+	if lastWrites.sameSet(dir, set) {
+		return written, nil
 	}
 	// What the generated project makes for itself is its own: its packages,
 	// its build output, Flutter's and Vite's caches.
@@ -215,7 +269,39 @@ func writeOutput(dir string, files []outFile) (int, error) {
 		os.Remove(path)
 	}
 	os.WriteFile(filepath.Join(dir, marker), []byte("Made by flux build: it may replace anything here.\n"), 0o644)
+	lastWrites.setSet(dir, set)
 	return written, nil
+}
+
+// lastWrites is what writeOutput last wrote in each folder, in this process:
+// each file's hash, and the set of files.
+var lastWrites = writes{files: map[string]map[string][32]byte{}, sets: map[string]string{}}
+
+type writes struct {
+	mu    sync.Mutex
+	files map[string]map[string][32]byte
+	sets  map[string]string
+}
+
+func (w *writes) of(dir string) map[string][32]byte {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.files[dir] == nil {
+		w.files[dir] = map[string][32]byte{}
+	}
+	return w.files[dir]
+}
+
+func (w *writes) sameSet(dir, set string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.sets[dir] == set
+}
+
+func (w *writes) setSet(dir, set string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.sets[dir] = set
 }
 
 // writeRank orders a build's files so each lands after what it uses: the
@@ -223,6 +309,10 @@ func writeOutput(dir string, files []outFile) (int, error) {
 // that load them.
 func writeRank(path string) int {
 	switch {
+	case path == "vite.config.ts":
+		// Last: a dev server restarts when it changes (a new page's route),
+		// and finds the files it routes to already there.
+		return 4
 	case strings.HasPrefix(path, "src/routes/"), path == "src/router.tsx":
 		return 3
 	case strings.HasPrefix(path, "src/pages/"), strings.HasPrefix(path, "lib/pages/"):

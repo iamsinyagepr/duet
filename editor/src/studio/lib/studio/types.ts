@@ -1,4 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/types.ts). Edit it there, then npm run sync.
+import type { FluxMessages } from "./fluxMessages";
 import type { PageDataImport, PageSearchParam, PageSeo } from "./pageData";
 import type { StudioConfig } from "./projectConfig";
 import type { PageTransition } from "./pageTransitions";
@@ -61,6 +62,14 @@ export interface StudioAppFiles {
   config?: StudioConfig;
   pages?: StudioPage[];
   shellSource?: string;
+  /** lib.flx: a Let(...) block every page and component can read. */
+  libSource?: string;
+  /** messages/<language>.json: what t("key") says in each language. */
+  messages?: FluxMessages;
+  /** The language the project starts in when the visitor's has no messages ("en" without one). */
+  defaultLanguage?: string;
+  /** A project's own sign-in (flux.json's providers.auth), in place of the shop's. */
+  auth?: { signIn: string; signUp?: string; me: string; signOut?: string; token?: string; user?: string };
   entryPageId?: string;
   componentSources?: Record<string, string>;
   /**

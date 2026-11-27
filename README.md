@@ -27,7 +27,7 @@ npx flux dev
 
 | Command | Does |
 |---|---|
-| `flux new <name> [--template site\|app\|store]` | start a project |
+| `flux new <name> [--template site\|app\|store\|<slug>]` | start a project |
 | `flux check` | check every `.flx`, as `file:line:col: severity: message` |
 | `flux build [--target web\|flutter]` | compile to `dist/web` (React) or `dist/flutter` |
 | `flux dev` | serve the website, rebuilding as you save |
@@ -36,6 +36,11 @@ npx flux dev
 
 Docs: <https://flux.upskalelabs.dev>. The VS Code extension is in
 [editors/vscode](editors/vscode).
+
+Start from an Upskale Studio storefront with
+`flux new my-bakery --template maison-crumb`. Browse all 25 templates at
+<https://flux.upskalelabs.dev/templates>. They run on sample data until you
+set `providers.upskale.api` in `flux.json`.
 
 Flux was CDSL, the language [Upskale Studio](https://upskalelabs.dev) is
 written in, and Studio still runs on it. [PLAN.md](PLAN.md) covers how it

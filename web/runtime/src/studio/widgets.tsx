@@ -7,6 +7,7 @@
 import {
   type CSSProperties,
   createContext,
+  Fragment,
   type ReactElement,
   type ReactNode,
   isValidElement,
@@ -20,6 +21,7 @@ import {
 import { createPortal } from "react-dom";
 import type { IconType } from "react-icons";
 import { MdImage, MdLocationOn, MdMyLocation } from "react-icons/md";
+import { markdownBlocks, type MarkdownSpan } from "./markdown";
 import * as rt from "./runtime";
 import { errorText, type Json, type Location } from "./storefront";
 
@@ -71,12 +73,25 @@ export function Scaffold(p: P) {
 
 export function ScrollView(p: P) {
   const horizontal = p.direction === "horizontal";
+  // onScrollEnd: once each time it's scrolled to its end.
+  const atEnd = useRef(false);
   return (
     <div
       className={"studio-scroll" + (horizontal ? " is-horizontal" : "")}
       role="region"
       aria-label={p.label != null ? rt.text(p.label) : undefined}
       style={{ padding: rt.padding(p.padding) }}
+      onScroll={
+        p.onScrollEnd
+          ? (event) => {
+              const box = event.currentTarget;
+              const left = horizontal ? box.scrollWidth - box.clientWidth - box.scrollLeft : box.scrollHeight - box.clientHeight - box.scrollTop;
+              const near = left < 40;
+              if (near && !atEnd.current) p.onScrollEnd({});
+              atEnd.current = near;
+            }
+          : undefined
+      }
     >
       <div className="studio-scroll-content">{p.child}</div>
     </div>
@@ -272,7 +287,80 @@ export function Layer(p: P) {
   return <div style={style}>{p.child}</div>;
 }
 
+/** A Box with hover:, pressed: or focused: styles, drawn again as they change. */
+export function States(p: P) {
+  const [states, setStates] = useState({ hovered: false, pressed: false, focused: false });
+  const set = (change: Partial<typeof states>) => setStates((current) => ({ ...current, ...change }));
+  return (
+    <div
+      style={{ display: "contents" }}
+      onPointerEnter={() => set({ hovered: true })}
+      onPointerLeave={() => set({ hovered: false, pressed: false })}
+      onPointerDown={() => set({ pressed: true })}
+      onPointerUp={() => set({ pressed: false })}
+      onPointerCancel={() => set({ pressed: false })}
+      onFocus={() => set({ focused: true })}
+      onBlur={() => set({ focused: false })}
+    >
+      {p.render(states)}
+    </div>
+  );
+}
+
+/** A Box's onAppear: once, when it first comes on screen. */
+function useAppear(onAppear: ((event: object) => void) | undefined) {
+  // A button or a div, whichever the Box is.
+  const ref = useRef<any>(null);
+  const done = useRef(false);
+  const run = useRef(onAppear);
+  run.current = onAppear;
+  const wanted = Boolean(onAppear);
+  useEffect(() => {
+    const node = ref.current;
+    if (!wanted || !node || done.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (done.current || !entries.some((entry) => entry.isIntersecting)) return;
+      done.current = true;
+      observer.disconnect();
+      run.current?.({});
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [wanted]);
+  return ref;
+}
+
+/** A Box's onLongPress: held half a second; the tap after it doesn't count. */
+function useLongPress(onLongPress: ((event: object) => void) | undefined) {
+  const timer = useRef<number>(0);
+  const pressed = useRef(false);
+  if (!onLongPress) return { handlers: {}, pressed };
+  const cancel = () => window.clearTimeout(timer.current);
+  return {
+    pressed,
+    handlers: {
+      onPointerDown: () => {
+        pressed.current = false;
+        cancel();
+        timer.current = window.setTimeout(() => {
+          pressed.current = true;
+          onLongPress({});
+        }, 500);
+      },
+      onPointerUp: cancel,
+      onPointerLeave: cancel,
+      onPointerCancel: cancel,
+      onContextMenu: (event: { preventDefault(): void }) => event.preventDefault(),
+    },
+  };
+}
+
 export function Box(p: P) {
+  const appear = useAppear(p.onAppear);
+  const long = useLongPress(p.onLongPress);
+  const hover = p.onHover
+    ? { onPointerEnter: () => p.onHover({ value: true }), onPointerLeave: (event: unknown) => { p.onHover({ value: false }); (long.handlers as P).onPointerLeave?.(event); } }
+    : {};
   const placed = has(p.alignment) ? anchors[String(p.alignment)] : undefined;
   const circle = p.shape === "circle";
   const transform = [has(p.rotate) && `rotate(${n(p.rotate)}deg)`, has(p.scale) && `scale(${n(p.scale)})`].filter(Boolean).join(" ");
@@ -284,6 +372,7 @@ export function Box(p: P) {
     ...(placed && { display: "flex", justifyContent: placed[0], alignItems: placed[1] }),
     transform: transform || undefined,
     opacity: has(p.opacity) ? Math.max(0, Math.min(1, n(p.opacity))) : undefined,
+    transition: has(p.transition) ? `all ${Math.max(0, n(p.transition))}ms ease-out` : undefined,
     borderRadius: circle ? "50%" : has(p.radius) ? px(p.radius) : undefined,
     border: rt.borderCss(p.border),
     width: px(p.width),
@@ -303,12 +392,19 @@ export function Box(p: P) {
       <button
         type="button"
         id={id}
+        ref={appear}
         className="studio-box studio-tap"
         aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}
         style={style}
+        {...long.handlers}
+        {...hover}
         onClick={(event) => {
           // The innermost tap is the one meant, as in the app.
           event.stopPropagation();
+          if (long.pressed.current) {
+            long.pressed.current = false;
+            return;
+          }
           p.onTap({});
         }}
       >
@@ -317,10 +413,74 @@ export function Box(p: P) {
     );
   }
   return (
-    <div id={id} className="studio-box" role={has(p.ariaLabel) ? "group" : undefined} aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined} style={style}>
+    <div
+      id={id}
+      ref={appear}
+      className="studio-box"
+      role={has(p.ariaLabel) ? "group" : undefined}
+      aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}
+      style={style}
+      {...long.handlers}
+      {...hover}
+    >
       {p.child}
     </div>
   );
+}
+
+/** Redirect: somewhere else instead, while when is true. It draws nothing. */
+export function Redirect(p: P) {
+  const go = p.when === undefined || rt.truthy(p.when);
+  const to = p.to;
+  const target = typeof to === "string" ? to : JSON.stringify(to);
+  useEffect(() => {
+    if (go) rt.redirect(to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [go, target]);
+  return null;
+}
+
+/** Every: onTick every so many seconds while it's on screen. It draws nothing. */
+export function Every(p: P) {
+  const tick = useRef(p.onTick);
+  tick.current = p.onTick;
+  const ms = Math.max(1, Math.min(86400, n(p.seconds))) * 1000;
+  useEffect(() => {
+    const timer = window.setInterval(() => tick.current?.({}), ms);
+    return () => window.clearInterval(timer);
+  }, [ms]);
+  return null;
+}
+
+/**
+ * Shortcut: onPress when its keys are pressed ("ctrl+k", "shift+/",
+ * "escape") while it's on screen; ctrl is the Mac's command key too. Typing
+ * in a field doesn't count unless ctrl or alt is held.
+ */
+export function Shortcut(p: P) {
+  const press = useRef(p.onPress);
+  press.current = p.onPress;
+  // Its key: (keys here: React keeps key for itself).
+  const keys = rt.text(p.keys).toLowerCase();
+  useEffect(() => {
+    const parts = keys.split("+").map((part) => part.trim());
+    const key = parts.pop() ?? "";
+    const named: Record<string, string> = { esc: "escape", return: "enter", space: " " };
+    const wanted = named[key] ?? key;
+    const listen = (event: KeyboardEvent) => {
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (parts.includes("ctrl") !== ctrl || parts.includes("alt") !== event.altKey || parts.includes("shift") !== event.shiftKey) return;
+      const target = event.target as HTMLElement | null;
+      const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      if (typing && !ctrl && !event.altKey) return;
+      if (event.key.toLowerCase() !== wanted) return;
+      event.preventDefault();
+      press.current?.({});
+    };
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, [keys]);
+  return p.child ?? null;
 }
 
 export function Animate(p: P) {
@@ -426,9 +586,13 @@ export function Image(p: P) {
   const src = imageSource(p.src);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const picture = useRef<HTMLImageElement>(null);
   useEffect(() => {
     setFailed(false);
-    setLoaded(false);
+    // A page drawn on the server can load its image before this runs (and
+    // its load event is gone by then): one already loaded is shown at once.
+    const img = picture.current;
+    setLoaded(!!img && img.complete && img.naturalWidth > 0);
   }, [src]);
   const ratio = has(p.aspectRatio) && n(p.aspectRatio) > 0 ? n(p.aspectRatio) : undefined;
   const style: CSSProperties = {
@@ -446,18 +610,29 @@ export function Image(p: P) {
       </div>
     );
   }
+  // A frame holds the image's place, its size and shape, with a placeholder
+  // in it until the picture has loaded (then it fades in over it). One with
+  // neither a height nor an aspect ratio keeps a height while it loads.
+  const sized = has(p.height) || ratio !== undefined;
   return (
-    <img
-      className={"studio-image" + (loaded ? " is-loaded" : "")}
-      src={src}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onLoad={() => setLoaded(true)}
-      onError={() => setFailed(true)}
-      style={{ ...style, objectFit: p.fit === "contain" ? "contain" : p.fit === "fill" ? "fill" : "cover" }}
-    />
+    <span
+      className={"studio-image-frame" + (loaded ? " is-loaded" : "")}
+      style={{ ...style, minHeight: !sized && !loaded ? 96 : undefined }}
+    >
+      {!loaded && <MdImage className="studio-image-placeholder" aria-hidden="true" />}
+      <img
+        ref={picture}
+        className={"studio-image" + (loaded ? " is-loaded" : "") + (sized ? " is-sized" : "")}
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+        style={{ objectFit: p.fit === "contain" ? "contain" : p.fit === "fill" ? "fill" : "cover" }}
+      />
+    </span>
   );
 }
 
@@ -470,6 +645,368 @@ export function Icon(p: P) {
       aria-hidden="true"
       style={{ fontSize: has(p.size) ? n(p.size) : "var(--studio-icon-size)", color: rt.paint(p.color), flexShrink: 0 }}
     />
+  );
+}
+
+export function Video(p: P) {
+  const autoplay = rt.truthy(p.autoplay);
+  return (
+    <video
+      className="studio-video"
+      src={rt.text(p.src)}
+      poster={has(p.poster) ? rt.text(p.poster) : undefined}
+      controls={p.controls == null || rt.truthy(p.controls)}
+      autoPlay={autoplay}
+      muted={autoplay || rt.truthy(p.muted)}
+      loop={rt.truthy(p.loop)}
+      playsInline
+      aria-label={has(p.label) ? rt.text(p.label) : undefined}
+    />
+  );
+}
+
+export function Audio(p: P) {
+  return (
+    <figure className="studio-audio">
+      {has(p.title) && <figcaption>{rt.text(p.title)}</figcaption>}
+      <audio controls src={rt.text(p.src)} aria-label={has(p.title) ? rt.text(p.title) : undefined} />
+    </figure>
+  );
+}
+
+export function Svg(p: P) {
+  const label = has(p.label) ? rt.text(p.label) : "";
+  return (
+    <img
+      className="studio-svg"
+      src={rt.text(p.src)}
+      alt={label}
+      aria-hidden={label ? undefined : true}
+      width={has(p.width) ? n(p.width) : undefined}
+      height={has(p.height) ? n(p.height) : undefined}
+    />
+  );
+}
+
+function MarkdownSpans({ spans }: { spans: MarkdownSpan[] }) {
+  return (
+    <>
+      {spans.map((span, index) => {
+        if (span.href) {
+          return (
+            <a key={index} className="studio-markdown-link" href={span.href} onClick={/^[a-z][a-z0-9+.-]*:/i.test(span.href) ? undefined : (event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                event.preventDefault();
+                rt.navigate(span.href);
+              }}>
+              {span.text}
+            </a>
+          );
+        }
+        let node: ReactNode = span.text;
+        if (span.code) node = <code>{node}</code>;
+        if (span.italic) node = <em>{node}</em>;
+        if (span.bold) node = <strong>{node}</strong>;
+        return <Fragment key={index}>{node}</Fragment>;
+      })}
+    </>
+  );
+}
+
+export function Markdown(p: P) {
+  return (
+    <div className="studio-markdown" style={{ color: rt.paint(p.color) }}>
+      {markdownBlocks(rt.text(p.text)).map((block, index) => {
+        if (block.kind === "ul" || block.kind === "ol") {
+          const List = block.kind;
+          return (
+            <List key={index}>
+              {block.items.map((item, at) => (
+                <li key={at}>
+                  <MarkdownSpans spans={item} />
+                </li>
+              ))}
+            </List>
+          );
+        }
+        const Tag = block.kind;
+        return (
+          <Tag key={index}>
+            <MarkdownSpans spans={"spans" in block ? block.spans : []} />
+          </Tag>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Chart(p: P) {
+  const values: number[] = Array.isArray(p.values) ? p.values.map((value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0)) : [];
+  const labels: string[] = Array.isArray(p.labels) ? p.labels.map((label: unknown) => rt.text(label)) : [];
+  const height = has(p.height) ? n(p.height) : 180;
+  const most = Math.max(0, ...values) || 1;
+  const width = 100 * Math.max(1, values.length);
+  const y = (value: number) => height - (Math.max(0, Math.min(most, value)) / most) * (height - 8);
+  const color = rt.paint(p.color) ?? "var(--studio-primary)";
+  const said = values.map((value, index) => (labels[index] ? labels[index] + ": " : "") + rt.text(value)).join(", ");
+  return (
+    <figure className="studio-chart" role="img" aria-label={(has(p.label) ? rt.text(p.label) : "Chart") + (said ? ". " + said : "")}>
+      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" style={{ height }} aria-hidden="true">
+        <line x1={0} y1={height} x2={width} y2={height} className="studio-chart-axis" />
+        {p.type === "line" ? (
+          <>
+            <polyline fill="none" stroke={color} strokeWidth={2.5} vectorEffect="non-scaling-stroke" points={values.map((value, index) => `${index * 100 + 50},${y(value)}`).join(" ")} />
+          </>
+        ) : (
+          values.map((value, index) => <rect key={index} x={index * 100 + 20} y={y(value)} width={60} height={height - y(value)} fill={color} />)
+        )}
+      </svg>
+      {labels.length > 0 && (
+        <figcaption className="studio-chart-labels" aria-hidden="true">
+          {values.map((_, index) => (
+            <span key={index}>{labels[index] ?? ""}</span>
+          ))}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+/** Dialog: its child over the page while open; outside, the close button or Escape runs onClose. */
+export function Dialog(p: P) {
+  const open = rt.truthy(p.open);
+  const dismissible = p.dismissible == null || rt.truthy(p.dismissible);
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(p.onClose);
+  close.current = p.onClose;
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && dismissible) close.current?.({});
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      before?.focus?.();
+    };
+  }, [open, dismissible]);
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="studio-dialog-layer" onClick={dismissible ? () => close.current?.({}) : undefined}>
+      <div
+        ref={panel}
+        className="studio-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={has(p.title) ? titleId : undefined}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {(has(p.title) || dismissible) && (
+          <div className="studio-dialog-head">
+            <strong id={titleId}>{has(p.title) ? rt.text(p.title) : ""}</strong>
+            {dismissible && (
+              <button type="button" className="studio-dialog-close" aria-label="Close" onClick={() => close.current?.({})}>
+                ×
+              </button>
+            )}
+          </div>
+        )}
+        <div className="studio-dialog-body">{p.child}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+const MenuClose = createContext<() => void>(() => undefined);
+
+/** Menu: a button that opens its MenuItems. */
+export function Menu(p: P) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return (
+    <div className="studio-menu" ref={box}>
+      <button type="button" className="studio-button studio-button-outline studio-menu-button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        {rt.text(p.label)} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="studio-menu-list" role="menu" id={id}>
+          <MenuClose.Provider value={() => setOpen(false)}>{p.items}</MenuClose.Provider>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MenuItem(p: P) {
+  const close = useContext(MenuClose);
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="studio-menu-item"
+      disabled={rt.truthy(p.disabled)}
+      onClick={() => {
+        close();
+        p.onTap?.({});
+      }}
+    >
+      {rt.text(p.label)}
+    </button>
+  );
+}
+
+export function Accordion(p: P) {
+  return (
+    <details className="studio-accordion" open={rt.truthy(p.open) || undefined}>
+      <summary>{rt.text(p.title)}</summary>
+      <div className="studio-accordion-body">{p.child}</div>
+    </details>
+  );
+}
+
+export function Table(p: P) {
+  const heads = Array.isArray(p.headers) ? p.headers.map((head: unknown) => rt.text(head)) : [];
+  const rows: string[][] = Array.isArray(p.rows) ? p.rows.map((row: unknown) => (Array.isArray(row) ? row.map((cell) => rt.text(cell)) : [rt.text(row)])) : [];
+  const width = Math.max(heads.length, ...rows.map((row) => row.length), 0);
+  if (!width) return null;
+  const padded = (cells: string[]) => [...cells, ...Array(width - cells.length).fill("")];
+  return (
+    <div className="studio-table-scroll">
+      <table className={"studio-table" + (rt.truthy(p.striped) ? " is-striped" : "")}>
+        {heads.length > 0 && (
+          <thead>
+            <tr>
+              {padded(heads).map((head, index) => (
+                <th key={index} scope="col">
+                  {head}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index}>
+              {padded(row).map((cell, at) => (
+                <td key={at}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Progress(p: P) {
+  const known = typeof p.value === "number";
+  const amount = known ? Math.max(0, Math.min(1, p.value)) : 0;
+  return (
+    <div
+      className={"studio-progress" + (known ? "" : " is-unknown")}
+      role="progressbar"
+      aria-label={has(p.label) ? rt.text(p.label) : undefined}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={known ? Math.round(amount * 100) : undefined}
+      style={{ "--studio-tone": rt.paint(p.color) ?? "var(--studio-primary)" } as CSSProperties}
+    >
+      <span style={{ width: known ? amount * 100 + "%" : undefined }} />
+    </div>
+  );
+}
+
+export function Spinner(p: P) {
+  const size = has(p.size) ? n(p.size) : 24;
+  return (
+    <span
+      className="studio-spinner"
+      role="status"
+      aria-label={has(p.label) ? rt.text(p.label) : "Loading"}
+      style={{ width: size, height: size, borderWidth: Math.max(1.5, Math.min(4, size / 10)), color: rt.paint(p.color) }}
+    />
+  );
+}
+
+export function Skeleton(p: P) {
+  return (
+    <span
+      className="studio-skeleton"
+      aria-hidden="true"
+      style={{ width: has(p.width) ? px(p.width) : "100%", height: px(has(p.height) ? p.height : 16), borderRadius: px(has(p.radius) ? p.radius : 6) }}
+    />
+  );
+}
+
+export function Avatar(p: P) {
+  const size = has(p.size) ? n(p.size) : 40;
+  const name = rt.text(p.name);
+  const src = rt.text(p.src);
+  const initials = name.trim().split(/ +/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join("");
+  return (
+    <span className="studio-avatar" role="img" aria-label={name || undefined} style={{ width: size, height: size, fontSize: size * 0.4 }}>
+      {src ? <img src={src} alt="" /> : initials}
+    </span>
+  );
+}
+
+export function Link(p: P) {
+  const s = rt.useStudio();
+  const address = typeof p.to === "string" ? p.to : "";
+  const outside = /^[a-z][a-z0-9+.-]*:/i.test(address);
+  const web = /^https?:/i.test(address);
+  return (
+    <a
+      className="studio-link"
+      href={outside ? address : rt.href(p.to)}
+      target={web ? "_blank" : undefined}
+      rel={web ? "noopener noreferrer" : undefined}
+      style={{ color: rt.paint(p.color) }}
+      onClick={
+        outside
+          ? undefined
+          : (event) => {
+              // A new tab or window as the browser does it; here, the app's own navigation.
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              s.navigate(p.to);
+            }
+      }
+    >
+      {rt.text(p.label)}
+    </a>
+  );
+}
+
+export function Tooltip(p: P) {
+  return (
+    <span className="studio-tooltip">
+      {p.child}
+      <span role="tooltip" className="studio-tooltip-text">
+        {rt.text(p.message)}
+      </span>
+    </span>
   );
 }
 
@@ -549,11 +1086,14 @@ export function Form(p: P) {
       submit() {
         let valid = true;
         for (const field of registry.fields) if (!field.validate()) valid = false;
-        if (valid) p.onSubmit?.({ values: { ...registry.values } });
+        // The form itself goes with it, read as form (form.values) in its handlers.
+        const values = { ...registry.values };
+        if (valid) p.onSubmit?.({ values, form: { values, valid: true, submitted: true, errors: {} } });
       },
       reset() {
         for (const field of registry.fields) field.reset();
-        p.onReset?.({ values: { ...registry.values } });
+        const values = { ...registry.values };
+        p.onReset?.({ values, form: { values, valid: true, submitted: false, errors: {} } });
       },
     }),
     // The handlers are read when it's used, not when it's made.
@@ -585,9 +1125,14 @@ export function Form(p: P) {
 
 /** The preview's field rules and messages (formRuntime's validateField). */
 function validate(value: unknown, p: P, label: string): string | null {
-  const empty = value == null || (typeof value === "string" && value.trim() === "");
+  const empty =
+    value == null ||
+    (typeof value === "string" && value.trim() === "") ||
+    // A FileInput's Record state with no file in it yet.
+    (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0);
   if (rt.truthy(p.required) && (empty || value === false)) return label + " is required.";
   if (empty) return null;
+  if (isFile(value)) return fileProblem(value, label, has(p.accept) ? rt.text(p.accept) : "", has(p.maxSize) ? n(p.maxSize) : 5);
   if (p.type === "number" && (typeof value !== "number" || !Number.isFinite(value))) return "Enter a number for " + label + ".";
   if (typeof value === "number") {
     if (has(p.min) && value < n(p.min)) return `${label} must be at least ${n(p.min)}.`;
@@ -701,6 +1246,8 @@ function TextInput(p: P & { search?: boolean }) {
     maxLength: has(p.maxLength) ? Math.trunc(n(p.maxLength)) : undefined,
     style: fieldStyle(p),
     className: "studio-input",
+    onFocus: p.onFocus ? () => p.onFocus({}) : undefined,
+    onBlur: p.onBlur ? () => p.onBlur({}) : undefined,
   };
   return (
     <Labelled {...p} id={id} error={field.error}>
@@ -727,15 +1274,111 @@ function TextInput(p: P & { search?: boolean }) {
 export const TextField = (p: P) => <TextInput {...p} />;
 export const SearchField = (p: P) => <TextInput {...p} search />;
 
-export function Checkbox(p: P) {
+/** A FileInput's value: the file, its bytes in base64. */
+interface FileValue {
+  name: string;
+  type: string;
+  size: number;
+  data: string;
+}
+
+function isFile(value: unknown): value is FileValue {
+  return !!value && typeof value === "object" && typeof (value as FileValue).name === "string" && typeof (value as FileValue).data === "string";
+}
+
+/**
+ * What's wrong with a chosen file, or null: over maxSize MB, or not one
+ * accept takes ("image/*", ".pdf", several with commas): formRuntime's
+ * fileProblem.
+ */
+function fileProblem(file: FileValue, label: string, accept: string, maxSize: number): string | null {
+  if (file.size > maxSize * 1024 * 1024) return `${label} is over ${maxSize} MB.`;
+  const tokens = accept.split(",").map((token) => token.trim().toLowerCase()).filter(Boolean);
+  const name = file.name.toLowerCase(),
+    type = file.type.toLowerCase();
+  const fits = (token: string) =>
+    token.startsWith(".") ? name.endsWith(token) : token.endsWith("/*") ? type.startsWith(token.slice(0, -1)) : type === token;
+  return tokens.length && !tokens.some(fits) ? `${label} must be ${tokens.join(" or ")}.` : null;
+}
+
+function readFile(file: File): Promise<FileValue> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result ?? "");
+      resolve({ name: file.name, type: file.type, size: file.size, data: url.slice(url.indexOf(",") + 1) });
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** A file the visitor chooses: its value { name, type, size, data } in the form and the state. */
+export function FileInput(p: P) {
+  const id = useId();
+  const field = useField(p, null);
+  const file = isFile(field.value) ? field.value : null;
+  const change = (next: FileValue | null) => {
+    field.set(next);
+    field.setError(next ? fileProblem(next, field.label, has(p.accept) ? rt.text(p.accept) : "", has(p.maxSize) ? n(p.maxSize) : 5) : null);
+    p.onChanged?.({ value: next, input: { value: next, name: field.name } });
+  };
+  const size = (bytes: number) => (bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + " KB" : (bytes / (1024 * 1024)).toFixed(1) + " MB");
+  return (
+    <div className="studio-field">
+      {has(p.label) && (
+        <label htmlFor={id} style={{ color: rt.paint(p.labelColor) }}>
+          {rt.text(p.label)}
+          {rt.truthy(p.required) ? " *" : ""}
+        </label>
+      )}
+      <div className="studio-file">
+        <input
+          id={id}
+          type="file"
+          name={field.name || undefined}
+          accept={has(p.accept) ? rt.text(p.accept) : undefined}
+          aria-label={has(p.label) ? undefined : rt.text(p.ariaLabel) || field.name}
+          disabled={rt.truthy(p.disabled)}
+          onChange={(event) => {
+            const chosen = event.target.files?.[0];
+            event.target.value = "";
+            if (!chosen) return;
+            // Too big: not read at all, and it says so.
+            const max = has(p.maxSize) ? n(p.maxSize) : 5;
+            if (chosen.size > max * 1024 * 1024) {
+              field.setError(fileProblem({ name: chosen.name, type: chosen.type, size: chosen.size, data: "" }, field.label, "", max));
+              return;
+            }
+            void readFile(chosen).then(change, () => field.setError("The file couldn't be opened."));
+          }}
+        />
+        {file && (
+          <span className="studio-file-chosen">
+            {file.name} · {size(file.size)}
+            {!rt.truthy(p.disabled) && (
+              <button type="button" aria-label="Remove the file" onClick={() => change(null)}>
+                ×
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+      {field.error ? <small className="studio-field-error">{field.error}</small> : has(p.helperText) && <small className="studio-field-helper">{rt.text(p.helperText)}</small>}
+    </div>
+  );
+}
+
+export function Checkbox(p: P & { toggle?: boolean }) {
   const id = useId();
   const field = useField(p, rt.truthy(p.value));
   return (
     <div className="studio-field">
-      <label className="studio-checkbox" htmlFor={id} style={{ color: rt.paint(p.labelColor) }}>
+      <label className={p.toggle ? "studio-checkbox studio-switch" : "studio-checkbox"} htmlFor={id} style={{ color: rt.paint(p.labelColor) }}>
         <input
           id={id}
           type="checkbox"
+          role={p.toggle ? "switch" : undefined}
           name={field.name || undefined}
           checked={rt.truthy(field.value)}
           disabled={rt.truthy(p.disabled)}
@@ -799,6 +1442,78 @@ export function SelectField(p: P) {
           </option>
         ))}
       </select>
+    </Labelled>
+  );
+}
+
+/** A Checkbox drawn as a switch. */
+export const Switch = (p: P) => <Checkbox {...p} toggle />;
+
+/** A number between min and max (0 and 100 without them), dragged. */
+export function Slider(p: P) {
+  const id = useId();
+  const low = has(p.min) ? n(p.min) : 0;
+  const high = has(p.max) ? n(p.max) : 100;
+  const field = useField(p, has(p.value) ? n(p.value) : low);
+  const current = typeof field.value === "number" ? field.value : low;
+  return (
+    <Labelled {...p} id={id} error={field.error}>
+      <div className="studio-slider">
+        <input
+          id={id}
+          type="range"
+          name={field.name || undefined}
+          min={low}
+          max={high}
+          step={has(p.step) && n(p.step) > 0 ? n(p.step) : "any"}
+          value={current}
+          disabled={rt.truthy(p.disabled)}
+          aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}
+          style={{ accentColor: rt.paint(p.focusColor) }}
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            field.set(next);
+            if (field.error) field.setError(null);
+            p.onChanged?.({ value: next, input: { value: next, name: field.name } });
+          }}
+        />
+        <output htmlFor={id}>{rt.text(current)}</output>
+      </div>
+    </Labelled>
+  );
+}
+
+/** One of its options, each shown: a SelectField drawn as radio buttons. */
+export function RadioGroup(p: P) {
+  const id = useId();
+  const choices = optionsOf(p.options);
+  const values = choices.map((option) => rt.text(option.value));
+  const first = values.includes(rt.text(p.value)) ? rt.text(p.value) : (values[0] ?? "");
+  const field = useField(p, first);
+  return (
+    <Labelled {...p} id={id} error={field.error}>
+      <div className="studio-radios" role="radiogroup" id={id} aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}>
+        {choices.map((option, index) => {
+          const value = rt.text(option.value);
+          return (
+            <label key={index} className="studio-checkbox" style={{ color: rt.paint(p.labelColor) }}>
+              <input
+                type="radio"
+                name={field.name || id}
+                value={value}
+                checked={rt.text(field.value) === value}
+                disabled={rt.truthy(p.disabled) || rt.truthy(option.disabled)}
+                onChange={() => {
+                  field.set(value);
+                  if (field.error) field.setError(null);
+                  p.onChanged?.({ value, input: { value, name: field.name } });
+                }}
+              />
+              <span>{rt.text(option.label ?? option.value)}</span>
+            </label>
+          );
+        })}
+      </div>
     </Labelled>
   );
 }

@@ -52,6 +52,26 @@
 .flux-box.is-selected {
   outline: 2px solid var(--color-accent);
 }
+/* Saved, and the page not showing it yet: the outline breathes. */
+.flux-box.is-selected.is-pending {
+  animation: flux-pending 0.9s ease-in-out infinite alternate;
+}
+@keyframes flux-pending {
+  from {
+    outline-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 4%, transparent);
+  }
+  to {
+    outline-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flux-box.is-selected.is-pending {
+    animation: none;
+    outline-style: dashed;
+  }
+}
 
 .flux-panel {
   position: fixed;
@@ -192,4 +212,414 @@
 .flux-card-button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* The code panel: Studio's code editor docked beside the page (CodePanel.tsx). */
+.flux-code-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-canvas-deep);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.12);
+  z-index: 3;
+}
+.flux-code-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+}
+.flux-code-resize:hover {
+  background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+}
+.flux-code-head,
+.flux-code-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-canvas-deep);
+}
+.flux-code-foot {
+  border-top: 1px solid var(--color-canvas-deep);
+  border-bottom: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-ink) 65%, transparent);
+}
+.flux-code-file {
+  min-width: 0;
+  max-width: 60%;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--color-canvas-deep);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.flux-code-dirty {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.flux-code-spacer {
+  flex: 1;
+}
+.flux-code-button,
+.flux-code-close {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-canvas-deep);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.flux-code-button.is-primary {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+}
+.flux-code-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.flux-code-close {
+  padding: 2px 8px;
+  font-size: 16px;
+  line-height: 1;
+}
+.flux-code-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.flux-code-editor > div,
+.flux-code-editor .cm-editor {
+  height: 100%;
+}
+.flux-code-conflict {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+}
+.flux-code-conflict button {
+  font: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+.flux-code-error {
+  color: var(--color-danger);
+}
+.flux-code-ok {
+  color: var(--color-accent);
+}
+
+/* What an outline is around: "Text · Contact us", above its top left. */
+.flux-box-label {
+  position: absolute;
+  bottom: 100%;
+  left: -1px;
+  margin-bottom: 3px;
+  max-width: min(320px, 90vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-surface));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+.flux-box-label.is-selected {
+  color: #0b1f1a;
+  background: var(--color-accent);
+}
+/* No room above (the page's top): inside the outline's top. */
+.flux-box-label.is-inside {
+  bottom: auto;
+  top: 3px;
+  left: 3px;
+  margin: 0;
+}
+
+/* A list item's other copies, outlined with it ("All"). */
+.flux-box.is-selected.is-copy {
+  outline-style: dashed;
+  outline-width: 1.5px;
+}
+/* Its label: which copy, and a button for all of them or just this one. */
+.flux-box-label.has-copies {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  max-width: none;
+}
+.flux-box-copies {
+  font-weight: 500;
+  opacity: 0.75;
+}
+.flux-box-copies-toggle {
+  font: inherit;
+  font-size: 10.5px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(11, 31, 26, 0.85);
+  color: #fff;
+  cursor: pointer;
+}
+
+/* Devices: the page on several devices at once (Devices.tsx). */
+.flux-devices {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-canvas, #eef0f2);
+  color: var(--color-ink);
+}
+.flux-devices-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-canvas-deep, #e3e6e9);
+}
+.flux-devices-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.flux-devices-kind {
+  display: flex;
+  gap: 4px;
+  padding-right: 10px;
+  border-right: 1px solid var(--color-canvas-deep, #e3e6e9);
+}
+.flux-devices-kind:last-child {
+  border-right: 0;
+}
+.flux-devices-chip,
+.flux-devices-button,
+.flux-devices-close,
+.flux-devices-zoom {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.flux-devices-chip.is-on {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+}
+.flux-devices-close {
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 9px;
+}
+.flux-devices-spacer {
+  flex: 1;
+}
+.flux-devices-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.flux-devices-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 32px;
+  padding: 24px 28px;
+}
+.flux-devices-empty {
+  margin: auto;
+  opacity: 0.6;
+}
+.flux-device {
+  margin: 0;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.flux-device figcaption {
+  font-size: 12px;
+  font-weight: 600;
+}
+.flux-device figcaption small {
+  font-weight: 400;
+  opacity: 0.6;
+  margin-left: 4px;
+}
+.flux-device-room {
+  position: relative;
+}
+.flux-device-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+}
+.flux-device-frame iframe {
+  position: absolute;
+  border: 0;
+  background: #fff;
+}
+.flux-device-frame.is-framed.is-phone {
+  background: #111;
+  border-radius: 48px;
+}
+.flux-device-frame.is-framed.is-phone iframe {
+  border-radius: 0 0 36px 36px;
+}
+/* A phone's or tablet's status bar, above the page: the time, signal, wifi, battery. */
+.flux-device-screen-top {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+}
+.flux-device-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 30px;
+  background: #fff;
+  color: #000;
+  font: 600 15px/1 -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+.flux-device-frame.is-phone .flux-device-screen-top {
+  border-radius: 36px 36px 0 0;
+}
+.flux-device-status.is-tablet {
+  padding: 0 22px;
+  font-size: 12px;
+}
+.flux-device-frame.is-tablet .flux-device-screen-top {
+  border-radius: 16px 16px 0 0;
+}
+.flux-device-frame.is-framed.is-tablet iframe {
+  border-radius: 0 0 16px 16px;
+}
+.flux-device-status-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.flux-device-status-icons i {
+  display: block;
+  background: #000;
+}
+.flux-device-status-icons .is-signal {
+  width: 17px;
+  height: 11px;
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+}
+.flux-device-status-icons .is-wifi {
+  width: 15px;
+  height: 11px;
+  border-radius: 15px 15px 0 0;
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+.flux-device-status-icons .is-battery {
+  width: 24px;
+  height: 11px;
+  border-radius: 3px;
+}
+.flux-device-frame.is-framed.is-tablet {
+  background: #1b1b1d;
+  border-radius: 34px;
+}
+
+.flux-device-frame.is-framed.is-desktop {
+  background: #dfe1e5;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.flux-device-island {
+  position: absolute;
+  z-index: 1;
+  top: 11px;
+  left: 50%;
+  width: 110px;
+  height: 30px;
+  margin-left: -55px;
+  border-radius: 20px;
+  background: #000;
+}
+.flux-device-browser {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+}
+.flux-device-dots {
+  display: flex;
+  gap: 6px;
+}
+.flux-device-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.flux-device-dots i:nth-child(2) {
+  background: #febc2e;
+}
+.flux-device-dots i:nth-child(3) {
+  background: #28c840;
+}
+.flux-device-address {
+  flex: 1;
+  max-width: 60%;
+  margin: 0 auto;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+  color: #5f6368;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

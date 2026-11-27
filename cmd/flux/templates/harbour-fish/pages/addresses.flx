@@ -1,0 +1,18 @@
+Page(name: "Addresses", route: Route(path: "/addresses"))
+
+usingClient(
+  addresses<Address[]>(src: Tenant.addresses()),
+)
+
+Build(
+  Scaffold(
+    appBar: HarbourFishHeader(),
+    body: ScrollView(label: "Addresses", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "YOUR ADDRESSES", size: FontSize.xxl, weight: FontWeight.semibold, letterSpacing: 2, lineHeight: 1.15),
+    ForEach(items: addresses, as: "saved", child: Box(padding: Space.md, radius: Radius.md, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(shape: BoxShape.circle, width: 40, height: 40, alignment: Anchor.center, background: Color.surfaceAlt, child: Icon(name: Icons.home, color: Color.primary)), Expanded(child: Column(gap: Space.xs, children: [Row(gap: Space.xs, children: [Text(child: saved.label, weight: FontWeight.semibold), If(condition: saved.is_default, then: Badge(label: "Default", tone: Tone.primary))]), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted)])), Button(label: "Remove", style: ButtonStyle.ghost, size: Size.sm, onTap: RemoveAddress(address: saved.id))])])), empty: Text(child: "No saved addresses yet.", size: FontSize.sm, color: Color.textMuted)),
+    Box(padding: Space.lg, radius: Radius.md, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [Text(child: "ADD AN ADDRESS", weight: FontWeight.semibold), Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.md), TextField(name: "address", label: "Address", required: true, maxLength: 200, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.md), SubmitButton(label: "SAVE ADDRESS", fullWidth: true)]))]))
+  ])]))
+    ])),
+  )
+)

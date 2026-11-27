@@ -1,0 +1,49 @@
+Page(
+  name: "Menu",
+  route: Route(path: "/stores/$storeId"),
+  seo: Seo(title: menu.store.name, description: menu.store.description, image: menu.store.banner_url, schema: Schema.restaurant(of: store)),
+)
+
+usingServer(
+  menu<Menu>(src: Tenant.menu(store: route.storeId)),
+)
+
+usingClient(
+  store<Store>(src: Client.store()),
+  products<Product[]>(src: Tenant.products(store: store.id)),
+)
+
+State(
+  category: String(default: ""),
+  query: String(default: ""),
+)
+
+Build(
+  Scaffold(
+    appBar: CafeHeader(),
+    body: ScrollView(label: "Menu", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Box(padding: Space.lg, radius: Radius.lg, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [
+      Text(child: "Good morning.", size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic),
+      Text(child: store.is_open ? "We're open." : "We're closed right now. You can still browse.", color: Color.textMuted),
+      If(condition: store.prep_time_minutes, then: Text(child: "Ready in about ${store.prep_time_minutes} minutes.", color: Color.textMuted)),
+      Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
+      If(condition: store.accepts_delivery, then: Badge(label: "Delivery", tone: Tone.success)),
+      If(condition: store.accepts_collect, then: Badge(label: "Collection", tone: Tone.primary))
+    ])
+    ])),
+    Text(child: "What are you having?", size: FontSize.xl, weight: FontWeight.bold, fontStyle: FontStyle.italic),
+    SearchField(state: "query", ariaLabel: "Search the menu", placeholder: "Search the menu", background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.lg),
+    ScrollView(direction: Axis.horizontal, label: "Categories", child: Row(gap: Space.sm, children: [
+      Box(padding: Insets(x: 16, y: 8), radius: Radius.full, background: state.category == "" ? Color.primary : Color.surfaceAlt, onTap: SetState(state: "category", value: ""), ariaLabel: "All", child: Text(child: "All", color: state.category == "" ? Color.primaryInk : Color.text)),
+      ForEach(items: menu.categories, as: "cat", child: Box(padding: Insets(x: 16, y: 8), radius: Radius.full, background: state.category == cat.id ? Color.primary : Color.surfaceAlt, onTap: SetState(state: "category", value: cat.id), ariaLabel: cat.name, child: Text(child: cat.name, color: state.category == cat.id ? Color.primaryInk : Color.text)))
+    ])),
+    Grid(cols: Responsive(base: 2, lg: 3), gap: Space.md, children: [ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Box(padding: Space.sm, radius: Radius.lg, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.sm, children: [
+      Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Column(gap: Space.xs, children: [Image(src: item.image_url, alt: item.name, aspectRatio: 1, radius: Radius.md), Text(child: item.name, weight: FontWeight.semibold, fontStyle: FontStyle.italic), Text(child: formatMoney(item.display_price_cents), size: FontSize.sm, color: Color.textMuted)])),
+      Box(padding: Insets(y: 8), radius: Radius.full, alignment: Anchor.center, background: Color.surfaceAlt, onTap: AddToCart(product: item), ariaLabel: "Add ${item.name}", child: Text(child: "Add", size: FontSize.sm, weight: FontWeight.semibold, color: Color.primary))
+    ])))])
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: CafeTabs()),
+  )
+)

@@ -1,0 +1,48 @@
+Page(
+  name: "Product options",
+  route: Route(path: "/stores/$storeId/products/$productId"),
+  seo: Seo(title: "${product.name} | ${store.name}", description: product.description, image: product.image_url, schema: Schema.product(of: product)),
+)
+
+usingServer(
+  product<Product>(src: Tenant.product(id: route.productId)),
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  choices<ProductChoices>(src: Client.choices()),
+)
+
+State(
+  quantity: Number(default: 1),
+)
+
+Build(
+  Scaffold(
+    appBar: SushiHeader(),
+    body: ScrollView(label: "Product options", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 24, y: 12), children: [
+    Button(label: "Menu", style: ButtonStyle.ghost, icon: Icons.chevronLeft, onTap: Navigate(to: Route.menu)),
+    If(condition: product != null, then: Column(gap: Space.lg, align: Align.center, children: [
+      Image(src: product.image_url, alt: product.name, aspectRatio: 1.3, radius: Radius.lg),
+      Text(child: product.name, size: FontSize.xxl, letterSpacing: 2, align: TextAlign.center, lineHeight: 1.2),
+      Text(child: formatMoney(product.display_price_cents), letterSpacing: 2, color: Color.primary, align: TextAlign.center),
+      Text(child: product.description, color: Color.textMuted, align: TextAlign.center, lineHeight: 1.6),
+      Box(height: 1, background: Color.primary),
+      ForEach(items: choices.groups, as: "group", child: Column(gap: Space.sm, children: [
+        Row(gap: Space.md, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 16, height: 1, background: Color.primary), Text(child: group.label, size: FontSize.xs, letterSpacing: 3, color: Color.primary), Box(width: 16, height: 1, background: Color.primary)]),
+        Text(child: group.single ? "Choose one" : "Up to ${group.max}", size: FontSize.xs, color: Color.textMuted, align: TextAlign.center),
+        ForEach(items: group.choices, as: "choice", child: Box(padding: Insets(y: 8), onTap: ToggleOption(group: group.id, choice: choice.id), ariaLabel: choice.label, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(child: choice.label, letterSpacing: 1, color: choice.selected ? Color.primary : choice.disabled ? Color.textMuted : Color.text)), Text(child: choice.price_cents > 0 ? "+ ${formatMoney(choice.price_cents)}" : "Included", size: FontSize.sm, color: Color.textMuted), If(condition: choice.selected, then: Icon(name: Icons.check, size: Size.sm, color: Color.primary))])))
+      ])),
+      Box(height: 1, background: Color.primary),
+      Row(gap: Space.xl, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Box(onTap: SetState(state: "quantity", value: state.quantity > 1 ? state.quantity - 1 : 1), ariaLabel: "Fewer", child: Icon(name: Icons.minus, color: Color.primary)),
+        Text(child: state.quantity, size: FontSize.xl, letterSpacing: 2),
+        Box(onTap: SetState(state: "quantity", value: state.quantity + 1), ariaLabel: "More", child: Icon(name: Icons.plus, color: Color.primary))
+      ]),
+      Button(label: "${"Add"} · ${formatMoney((product.display_price_cents + choices.addon_price_cents) * state.quantity)}", style: ButtonStyle.secondary, fullWidth: true, disabled: !product.is_available, onTap: AddConfiguredProduct(quantity: state.quantity))
+    ]), else: Text(child: "Choose from the menu.", color: Color.textMuted, align: TextAlign.center))
+  ])]))
+    ])),
+  )
+)

@@ -1,0 +1,14 @@
+{
+ "name": "Lib",
+ "libSource": "Let(\n  a: state.nope,\n  vat: 0.15,\n)",
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  states: [NumberState(name: \"vat\", default: 1)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Text(child: vat), Text(child: b)]))])"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": ""
+}

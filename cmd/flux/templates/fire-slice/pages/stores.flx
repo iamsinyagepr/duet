@@ -1,0 +1,28 @@
+Page(name: "Select store", route: Route(path: "/select-store"))
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+  stores<StoreSearch>(src: Client.stores()),
+)
+
+Build(
+  Scaffold(
+    appBar: PizzaHeader(),
+    body: ScrollView(label: "Select store", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "PICK A KITCHEN", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 1, lineHeight: 1),
+    Box(width: 56, height: 6, radius: Radius.full, background: Color.primary),
+    If(condition: location.set, then: Box(onTap: Navigate(to: Route.location), ariaLabel: "Change location", child: Row(gap: Space.xs, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.location, size: Size.sm, color: Color.primary), Text(child: location.set ? location.label : "SET YOUR ADDRESS", weight: FontWeight.bold)]))),
+    SearchField(ariaLabel: "Search stores", placeholder: "Store name or food", onChanged: SearchStores(query: input.value), background: Color.surface, border: Border(width: 2, color: Color.border), radius: Radius.md),
+    If(condition: stores.loading, then: Text(child: "Finding stores...", size: FontSize.sm, color: Color.warning)),
+    ForEach(items: stores.results, as: "shop", child: Box(radius: Radius.lg, background: Color.surface, onTap: ChooseStore(store: shop), ariaLabel: shop.name, child: Column(children: [
+      Box(padding: Space.md, child: Column(gap: Space.sm, children: [
+        Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(child: shop.name, size: FontSize.lg, weight: FontWeight.bold)), Box(padding: Insets(x: 8, y: 4), radius: Radius.sm, background: shop.is_open ? Color.success : Color.surfaceAlt, child: Text(child: shop.is_open ? "OPEN" : "CLOSED", size: FontSize.xs, weight: FontWeight.bold, color: Color.background))]),
+        Row(gap: Space.md, children: [If(condition: shop.delivery_fee_cents != null, then: Text(child: "${formatMoney(shop.delivery_fee_cents)} DELIVERY", size: FontSize.xs, weight: FontWeight.bold, color: Color.textMuted)), If(condition: shop.prep_time_minutes, then: Text(child: "${shop.prep_time_minutes} MIN", size: FontSize.xs, weight: FontWeight.bold, color: Color.textMuted))])
+      ])),
+      Box(padding: Insets(x: 16, y: 10), gradient: Gradient(from: Color.primary, to: Color.warning, begin: Anchor.left, end: Anchor.right), child: Text(child: "START ORDERING", size: FontSize.sm, weight: FontWeight.bold, letterSpacing: 2, color: Color.primaryInk))
+    ])), empty: Column(gap: Space.sm, children: [Text(child: "NO KITCHENS HERE YET.", weight: FontWeight.bold), Button(label: "SHOW ALL KITCHENS", style: ButtonStyle.secondary, onTap: SearchStores(query: ""))]))
+  ])]))
+    ])),
+  )
+)

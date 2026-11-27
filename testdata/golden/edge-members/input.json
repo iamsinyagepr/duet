@@ -1,0 +1,4 @@
+{
+ "name": "members",
+ "source": "Component(dsl: 1, id: \"test/members\", name: \"members\", kind: Kind.section, description: \"Golden case\",\n  options: [DataOption(name: \"items\", type: Product, list: true)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Text(child: last(options.items).name), Text(child: options.items[0].name), Text(child: first(sort(options.items, \"name\")).name), Text(child: [\"a\", \"b\"][1])]))])"
+}

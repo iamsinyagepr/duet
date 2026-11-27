@@ -1,7 +1,9 @@
 // Command flux checks, builds and serves Flux projects.
 //
-//	flux new <name> [--template site|app|store]
+//	flux new <name> [--template site|app|store|<storefront-template>]
 //	flux check
+//	flux fmt [--check] [files]
+//	flux test
 //	flux build [--target web|flutter] [--out dir]
 //	flux dev [--port 5173]
 //	flux migrate [dir | project.upskale.json]
@@ -23,8 +25,10 @@ var version = "dev"
 const usage = `Flux: one source, compiled to a website and a Flutter app.
 
 Usage:
-  flux new <name> [--template site|app|store]   start a project
+  flux new <name> [--template site|app|store|<slug>] start a project
   flux check                                    check every .flx in the project
+  flux test                                     run tests/*.flx: Tests(name: Expect(value:, equals:))
+  flux fmt [--check] [files]                    lay every .flx out one way (--check: only say which aren't)
   flux build [--target web|flutter] [--out dir] compile the project
   flux dev [--port 5173]                        build the website and serve it, rebuilding as you edit
   flux migrate [dir | file.upskale.json]        .cdsl → .flx, or a Studio project into a folder
@@ -32,6 +36,7 @@ Usage:
   flux version                                  the CLI's and the compiler's versions
 
 Docs: https://flux.upskalelabs.dev
+Storefront templates: https://flux.upskalelabs.dev/templates
 `
 
 func main() {
@@ -46,6 +51,10 @@ func main() {
 		err = runNew(args)
 	case "check":
 		err = runCheck(args)
+	case "fmt":
+		err = runFmt(args)
+	case "test":
+		err = runTest(args)
 	case "build":
 		err = runBuild(args)
 	case "dev":

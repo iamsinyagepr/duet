@@ -18,6 +18,10 @@ const (
 	Binary
 	Conditional
 	Index
+	// Record is { name: "A", qty: 2 }: its entries are Args, in order.
+	Record
+	// Lambda is x => body: Name is its parameter, Child its body.
+	Lambda
 )
 
 // Segment is one part of an interpolated string: text, or an expression.
@@ -128,6 +132,14 @@ func Children(e *Expr) []*Expr {
 		return []*Expr{e.Condition, e.Yes, e.No}
 	case Index:
 		return []*Expr{e.Target, e.IndexExpr}
+	case Record:
+		out := make([]*Expr, 0, e.Args.Len())
+		for _, key := range e.Args.Keys() {
+			out = append(out, e.Args.Get(key))
+		}
+		return out
+	case Lambda:
+		return []*Expr{e.Child}
 	case Literal:
 		var out []*Expr
 		for _, s := range e.Segments {

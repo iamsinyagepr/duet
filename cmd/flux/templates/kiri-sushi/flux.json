@@ -1,0 +1,30 @@
+{
+  "name": "{{name}}",
+  "description": "A calm, premium sushi app in deep navy with a slide-out menu: the restaurant's rating and hours up front on the full storefront flow.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#e8c27a",
+      "primaryInk": "#0f1a26",
+      "background": "#0f1a26",
+      "surface": "#16263a",
+      "surfaceAlt": "#1d3049",
+      "text": "#eef2f6",
+      "textMuted": "#93a4b8",
+      "border": "#2a3f5a"
+    },
+    "spacing": {},
+    "radii": {
+      "md": 10,
+      "lg": 18
+    },
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

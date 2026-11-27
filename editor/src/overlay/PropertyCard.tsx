@@ -41,6 +41,7 @@ export function PropertyCard({
   source,
   file,
   box,
+  point,
   components,
   currentComponent,
   config,
@@ -53,8 +54,10 @@ export function PropertyCard({
   source: string;
   /** Its file, for the card's header. */
   file: string;
-  /** The element on the page: the card sits beside its top-right corner. */
+  /** The element on the page: without `point`, the card sits beside its top-right corner. */
   box: Box | undefined;
+  /** Where the card was asked for (the menu's place): it opens there. */
+  point?: { x: number; y: number };
   components: ReadonlyMap<string, ReferenceEntry>;
   currentComponent?: string;
   config?: StudioConfig;
@@ -152,7 +155,12 @@ export function PropertyCard({
   const fitsY = (y: number) => y >= MARGIN && y + tall <= window.innerHeight - MARGIN;
   let left = window.innerWidth - width - MARGIN;
   let top = MARGIN;
-  if (box) {
+  if (point) {
+    // Where it was asked for: its corner at the pointer, turned to the
+    // left or upward where the window runs out.
+    left = fitsX(point.x + 4) ? point.x + 4 : point.x - width - 4;
+    top = fitsY(point.y) ? point.y : point.y - tall;
+  } else if (box) {
     const right = box.left + box.width;
     const bottom = box.top + box.height;
     const alignedRight = Math.min(Math.max(right - width, MARGIN), window.innerWidth - width - MARGIN);

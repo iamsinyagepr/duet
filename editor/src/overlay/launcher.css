@@ -96,6 +96,38 @@
     box-shadow: 0 0 16px 3px color-mix(in srgb, var(--color-accent) 50%, transparent);
   }
 }
+/* Undo and Redo, beside the button while editing. */
+.flux-history {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+}
+.flux-history-button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--color-page, #fff);
+  font-size: 18px;
+  cursor: pointer;
+}
+.flux-history-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+.flux-history-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.flux-history-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .flux-launcher-status {
   padding: 6px 12px;
   border-radius: 999px;
@@ -393,9 +425,10 @@
 
 .flux-notice {
   position: fixed;
-  left: 84px;
-  bottom: 24px;
-  max-width: min(480px, calc(100vw - 100px));
+  /* Above the launcher's row (its Undo, Redo and status). */
+  left: 20px;
+  bottom: 86px;
+  max-width: min(480px, calc(100vw - 40px));
   margin: 0;
   display: flex;
   gap: 12px;
@@ -433,4 +466,55 @@
   background: var(--color-canvas);
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
   overflow: hidden;
+}
+
+/* --- An image file dragged over the page ------------------------------------ */
+.flux-box.is-file-drop {
+  outline: 2px dashed var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  display: grid;
+  place-items: center;
+}
+.flux-box.is-file-drop.is-refused {
+  outline-color: var(--color-danger, #d64545);
+  background: color-mix(in srgb, var(--color-danger, #d64545) 8%, transparent);
+}
+.flux-file-drop-label {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-page, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.flux-overlay > .flux-box.is-file-drop,
+.flux-overlay > .flux-file-drop-hint {
+  pointer-events: none;
+}
+
+/* --- "Updating…" on the edited widget, until the page shows the edit -------- */
+.flux-updating {
+  position: fixed;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  animation: flux-updating-in 160ms ease-out;
+}
+@keyframes flux-updating-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flux-updating {
+    animation: none;
+  }
 }

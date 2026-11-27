@@ -1,0 +1,4 @@
+{
+ "name": "Edge",
+ "source": "Component(id: \"test/edge\", name: \"Edge\", kind: Kind.section, description: \"Edge\")\nLet(\n  a: b,\n  b: 1,\n  b: 2,\n  options: 3,\n  c: { x: 1 },\n)\nBuild(Column(children: [Text(child: c.x), Text(child: cheapest), Text(child: d)]))"
+}

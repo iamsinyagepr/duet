@@ -37,3 +37,25 @@ export const CODE_MENU_BASICS = [
   "Spacer",
   "Divider",
 ] as const;
+
+/**
+ * The Add submenu's Logic: a condition and a loop, each a working start
+ * that shows on the page at once. For each repeats over three sample
+ * values until it's given a list the page reads (products, stores…).
+ */
+export const CODE_MENU_LOGIC = [
+  {
+    name: "If",
+    label: "If",
+    hint: "show when…",
+    title: "Shows what's inside only while a condition holds, else optionally something else.",
+    snippet: 'If(condition: true, then: Text(child: "Shown when the condition holds"))',
+  },
+  {
+    name: "ForEach",
+    label: "For each",
+    hint: "repeat for a list",
+    title: "Repeats a widget for each item of a list, with an empty state when there's none.",
+    snippet: 'ForEach(items: ["First", "Second", "Third"], as: "item", child: Text(child: item), empty: Text(child: "Nothing here yet"))',
+  },
+] as const;

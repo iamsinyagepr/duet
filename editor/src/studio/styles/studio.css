@@ -6070,6 +6070,32 @@ html:has(.studio-root.is-workspace) {
     font-size: 11px;
 }
 
+/* A menu item's info card (a widget's, under Add widget), beside the menu. */
+.studio-context-menu-info {
+    position: fixed;
+    z-index: 61;
+    width: 340px;
+    max-height: min(70vh, 520px);
+    overflow-y: auto;
+    padding: 10px 12px;
+    border: 1px solid var(--color-hairline);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--color-slate) 20%, transparent);
+    pointer-events: none;
+}
+
+.studio-context-menu-info .cdsl-hover-card {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+}
+
 .studio-context-menu {
     position: fixed;
     z-index: 60;
@@ -13727,4 +13753,381 @@ html:has(.studio-panel-window.is-frameless) #root {
 
 .studio-notice-default {
     background: #2b2d31 !important;
+}
+
+.source-progress {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--source-tone) 15%, transparent);
+}
+
+.source-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--source-tone);
+}
+
+.source-progress.is-unknown > span {
+    width: 40%;
+    animation: source-progress-move 1.2s ease-in-out infinite;
+}
+
+@keyframes source-progress-move {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(250%);
+    }
+}
+
+.source-spinner {
+    display: inline-block;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border-style: solid;
+    border-color: currentColor;
+    border-right-color: transparent;
+    animation: source-spin 0.8s linear infinite;
+}
+
+@keyframes source-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.source-skeleton {
+    display: block;
+    max-width: 100%;
+    background: color-mix(in srgb, var(--fixture-ink) 8%, transparent);
+    animation: source-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes source-skeleton-pulse {
+    50% {
+        opacity: 0.55;
+    }
+}
+
+.source-avatar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--studio-color-primary, var(--color-accent)) 15%, transparent);
+    color: var(--studio-color-primary, var(--color-accent));
+    font-weight: 600;
+}
+
+.source-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.source-link {
+    color: var(--studio-color-primary, var(--color-accent));
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.source-tooltip {
+    position: relative;
+    display: inline-flex;
+    align-self: flex-start;
+}
+
+.source-tooltip-text {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    z-index: 20;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--fixture-ink);
+    color: var(--fixture-paper);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.source-tooltip:hover > .source-tooltip-text,
+.source-tooltip:focus-within > .source-tooltip-text {
+    opacity: 1;
+}
+
+.source-field-switch label {
+    justify-content: space-between;
+}
+
+.source-field-switch input {
+    order: 2;
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+    margin: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--fixture-ink) 20%, transparent);
+    cursor: pointer;
+}
+
+.source-field-switch input::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s;
+}
+
+.source-field-switch input:checked {
+    background: var(--studio-color-primary, var(--color-accent));
+}
+
+.source-field-switch input:checked::after {
+    transform: translateX(16px);
+}
+
+.source-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.source-file input {
+    max-width: 100%;
+}
+
+.source-file-chosen {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--fixture-muted, inherit);
+    font-size: 12px;
+}
+
+.source-file-chosen button {
+    display: inline-flex;
+    border: 0;
+    padding: 2px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.source-slider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.source-slider input {
+    flex: 1;
+    min-width: 0;
+}
+
+.source-slider output {
+    min-width: 2ch;
+    font-size: 12px;
+    text-align: right;
+}
+
+.source-radios {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.source-radios label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.source-dialog {
+    padding: 16px;
+    border: 1px solid var(--fixture-border);
+    border-radius: 14px;
+    background: var(--fixture-paper);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.source-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.source-dialog-head strong {
+    flex: 1;
+}
+
+.source-dialog-head button {
+    border: 0;
+    background: transparent;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.source-menu {
+    position: relative;
+    align-self: flex-start;
+}
+
+.source-menu summary {
+    padding: 6px 12px;
+    border: 1px solid var(--fixture-border);
+    border-radius: 8px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.source-menu-list {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    min-width: 160px;
+    margin-top: 4px;
+    padding: 4px;
+    border: 1px solid var(--fixture-border);
+    border-radius: 8px;
+    background: var(--fixture-paper);
+}
+
+.source-menu-list button {
+    padding: 6px 10px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.source-accordion {
+    border-bottom: 1px solid var(--fixture-border);
+}
+
+.source-accordion summary {
+    padding: 10px 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.source-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.source-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.source-table th,
+.source-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--fixture-border);
+    text-align: left;
+}
+
+.source-table.is-striped tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--fixture-ink) 4%, transparent);
+}
+
+.source-video {
+    display: block;
+    width: 100%;
+    border-radius: 10px;
+    background: #111;
+    aspect-ratio: 16 / 9;
+}
+
+.source-audio {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+}
+
+.source-audio audio {
+    width: 100%;
+}
+
+.source-svg {
+    display: block;
+    max-width: 100%;
+}
+
+.source-markdown {
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.source-markdown > * {
+    margin: 0;
+}
+
+.source-markdown > * + * {
+    margin-top: 8px;
+}
+
+.source-markdown ul,
+.source-markdown ol {
+    padding-left: 20px;
+}
+
+.source-markdown code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--fixture-ink) 8%, transparent);
+}
+
+.source-chart {
+    margin: 0;
+}
+
+.source-chart svg {
+    display: block;
+    width: 100%;
+}
+
+.source-chart-labels {
+    display: flex;
+}
+
+.source-chart-labels span {
+    flex: 1;
+    color: var(--fixture-muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.source-custom {
+    padding: 12px;
+    border: 1px dashed var(--fixture-border);
+    border-radius: 8px;
+    color: var(--fixture-muted);
+    font-size: 12px;
 }

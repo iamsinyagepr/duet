@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A sage and clay plant-based kitchen app: soft shadows, centred calm and fresh bowls.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#6a994e",
+      "primaryInk": "#ffffff",
+      "background": "#f8faf3",
+      "surface": "#ffffff",
+      "surfaceAlt": "#e8efdc",
+      "text": "#1f2b16",
+      "textMuted": "#64705a",
+      "border": "#d8e2c8",
+      "warning": "#d58f5a"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

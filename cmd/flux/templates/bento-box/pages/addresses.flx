@@ -1,0 +1,18 @@
+Page(name: "Addresses", route: Route(path: "/addresses"))
+
+usingClient(
+  addresses<Address[]>(src: Tenant.addresses()),
+)
+
+Build(
+  Scaffold(
+    appBar: BentoBoxHeader(),
+    body: ScrollView(label: "Addresses", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 24), children: [
+    Text(child: "ADDRESSES", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.primary),
+    ForEach(items: addresses, as: "saved", child: Box(padding: Space.lg, radius: Radius.none, border: Border(width: 1, color: Color.border), child: Column(gap: Space.sm, align: Align.center, children: [Text(child: saved.label, letterSpacing: 3, align: TextAlign.center), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted, align: TextAlign.center), If(condition: saved.is_default, then: Text(child: "DEFAULT", size: FontSize.xs, letterSpacing: 4, color: Color.primary)), Button(label: "Remove", style: ButtonStyle.ghost, size: Size.sm, onTap: RemoveAddress(address: saved.id))])), empty: Text(child: "No addresses saved.", size: FontSize.sm, color: Color.textMuted, align: TextAlign.center)),
+    Box(padding: Space.lg, radius: Radius.none, border: Border(width: 1, color: Color.border), child: Column(gap: Space.md, children: [Text(child: "NEW ADDRESS", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted), Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.none), TextField(name: "address", label: "Address", required: true, maxLength: 200, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.none), SubmitButton(label: "SAVE", fullWidth: true)]))]))
+  ])]))
+    ])),
+  )
+)

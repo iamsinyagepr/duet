@@ -1,0 +1,19 @@
+Page(name: "Order history", route: Route(path: "/orders"))
+
+usingClient(
+  orders<Order[]>(src: Tenant.history()),
+)
+
+Build(
+  Scaffold(
+    appBar: SmokeAndGrillHeader(),
+    body: ScrollView(label: "Order history", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "YOUR ORDERS", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 2, fontFamily: "Arial Black", lineHeight: 1.15),
+    ForEach(items: orders, as: "past", child: Box(padding: Space.md, radius: Radius.sm, background: Color.surface, border: Border(width: 1, color: Color.border), onTap: OpenOrder(order: past.id), ariaLabel: "Order ${past.order_number}", child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 6, height: 40, radius: Radius.full, background: Color.primary), Expanded(child: Column(gap: Space.xs, children: [Text(child: "#${past.order_number}", weight: FontWeight.semibold, fontFamily: "Arial Black"), Text(child: past.status == "pending" ? "Received" : past.status == "confirmed" ? "Confirmed" : past.status == "preparing" ? "Being prepared" : past.status == "ready" ? "Ready" : past.status == "out_for_delivery" ? "On its way" : past.status == "delivered" ? "Delivered" : past.status == "cancelled" ? "Cancelled" : "Not completed", size: FontSize.xs, weight: FontWeight.bold, color: Color.primary)])), Text(child: formatMoney(past.total_cents), weight: FontWeight.semibold, fontFamily: "Arial Black", size: FontSize.lg)])), empty: Text(child: "Nothing off the grill yet.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Arial Black")),
+    Box(padding: Insets(x: 16, y: 14), radius: Radius.sm, alignment: Anchor.center, background: Color.primary, onTap: Navigate(to: Route.menu), ariaLabel: "Order again", child: Text(child: "ORDER AGAIN", weight: FontWeight.semibold, letterSpacing: 2, fontFamily: "Arial Black", color: Color.primaryInk))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: SmokeAndGrillTabs()),
+  )
+)

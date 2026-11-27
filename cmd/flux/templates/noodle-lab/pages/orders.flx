@@ -1,0 +1,20 @@
+Page(name: "Order history", route: Route(path: "/orders"))
+
+usingClient(
+  orders<Order[]>(src: Tenant.history()),
+)
+
+Build(
+  Scaffold(
+    appBar: NoodleLabHeader(),
+    body: ScrollView(label: "Order history", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 24), children: [
+    Text(child: "HISTORY", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.primary, align: TextAlign.center),
+    Text(child: "YOUR ORDERS", size: FontSize.xxl, align: TextAlign.center),
+    ForEach(items: orders, as: "past", child: Box(padding: Space.lg, radius: Radius.none, border: Border(width: 1, color: Color.border), onTap: OpenOrder(order: past.id), ariaLabel: "Order ${past.order_number}", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: past.order_number, letterSpacing: 4), Text(child: past.status == "pending" ? "Received" : past.status == "confirmed" ? "Confirmed" : past.status == "preparing" ? "Being prepared" : past.status == "ready" ? "Ready" : past.status == "out_for_delivery" ? "On its way" : past.status == "delivered" ? "Delivered" : past.status == "cancelled" ? "Cancelled" : "Not completed", size: FontSize.xs, letterSpacing: 2, color: Color.primary), Text(child: formatMoney(past.total_cents), size: FontSize.sm, color: Color.textMuted)])), empty: Text(child: "No bowls yet.", size: FontSize.sm, color: Color.textMuted, align: TextAlign.center)),
+    Button(label: "Back to the menu", style: ButtonStyle.secondary, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: NoodleLabTabs()),
+  )
+)

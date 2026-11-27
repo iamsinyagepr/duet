@@ -14,14 +14,6 @@
    "documentId": "",
    "code": "DART_INTEGRATION",
    "severity": "warning",
-   "from": 203,
-   "to": 217,
-   "message": "Tabs uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."
-  },
-  {
-   "documentId": "",
-   "code": "DART_INTEGRATION",
-   "severity": "warning",
    "from": 219,
    "to": 252,
    "message": "Text uses the StudioPlatform runtime integration. Supply its Flutter implementation in bindings['_studio']."

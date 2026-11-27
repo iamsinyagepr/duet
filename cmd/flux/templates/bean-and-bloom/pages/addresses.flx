@@ -1,0 +1,18 @@
+Page(name: "Addresses", route: Route(path: "/addresses"))
+
+usingClient(
+  addresses<Address[]>(src: Tenant.addresses()),
+)
+
+Build(
+  Scaffold(
+    appBar: CafeHeader(),
+    body: ScrollView(label: "Addresses", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Column(gap: Space.xs, align: Align.center, children: [Text(child: "Your places", size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, align: TextAlign.center), Text(child: "Home, work, wherever the coffee goes.", color: Color.textMuted, align: TextAlign.center)]),
+    ForEach(items: addresses, as: "saved", child: Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.md, children: [Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(shape: BoxShape.circle, width: 40, height: 40, alignment: Anchor.center, background: Color.surfaceAlt, child: Icon(name: Icons.home, color: Color.primary)), Expanded(child: Column(gap: Space.xs, children: [Row(gap: Space.xs, children: [Text(child: saved.label, weight: FontWeight.bold, fontStyle: FontStyle.italic), If(condition: saved.is_default, then: Badge(label: "Default", tone: Tone.primary))]), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted)])), Button(label: "Remove", style: ButtonStyle.ghost, size: Size.sm, onTap: RemoveAddress(address: saved.id))])])), empty: Text(child: "No saved places yet.", color: Color.textMuted, align: TextAlign.center)),
+    Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.md, children: [Text(child: "Add a place", weight: FontWeight.bold), Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.lg), TextField(name: "address", label: "Address", required: true, maxLength: 200, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.lg), SubmitButton(label: "Save address", fullWidth: true)]))]))
+  ])]))
+    ])),
+  )
+)

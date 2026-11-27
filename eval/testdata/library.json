@@ -1,0 +1,433 @@
+[
+ {
+  "name": "replace",
+  "args": [
+   "a-b-c",
+   "-",
+   " "
+  ],
+  "want": "a b c"
+ },
+ {
+  "name": "split",
+  "args": [
+   "a,b,,c",
+   ","
+  ],
+  "want": [
+   "a",
+   "b",
+   "",
+   "c"
+  ]
+ },
+ {
+  "name": "split",
+  "args": [
+   "abc",
+   ""
+  ],
+  "want": [
+   "a",
+   "b",
+   "c"
+  ]
+ },
+ {
+  "name": "trim",
+  "args": [
+   "  hi "
+  ],
+  "want": "hi"
+ },
+ {
+  "name": "startsWith",
+  "args": [
+   "GIFT1",
+   "GIFT"
+  ],
+  "want": true
+ },
+ {
+  "name": "endsWith",
+  "args": [
+   "x@y.za",
+   ".za"
+  ],
+  "want": true
+ },
+ {
+  "name": "padStart",
+  "args": [
+   "42",
+   6,
+   "0"
+  ],
+  "want": "000042"
+ },
+ {
+  "name": "padStart",
+  "args": [
+   "42",
+   5
+  ],
+  "want": "   42"
+ },
+ {
+  "name": "padStart",
+  "args": [
+   "42",
+   7,
+   "ab"
+  ],
+  "want": "ababa42"
+ },
+ {
+  "name": "formatNumber",
+  "args": [
+   1234567.891,
+   2
+  ],
+  "want": "1,234,567.89"
+ },
+ {
+  "name": "formatNumber",
+  "args": [
+   -0.001,
+   2
+  ],
+  "want": "0.00"
+ },
+ {
+  "name": "formatNumber",
+  "args": [
+   999
+  ],
+  "want": "999"
+ },
+ {
+  "name": "formatNumber",
+  "args": [
+   "1000"
+  ],
+  "want": "1,000"
+ },
+ {
+  "name": "formatNumber",
+  "args": [
+   -1234.5,
+   1
+  ],
+  "want": "-1,234.5"
+ },
+ {
+  "name": "percent",
+  "args": [
+   0.4237,
+   1
+  ],
+  "want": "42.4%"
+ },
+ {
+  "name": "percent",
+  "args": [
+   0.42
+  ],
+  "want": "42%"
+ },
+ {
+  "name": "abs",
+  "args": [
+   -3.5
+  ],
+  "want": 3.5
+ },
+ {
+  "name": "sum",
+  "args": [
+   [
+    1,
+    2,
+    3.5
+   ]
+  ],
+  "want": 6.5
+ },
+ {
+  "name": "sum",
+  "args": [
+   [
+    {
+     "p": 2
+    },
+    {
+     "p": "3"
+    },
+    {
+     "q": 1
+    }
+   ],
+   "p"
+  ],
+  "want": 5
+ },
+ {
+  "name": "last",
+  "args": [
+   [
+    1,
+    2,
+    3
+   ]
+  ],
+  "want": 3
+ },
+ {
+  "name": "last",
+  "args": [
+   []
+  ],
+  "want": null
+ },
+ {
+  "name": "reverse",
+  "args": [
+   [
+    1,
+    2,
+    3
+   ]
+  ],
+  "want": [
+   3,
+   2,
+   1
+  ]
+ },
+ {
+  "name": "unique",
+  "args": [
+   [
+    1,
+    2,
+    1,
+    "1",
+    2
+   ]
+  ],
+  "want": [
+   1,
+   2,
+   "1"
+  ]
+ },
+ {
+  "name": "unique",
+  "args": [
+   [
+    {
+     "c": 1,
+     "n": "a"
+    },
+    {
+     "c": 2,
+     "n": "b"
+    },
+    {
+     "c": 1,
+     "n": "c"
+    }
+   ],
+   "c"
+  ],
+  "want": [
+   {
+    "c": 1,
+    "n": "a"
+   },
+   {
+    "c": 2,
+    "n": "b"
+   }
+  ]
+ },
+ {
+  "name": "sort",
+  "args": [
+   [
+    3,
+    1,
+    2
+   ]
+  ],
+  "want": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "name": "sort",
+  "args": [
+   [
+    "b",
+    "a",
+    "C"
+   ]
+  ],
+  "want": [
+   "C",
+   "a",
+   "b"
+  ]
+ },
+ {
+  "name": "sort",
+  "args": [
+   [
+    {
+     "p": 3,
+     "n": "a"
+    },
+    {
+     "p": 1,
+     "n": "b"
+    },
+    {
+     "p": 3,
+     "n": "c"
+    },
+    {
+     "n": "d"
+    }
+   ],
+   "p",
+   true
+  ],
+  "want": [
+   {
+    "p": 3,
+    "n": "a"
+   },
+   {
+    "p": 3,
+    "n": "c"
+   },
+   {
+    "p": 1,
+    "n": "b"
+   },
+   {
+    "n": "d"
+   }
+  ]
+ },
+ {
+  "name": "sort",
+  "args": [
+   [
+    {
+     "s": {
+      "x": 2
+     }
+    },
+    {
+     "s": {
+      "x": 1
+     }
+    }
+   ],
+   "s.x"
+  ],
+  "want": [
+   {
+    "s": {
+     "x": 1
+    }
+   },
+   {
+    "s": {
+     "x": 2
+    }
+   }
+  ]
+ },
+ {
+  "name": "formatDate",
+  "args": [
+   "2026-11-22"
+  ],
+  "want": "22 Nov 2026"
+ },
+ {
+  "name": "formatDate",
+  "args": [
+   "2026-03-05T14:07:09",
+   "EEEE d MMMM yy, hh:mm:ss a 'at' H"
+  ],
+  "want": "Thursday 5 March 26, 02:07:09 PM at 14"
+ },
+ {
+  "name": "formatDate",
+  "args": [
+   "2026-03-05",
+   "'it''s' dd/MM/yyyy EEE MMM M h"
+  ],
+  "want": "its 05/03/2026 Thu Mar 3 12"
+ },
+ {
+  "name": "formatDate",
+  "args": [
+   "nope"
+  ],
+  "want": ""
+ },
+ {
+  "name": "formatDate",
+  "args": [
+   "2026-03-05",
+   "it's d"
+  ],
+  "want": "it's 5"
+ },
+ {
+  "name": "addDays",
+  "args": [
+   "2026-11-22",
+   10
+  ],
+  "want": "2026-12-02"
+ },
+ {
+  "name": "addDays",
+  "args": [
+   "2026-02-27",
+   -30
+  ],
+  "want": "2026-01-28"
+ },
+ {
+  "name": "daysBetween",
+  "args": [
+   "2026-11-22",
+   "2026-12-25"
+  ],
+  "want": 33
+ },
+ {
+  "name": "daysBetween",
+  "args": [
+   "2026-03-28",
+   "2026-03-30"
+  ],
+  "want": 2
+ },
+ {
+  "name": "daysBetween",
+  "args": [
+   "x",
+   "2026-01-01"
+  ],
+  "want": 0
+ }
+]

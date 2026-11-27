@@ -1,0 +1,4 @@
+{
+ "name": "Edge",
+ "source": "Component(id: \"test/edge\", name: \"Edge\", kind: Kind.section, description: \"Edge\")\nLet(\n  double: x => x * 2,\n  sum: x => x,\n)\nBuild(Column(children: [Text(child: double()), Text(child: double(1, 2)), Text(child: triple(3))]))"
+}

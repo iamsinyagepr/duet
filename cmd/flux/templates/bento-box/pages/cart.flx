@@ -1,0 +1,34 @@
+Page(name: "Cart", route: Route(path: "/stores/$storeId/cart"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Scaffold(
+    appBar: BentoBoxHeader(),
+    body: ScrollView(label: "Cart", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 24, y: 24), children: [
+    Text(child: "YOUR BOX", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.primary),
+    ForEach(items: cart.lines, as: "line", child: Column(gap: Space.sm, children: [
+      Row(gap: Space.md, children: [Expanded(child: Text(child: "${line.name} × ${line.quantity}", letterSpacing: 1)), Text(child: formatMoney(line.line_total_cents), color: Color.primary)]),
+      Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [ForEach(items: line.choices, as: "choice", child: Text(child: choice, size: FontSize.xs, color: Color.textMuted))]),
+      Row(gap: Space.lg, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Box(onTap: ChangeCartLine(line: line.id, by: -1), ariaLabel: "One fewer", child: Icon(name: Icons.minus, size: Size.sm, color: Color.primary)),
+        Box(onTap: ChangeCartLine(line: line.id, by: 1), ariaLabel: "One more", child: Icon(name: Icons.plus, size: Size.sm, color: Color.primary)),
+        Spacer(),
+        Box(onTap: RemoveCartLine(line: line.id), ariaLabel: "Remove", child: Text(child: "REMOVE", size: FontSize.xs, letterSpacing: 3, color: Color.textMuted))
+      ]),
+      Box(height: 1, background: Color.border)
+    ]), empty: Text(child: "Your box is empty.", size: FontSize.sm, color: Color.textMuted, align: TextAlign.center)),
+    If(condition: cart.count > 0, then: Column(gap: Space.md, children: [Row(children: [Expanded(child: Text(child: "SUBTOTAL", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted)), Text(child: formatMoney(cart.total_cents), size: FontSize.lg, color: Color.primary)]), Box(padding: Insets(x: 16, y: 14), radius: Radius.none, alignment: Anchor.center, border: Border(width: 1, color: Color.primary), onTap: Navigate(to: Route.checkout), ariaLabel: "Checkout", child: Text(child: "CHECKOUT", weight: FontWeight.semibold, letterSpacing: 3, color: Color.primary))])),
+    Button(label: "Keep shopping", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: BentoBoxTabs()),
+  )
+)

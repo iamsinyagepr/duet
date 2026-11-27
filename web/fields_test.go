@@ -70,7 +70,7 @@ func TestPageImportKeepsOnlyTheFieldsRead(t *testing.T) {
 	}
 	// The page's server function trims; the apps' /studio-data doesn't.
 	server := files(r)["src/data.ts"]
-	if !strings.Contains(server, "fetchPageImport(data.page, data.name, data.params, true)") {
+	if !strings.Contains(server, "fetchPageImport(data.page, data.name, data.params, true, sessionToken())") {
 		t.Errorf("the page's server function doesn't trim:\n%s", server)
 	}
 }

@@ -1,0 +1,48 @@
+Page(
+  name: "Menu",
+  route: Route(path: "/stores/$storeId"),
+  seo: Seo(title: menu.store.name, description: menu.store.description, image: menu.store.banner_url, schema: Schema.restaurant(of: store)),
+)
+
+usingServer(
+  menu<Menu>(src: Tenant.menu(store: route.storeId)),
+)
+
+usingClient(
+  store<Store>(src: Client.store()),
+  products<Product[]>(src: Tenant.products(store: store.id)),
+)
+
+State(
+  category: String(default: ""),
+  query: String(default: ""),
+)
+
+Build(
+  Scaffold(
+    appBar: SushiHeader(),
+    body: ScrollView(label: "Menu", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Box(padding: Space.xl, radius: Radius.lg, gradient: Gradient(from: Color.surfaceAlt, to: Color.background, begin: Anchor.top, end: Anchor.bottom), border: Border(width: 1, color: Color.border), child: Column(gap: Space.sm, children: [
+      Text(child: store.name, size: FontSize.xxl, weight: FontWeight.bold, lineHeight: 1.1),
+      If(condition: store.rating && store.rating_count, then: Row(gap: Space.xs, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.star, size: Size.sm, color: Color.primary), Text(child: "${store.rating} · ${store.rating_count} reviews", color: Color.textMuted)])),
+      Text(child: store.is_open ? "Open now" : "Closed right now", color: store.is_open ? Color.primary : Color.textMuted),
+      Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
+      If(condition: store.accepts_delivery, then: Badge(label: "Delivery", tone: Tone.success)),
+      If(condition: store.accepts_collect, then: Badge(label: "Collection", tone: Tone.primary))
+    ])
+    ])),
+    Row(gap: Space.md, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 24, height: 1, background: Color.primary), Text(child: "MENU", size: FontSize.xs, letterSpacing: 4, color: Color.primary), Box(width: 24, height: 1, background: Color.primary)]),
+    ScrollView(direction: Axis.horizontal, label: "Categories", child: Row(gap: Space.lg, children: [
+      Box(padding: Insets(y: 4), onTap: SetState(state: "category", value: ""), ariaLabel: "ALL", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "ALL", size: FontSize.xs, letterSpacing: 3, color: state.category == "" ? Color.primary : Color.textMuted), Box(width: 16, height: 1, background: state.category == "" ? Color.primary : Color.background)])),
+      ForEach(items: menu.categories, as: "cat", child: Box(padding: Insets(y: 4), onTap: SetState(state: "category", value: cat.id), ariaLabel: cat.name, child: Column(gap: Space.xs, align: Align.center, children: [Text(child: cat.name, size: FontSize.xs, letterSpacing: 3, color: state.category == cat.id ? Color.primary : Color.textMuted), Box(width: 16, height: 1, background: state.category == cat.id ? Color.primary : Color.background)])))
+    ])),
+    SearchField(state: "query", ariaLabel: "Search the menu", placeholder: "Search the menu", background: Color.background, border: Border(width: 1, color: Color.border), radius: Radius.sm),
+    Grid(cols: Responsive(base: 2, lg: 3), gap: Space.lg, children: [ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Column(gap: Space.sm, align: Align.center, children: [
+      Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Column(gap: Space.xs, align: Align.center, children: [Image(src: item.image_url, alt: item.name, aspectRatio: 1, radius: Radius.lg), Text(child: item.name, letterSpacing: 1, align: TextAlign.center), Text(child: formatMoney(item.display_price_cents), size: FontSize.sm, letterSpacing: 2, color: Color.primary)])),
+      Box(shape: BoxShape.circle, width: 32, height: 32, alignment: Anchor.center, border: Border(width: 1, color: Color.primary), onTap: AddToCart(product: item), ariaLabel: "Add ${item.name}", child: Icon(name: Icons.plus, size: Size.sm, color: Color.primary))
+    ]))])
+  ])]))
+    ])),
+  )
+)

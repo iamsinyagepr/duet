@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A loud, bright taquería app: gradient banners, chunky tiles and tacos to your door.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#ff5a1f",
+      "primaryInk": "#ffffff",
+      "background": "#fffaf0",
+      "surface": "#ffffff",
+      "surfaceAlt": "#ffefd1",
+      "text": "#2b1b0f",
+      "textMuted": "#7a5c43",
+      "border": "#ffd9a8",
+      "warning": "#ffc93c"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

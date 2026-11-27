@@ -1,0 +1,15 @@
+Component(
+  id: "sweet-scoop/nav",
+  name: "SweetScoopTabs",
+  kind: Kind.navigation,
+  description: "The app's bottom navigation: menu, cart, orders and account",
+)
+
+Build(
+  Box(padding: Insets(x: 8, y: 8), background: Color.surface, border: Border(width: 1, color: Color.border), child: Row(children: [
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.xs, align: Align.center, children: [Box(padding: Insets(x: 16, y: 4), radius: Radius.full, background: isCurrentRoute(Route.menu) ? Color.surfaceAlt : Color.surface, child: Icon(name: Icons.home, color: isCurrentRoute(Route.menu) ? Color.primary : Color.textMuted)), Text(child: "Menu", size: FontSize.xs, color: isCurrentRoute(Route.menu) ? Color.primary : Color.textMuted)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Column(gap: Space.xs, align: Align.center, children: [Box(padding: Insets(x: 16, y: 4), radius: Radius.full, background: isCurrentRoute(Route.cart) ? Color.surfaceAlt : Color.surface, child: Icon(name: Icons.cart, color: isCurrentRoute(Route.cart) ? Color.primary : Color.textMuted)), Text(child: "Cart", size: FontSize.xs, color: isCurrentRoute(Route.cart) ? Color.primary : Color.textMuted)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Column(gap: Space.xs, align: Align.center, children: [Box(padding: Insets(x: 16, y: 4), radius: Radius.full, background: isCurrentRoute(Route.orders) ? Color.surfaceAlt : Color.surface, child: Icon(name: Icons.orders, color: isCurrentRoute(Route.orders) ? Color.primary : Color.textMuted)), Text(child: "Orders", size: FontSize.xs, color: isCurrentRoute(Route.orders) ? Color.primary : Color.textMuted)]))),
+    Expanded(child: Box(padding: Insets(y: 4), alignment: Anchor.center, onTap: Navigate(to: Route.account), ariaLabel: "Account", child: Column(gap: Space.xs, align: Align.center, children: [Box(padding: Insets(x: 16, y: 4), radius: Radius.full, background: isCurrentRoute(Route.account) ? Color.surfaceAlt : Color.surface, child: Icon(name: Icons.user, color: isCurrentRoute(Route.account) ? Color.primary : Color.textMuted)), Text(child: "Account", size: FontSize.xs, color: isCurrentRoute(Route.account) ? Color.primary : Color.textMuted)])))
+  ]))
+)

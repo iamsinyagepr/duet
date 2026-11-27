@@ -1,0 +1,24 @@
+Component(
+  id: "fire-slice/header",
+  name: "PizzaHeader",
+  kind: Kind.navigation,
+  description: "The store's header: brand, the chosen store and the cart",
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Box(padding: Insets(x: 16, y: 12), background: Color.background, child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [
+    Text(child: "FIRE", size: FontSize.xl, weight: FontWeight.bold, color: Color.primary, letterSpacing: 2),
+    Expanded(child: Text(child: "SLICE", size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 2)),
+    If(condition: isDesktop(), then: Row(gap: Space.lg, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [Row(gap: Space.md, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Menu", size: FontSize.sm, weight: isCurrentRoute(Route.menu) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.menu) ? 1 : 0)])), Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.stores), ariaLabel: "Stores", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Stores", size: FontSize.sm, weight: isCurrentRoute(Route.stores) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.stores) ? 1 : 0)])), Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Orders", size: FontSize.sm, weight: isCurrentRoute(Route.orders) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.orders) ? 1 : 0)])), Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.account), ariaLabel: "Account", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Account", size: FontSize.sm, weight: isCurrentRoute(Route.account) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.account) ? 1 : 0)]))]), Stack(width: 44, height: 44, children: [
+      Positioned(top: 2, left: 2, child: Box(shape: BoxShape.circle, width: 40, height: 40, alignment: Anchor.center, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Icon(name: Icons.cart, color: Color.text))),
+      Positioned(top: 0, right: 0, child: If(condition: cart.count > 0, then: Box(shape: BoxShape.circle, width: 18, height: 18, alignment: Anchor.center, background: Color.primary, child: Text(child: cart.count, size: FontSize.xs, weight: FontWeight.bold, color: Color.primaryInk))))
+    ])]), else: Stack(width: 44, height: 44, children: [
+      Positioned(top: 2, left: 2, child: Box(shape: BoxShape.circle, width: 40, height: 40, alignment: Anchor.center, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Icon(name: Icons.cart, color: Color.text))),
+      Positioned(top: 0, right: 0, child: If(condition: cart.count > 0, then: Box(shape: BoxShape.circle, width: 18, height: 18, alignment: Anchor.center, background: Color.primary, child: Text(child: cart.count, size: FontSize.xs, weight: FontWeight.bold, color: Color.primaryInk))))
+    ]))
+  ]))
+)

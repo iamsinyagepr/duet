@@ -1,0 +1,29 @@
+Page(name: "Select store", route: Route(path: "/select-store"))
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+  stores<StoreSearch>(src: Client.stores()),
+)
+
+Build(
+  Scaffold(
+    appBar: BentoBoxHeader(),
+    body: ScrollView(label: "Select store", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 8), children: [
+    Text(child: "CHOOSE YOUR KITCHEN", size: FontSize.xxl, weight: FontWeight.regular, letterSpacing: 3, align: TextAlign.center, lineHeight: 1.15),
+    Text(child: "The kitchens closest to you.", size: FontSize.sm, color: Color.textMuted, align: TextAlign.center),
+    If(condition: location.set, then: Box(onTap: Navigate(to: Route.location), ariaLabel: "Change location", child: Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [Row(gap: Space.sm, children: [Icon(name: Icons.location, color: Color.primary), Expanded(child: Column(children: [Text(child: "Delivering to", color: Color.textMuted, size: FontSize.xs), Text(child: location.label, weight: FontWeight.semibold)]))])])))),
+    SearchField(ariaLabel: "Search stores", placeholder: "Store name or food", onChanged: SearchStores(query: input.value), background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.none),
+    If(condition: stores.loading, then: Text(child: "Finding stores...", size: FontSize.sm, color: Color.textMuted)),
+    ForEach(items: stores.results, as: "shop", child: Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), onTap: ChooseStore(store: shop), ariaLabel: shop.name, child: Column(gap: Space.sm, children: [
+      Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(child: shop.name, weight: FontWeight.semibold)), Badge(label: shop.is_open ? "Open" : "Closed", tone: shop.is_open ? Tone.success : Tone.neutral)]),
+      Grid(cols: 3, gap: Space.xs, children: [
+        Box(padding: Space.xs, radius: Radius.sm, background: Color.surfaceAlt, child: Column(children: [Text(child: "Delivery", color: Color.textMuted, size: FontSize.xs), Text(child: formatMoney(shop.delivery_fee_cents), size: FontSize.sm, weight: FontWeight.semibold)])),
+        Box(padding: Space.xs, radius: Radius.sm, background: Color.surfaceAlt, child: Column(children: [Text(child: "Minimum", color: Color.textMuted, size: FontSize.xs), Text(child: formatMoney(shop.min_order_cents), size: FontSize.sm, weight: FontWeight.semibold)])),
+        Box(padding: Space.xs, radius: Radius.sm, background: Color.surfaceAlt, child: Column(children: [Text(child: "Ready in", color: Color.textMuted, size: FontSize.xs), Text(child: "${shop.prep_time_minutes} min", size: FontSize.sm, weight: FontWeight.semibold)]))
+      ])
+    ])), empty: Column(gap: Space.sm, children: [Text(child: "No stores found here yet.", size: FontSize.sm, color: Color.textMuted), Button(label: "Show every store", style: ButtonStyle.secondary, onTap: SearchStores(query: ""))]))
+  ])]))
+    ])),
+  )
+)

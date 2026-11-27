@@ -1,0 +1,33 @@
+{
+ "name": "Messages",
+ "defaultLanguage": "en",
+ "messages": {
+  "en": {
+   "cart.title": "Your cart",
+   "cart.items": {
+    "zero": "Nothing yet",
+    "one": "{count} item",
+    "other": "{count} items"
+   },
+   "hello": "Hello, {name}"
+  },
+  "fr": {
+   "cart.title": "Votre panier",
+   "cart.items": {
+    "one": "{count} article",
+    "other": "{count} articles"
+   },
+   "hello": "Bonjour, {name}"
+  }
+ },
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Text(child: t(\"cart.title\")), Text(child: t(\"cart.items\", { count: 3 })), Text(child: t(\"hello\", { name: \"Ana\" })), Text(child: language()), Button(label: \"Français\", onTap: SetLanguage(language: \"fr\"))]))])"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": ""
+}

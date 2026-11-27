@@ -1,0 +1,47 @@
+Page(
+  name: "Menu",
+  route: Route(path: "/stores/$storeId"),
+  seo: Seo(title: menu.store.name, description: menu.store.description, image: menu.store.banner_url, schema: Schema.restaurant(of: store)),
+)
+
+usingServer(
+  menu<Menu>(src: Tenant.menu(store: route.storeId)),
+)
+
+usingClient(
+  store<Store>(src: Client.store()),
+  products<Product[]>(src: Tenant.products(store: store.id)),
+)
+
+State(
+  category: String(default: ""),
+  query: String(default: ""),
+)
+
+Build(
+  Scaffold(
+    appBar: VerdeSaladCoHeader(),
+    body: ScrollView(label: "Menu", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 20, y: 8), children: [
+    Box(padding: Space.lg, radius: Radius.md, gradient: Gradient(from: Color.primary, to: Color.warning, begin: Anchor.topLeft, end: Anchor.bottomRight), child: Column(gap: Space.xs, children: [Text(child: store.is_open ? "OPEN NOW" : "CLOSED", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.primaryInk), Text(child: store.name, size: FontSize.xxl, weight: FontWeight.bold, color: Color.primaryInk)])),
+    Row(gap: Space.sm, children: [
+      Expanded(child: Box(padding: Space.md, radius: Radius.md, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.sm, children: [Text(child: "Delivery", color: Color.textMuted, size: FontSize.xs), Text(child: formatMoney(store.delivery_fee_cents), weight: FontWeight.semibold)]))),
+      Expanded(child: Box(padding: Space.md, radius: Radius.md, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.sm, children: [Text(child: "Minimum", color: Color.textMuted, size: FontSize.xs), Text(child: formatMoney(store.min_order_cents), weight: FontWeight.semibold)])))
+    ]),
+    SearchField(state: "query", ariaLabel: "Search the menu", placeholder: "Search the menu", background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.md),
+    ScrollView(direction: Axis.horizontal, label: "Categories", child: Row(gap: Space.sm, children: [
+      Box(padding: Insets(x: 14, y: 8), radius: Radius.full, background: state.category == "" ? Color.primary : Color.surfaceAlt, onTap: SetState(state: "category", value: ""), ariaLabel: "All", child: Text(child: "All", size: FontSize.sm, weight: FontWeight.semibold, color: state.category == "" ? Color.primaryInk : Color.text)),
+      ForEach(items: menu.categories, as: "cat", child: Box(padding: Insets(x: 14, y: 8), radius: Radius.full, background: state.category == cat.id ? Color.primary : Color.surfaceAlt, onTap: SetState(state: "category", value: cat.id), ariaLabel: cat.name, child: Text(child: cat.name, size: FontSize.sm, weight: FontWeight.semibold, color: state.category == cat.id ? Color.primaryInk : Color.text)))
+    ])),
+    If(condition: isDesktop(), then: Grid(cols: 2, gap: Space.md, children: [ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Box(radius: Radius.md, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(children: [
+      Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Stack(children: [Image(src: item.image_url, alt: item.name, aspectRatio: 1.8, radius: Radius.md), Positioned(top: 10, left: 10, child: Box(padding: Insets(x: 10, y: 4), radius: Radius.full, background: Color.primary, child: Text(child: formatMoney(item.display_price_cents), size: FontSize.sm, weight: FontWeight.bold, color: Color.primaryInk)))])),
+      Box(padding: Space.md, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Column(gap: Space.xs, children: [Text(child: item.name, weight: FontWeight.semibold, size: FontSize.lg), Text(child: item.description, size: FontSize.sm, color: Color.textMuted)])), Box(width: 44, height: 44, radius: Radius.md, alignment: Anchor.center, background: Color.primary, onTap: AddToCart(product: item), ariaLabel: "Add ${item.name}", child: Icon(name: Icons.plus, color: Color.primaryInk))]))
+    ])), empty: Text(child: "Nothing matches.", size: FontSize.sm, color: Color.textMuted))]), else: ForEach(items: search(state.category == "" ? filter(products, "is_available", true) : filter(filter(products, "is_available", true), "category_id", state.category), state.query, ["name", "description"]), as: "item", child: Box(radius: Radius.md, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(children: [
+      Box(onTap: OpenProduct(product: item), ariaLabel: item.name, child: Stack(children: [Image(src: item.image_url, alt: item.name, aspectRatio: 1.8, radius: Radius.md), Positioned(top: 10, left: 10, child: Box(padding: Insets(x: 10, y: 4), radius: Radius.full, background: Color.primary, child: Text(child: formatMoney(item.display_price_cents), size: FontSize.sm, weight: FontWeight.bold, color: Color.primaryInk)))])),
+      Box(padding: Space.md, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Column(gap: Space.xs, children: [Text(child: item.name, weight: FontWeight.semibold, size: FontSize.lg), Text(child: item.description, size: FontSize.sm, color: Color.textMuted)])), Box(width: 44, height: 44, radius: Radius.md, alignment: Anchor.center, background: Color.primary, onTap: AddToCart(product: item), ariaLabel: "Add ${item.name}", child: Icon(name: Icons.plus, color: Color.primaryInk))]))
+    ])), empty: Text(child: "Nothing matches.", size: FontSize.sm, color: Color.textMuted)))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: VerdeSaladCoTabs()),
+  )
+)

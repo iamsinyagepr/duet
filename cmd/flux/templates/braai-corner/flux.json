@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "An earthy, fire-lit braai app: warm browns, rugged type and meat off the coals.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#bc4b1e",
+      "primaryInk": "#fff6ea",
+      "background": "#fbf3e8",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f0e0c8",
+      "text": "#2e1d12",
+      "textMuted": "#7d6450",
+      "border": "#e5d1b3",
+      "warning": "#e3a82b"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

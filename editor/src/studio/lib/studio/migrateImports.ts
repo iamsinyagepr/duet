@@ -1,4 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/migrateImports.ts). Edit it there, then npm run sync.
+import { renameSource } from "./renames";
 import { migrateStoreRoutes } from "./storeRoutes";
 import { FORMER_BINDINGS, bindingFields, type FormerBinding } from "./dataBindings";
 import { analyzeSource } from "./languageService";
@@ -166,7 +167,8 @@ export function migrateProjectImports<
 >(project: T): T {
   let changed = false;
   const migrate = (source: string) => {
-    const next = migrateImports(source);
+    // Importing what it reads, and the names Flux has replaced (renames.ts).
+    const next = renameSource(migrateImports(source));
     if (next !== source) changed = true;
     return next;
   };

@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A dark ramen bar app in red and black: capitals, sharp corners and bowls built to order.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#e63946",
+      "primaryInk": "#ffffff",
+      "background": "#121212",
+      "surface": "#1c1c1c",
+      "surfaceAlt": "#262626",
+      "text": "#f1f1f1",
+      "textMuted": "#a0a0a0",
+      "border": "#3a3a3a",
+      "warning": "#ff9f1c"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

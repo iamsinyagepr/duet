@@ -1,0 +1,42 @@
+Page(
+  name: "Product options",
+  route: Route(path: "/stores/$storeId/products/$productId"),
+  seo: Seo(title: "${product.name} | ${store.name}", description: product.description, image: product.image_url, schema: Schema.product(of: product)),
+)
+
+usingServer(
+  product<Product>(src: Tenant.product(id: route.productId)),
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  choices<ProductChoices>(src: Client.choices()),
+)
+
+State(
+  quantity: Number(default: 1),
+)
+
+Build(
+  Scaffold(
+    appBar: TacoFiestaHeader(),
+    body: ScrollView(label: "Product options", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Button(label: "Back to the menu", style: ButtonStyle.ghost, icon: Icons.chevronLeft, onTap: Navigate(to: Route.menu)),
+    If(condition: product != null, then: Column(gap: Space.lg, children: [
+      Stack(children: [Image(src: product.image_url, alt: product.name, aspectRatio: 1.6, radius: Radius.md), Positioned(top: 12, right: 12, child: Box(padding: Insets(x: 12, y: 6), radius: Radius.full, background: Color.primary, child: Text(child: formatMoney(product.display_price_cents), weight: FontWeight.bold, color: Color.primaryInk)))]),
+      Text(child: product.name, size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, fontFamily: "Trebuchet MS", lineHeight: 1.15),
+      Text(child: product.description, size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS"),
+      ForEach(items: choices.groups, as: "group", child: Box(padding: Space.md, radius: Radius.md, background: Color.surfaceAlt, child: Column(gap: Space.sm, children: [Row(gap: Space.sm, children: [Expanded(child: Text(child: group.label, size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.primary, fontFamily: "Trebuchet MS")), Text(child: group.required ? "Must pick" : group.single ? "Choose one" : "Up to ${group.max}", color: Color.textMuted, fontFamily: "Trebuchet MS", size: FontSize.xs)]),
+        Grid(cols: 2, gap: Space.sm, children: [ForEach(items: group.choices, as: "choice", child: Box(padding: Space.md, radius: Radius.md, background: choice.selected ? Color.primary : Color.surfaceAlt, onTap: ToggleOption(group: group.id, choice: choice.id), ariaLabel: choice.label, child: Column(gap: Space.xs, children: [Text(child: choice.label, weight: FontWeight.bold, fontFamily: "Trebuchet MS", color: choice.selected ? Color.primaryInk : choice.disabled ? Color.textMuted : Color.text), Text(child: choice.price_cents > 0 ? "+ ${formatMoney(choice.price_cents)}" : "Included", size: FontSize.xs, color: choice.selected ? Color.primaryInk : Color.textMuted)])))])]))),
+      Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Box(width: 48, height: 48, radius: Radius.md, alignment: Anchor.center, background: Color.surfaceAlt, onTap: SetState(state: "quantity", value: state.quantity > 1 ? state.quantity - 1 : 1), ariaLabel: "Fewer", child: Icon(name: Icons.minus)),
+        Expanded(child: Text(child: state.quantity, size: FontSize.xl, weight: FontWeight.bold, align: TextAlign.center)),
+        Box(width: 48, height: 48, radius: Radius.md, alignment: Anchor.center, background: Color.primary, onTap: SetState(state: "quantity", value: state.quantity + 1), ariaLabel: "More", child: Icon(name: Icons.plus, color: Color.primaryInk))
+      ]),
+      If(condition: product.is_available, then: Box(padding: Insets(x: 18, y: 16), radius: Radius.md, background: Color.primary, onTap: AddConfiguredProduct(quantity: state.quantity), ariaLabel: "Add to order", child: Row(children: [Expanded(child: Text(child: "Add to order", weight: FontWeight.bold, color: Color.primaryInk, fontFamily: "Trebuchet MS")), Text(child: formatMoney((product.display_price_cents + choices.addon_price_cents) * state.quantity), weight: FontWeight.bold, color: Color.primaryInk)])), else: Text(child: "Sold out", weight: FontWeight.bold, color: Color.danger))
+    ]), else: Text(child: "Choose something from the menu.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Trebuchet MS"))
+  ])]))
+    ])),
+  )
+)

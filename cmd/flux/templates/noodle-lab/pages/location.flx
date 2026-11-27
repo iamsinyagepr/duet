@@ -1,0 +1,29 @@
+Page(name: "Select location", route: Route(path: "/select-location"))
+
+usingServer(
+  cities<StoreCity[]>(src: Tenant.cities()),
+)
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+)
+
+Build(
+  Scaffold(
+    appBar: NoodleLabHeader(),
+    body: ScrollView(label: "Select location", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.md, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "WHERE SHOULD WE SEND NOODLES?", size: FontSize.xxl, weight: FontWeight.bold, letterSpacing: 1, lineHeight: 1.15),
+    Text(child: "Search your address or use your location to find the nearest lab.", size: FontSize.sm, color: Color.textMuted),
+    Grid(cols: 2, gap: Space.sm, children: [
+      Box(padding: Space.md, radius: Radius.none, background: Color.primary, onTap: UseMyLocation(), ariaLabel: "Use my current location", child: Column(gap: Space.xs, children: [Icon(name: Icons.location, color: Color.primaryInk), Text(child: location.locating ? "Finding you..." : "Use my current location", size: FontSize.sm, weight: FontWeight.semibold, color: Color.primaryInk)])),
+      Box(padding: Space.md, radius: Radius.none, background: Color.surfaceAlt, child: Column(gap: Space.xs, children: [Icon(name: Icons.search, color: Color.primary), Text(child: "Or search below", size: FontSize.sm, color: Color.textMuted)]))
+    ]),
+    If(condition: location.error, then: Text(child: location.error, size: FontSize.sm, color: Color.danger)),
+    SearchField(ariaLabel: "Search address", placeholder: "Street, suburb or city", onChanged: SearchPlaces(query: input.value), background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.none),
+    ForEach(items: location.places, as: "place", child: Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), onTap: ChoosePlace(place: place), ariaLabel: place.label, child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Icon(name: Icons.location, size: Size.sm, color: Color.primary), Expanded(child: Column(children: [Text(child: place.main_text, weight: FontWeight.semibold), Text(child: place.secondary_text, color: Color.textMuted, size: FontSize.xs)])), Icon(name: Icons.chevronRight, size: Size.sm, color: Color.textMuted)]))),
+    If(condition: cities.length > 0, then: Box(padding: Space.md, radius: Radius.none, border: Border(width: 1, color: Color.text), child: Column(gap: Space.sm, children: [Text(child: "SHOP BY CITY", weight: FontWeight.semibold), ScrollView(direction: Axis.horizontal, label: "Cities", child: Row(gap: Space.sm, children: [ForEach(items: cities, as: "city", child: Box(padding: Insets(x: 12, y: 6), radius: Radius.none, background: Color.surfaceAlt, onTap: ChooseCity(city: city), ariaLabel: city.name, child: Text(child: city.name, size: FontSize.sm, color: Color.primary)))]))])))
+  ])]))
+    ])),
+  )
+)

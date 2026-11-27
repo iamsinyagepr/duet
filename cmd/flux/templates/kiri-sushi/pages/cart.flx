@@ -1,0 +1,37 @@
+Page(name: "Cart", route: Route(path: "/stores/$storeId/cart"))
+
+usingServer(
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Scaffold(
+    appBar: SushiHeader(),
+    body: ScrollView(label: "Cart", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 24, y: 24), children: [
+    Row(gap: Space.md, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 24, height: 1, background: Color.primary), Text(child: "YOUR ORDER", size: FontSize.xs, letterSpacing: 4, color: Color.primary), Box(width: 24, height: 1, background: Color.primary)]),
+    ForEach(items: cart.lines, as: "line", child: Column(gap: Space.sm, children: [
+      Row(gap: Space.md, children: [Expanded(child: Text(child: "${line.name} × ${line.quantity}", letterSpacing: 1)), Text(child: formatMoney(line.line_total_cents), color: Color.primary)]),
+      Wrap(spacing: Space.sm, children: [ForEach(items: line.choices, as: "choice", child: Text(child: choice, size: FontSize.xs, color: Color.textMuted))]),
+      Row(gap: Space.lg, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Box(onTap: ChangeCartLine(line: line.id, by: -1), ariaLabel: "One fewer", child: Icon(name: Icons.minus, size: Size.sm, color: Color.primary)),
+        Box(onTap: ChangeCartLine(line: line.id, by: 1), ariaLabel: "One more", child: Icon(name: Icons.plus, size: Size.sm, color: Color.primary)),
+        Spacer(),
+        Box(onTap: RemoveCartLine(line: line.id), ariaLabel: "Remove", child: Text(child: "REMOVE", size: FontSize.xs, letterSpacing: 3, color: Color.textMuted))
+      ]),
+      Box(height: 1, background: Color.primary)
+    ]), empty: Text(child: "Nothing here yet.", color: Color.textMuted, align: TextAlign.center)),
+    If(condition: cart.count > 0, then: Column(gap: Space.md, children: [
+      Box(height: 1, background: Color.primary),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(child: "SUBTOTAL", size: FontSize.xs, letterSpacing: 3, color: Color.textMuted), Text(child: formatMoney(cart.total_cents), size: FontSize.lg, color: Color.primary)]),
+      Button(label: "Checkout", fullWidth: true, onTap: Navigate(to: Route.checkout))
+    ])),
+    Button(label: "Continue browsing", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+  )
+)

@@ -158,7 +158,36 @@ type Kit = ReturnType<typeof kit>;
 
 // --- header and bottom navigation ---------------------------------------------
 
-const cartBadge = (_K: Kit, icon = "Color.text") =>
+/** The app's pages, as the desktop app bar links to them. */
+const DESKTOP_LINKS: [route: string, label: string][] = [
+  ["menu", "Menu"],
+  ["stores", "Stores"],
+  ["orders", "Orders"],
+  ["account", "Account"],
+];
+
+/**
+ * The bottom navigation as it is on desktop: links in the app bar, in the
+ * header's own ink (and font), the current page underlined. On a phone or
+ * tablet the bottom navigation stays (the page's Scaffold).
+ */
+export const desktopLinks = (ink: string, font = "") =>
+  `Row(gap: Space.md, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [${desktopLinkItems(ink, font)}])`;
+
+/** The links alone, for a row of a header's own (desktopLinks is them in one). */
+export const desktopLinkItems = (ink: string, font = "") =>
+  `${DESKTOP_LINKS.map(
+    ([route, label]) =>
+      `Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.${route}), ariaLabel: "${label}", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "${label}", size: FontSize.sm, weight: isCurrentRoute(Route.${route}) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: ${ink}${font}), Box(width: 18, height: 2, background: ${ink}, opacity: isCurrentRoute(Route.${route}) ? 1 : 0)]))`,
+  ).join(", ")}`;
+
+/** The cart, and on desktop the app's links before it. */
+export const withDesktopLinks = (cart: string, ink: string, font = "") =>
+  `If(condition: isDesktop(), then: Row(gap: Space.lg, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [${desktopLinks(ink, font)}, ${cart}]), else: ${cart})`;
+
+const cartBadge = (K: Kit, icon = "Color.text") => withDesktopLinks(cartStack(icon), icon, K.font);
+
+const cartStack = (icon: string) =>
   `Stack(width: 44, height: 44, children: [
         Positioned(top: 2, left: 2, child: Box(shape: BoxShape.circle, width: 40, height: 40, alignment: Anchor.center, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Icon(name: Icons.cart, color: ${icon}))),
         Positioned(top: 0, right: 0, child: If(condition: cartCount > 0, then: Box(shape: BoxShape.circle, width: 18, height: 18, alignment: Anchor.center, background: Color.primary, child: Text(child: cartCount, size: FontSize.xs, weight: FontWeight.bold, color: Color.primaryInk))))
@@ -175,8 +204,9 @@ const headers: ((K: Kit, b: KitBrand) => string)[] = [
     ]))`,
   // A centred wordmark over its tagline, a rule beneath.
   (K, b) => `Column(gap: Space.xs, align: Align.center, padding: Insets(x: 16, y: 14), children: [
-      Row(children: [Box(width: 44), Expanded(child: Text(child: ${q(b.name.toUpperCase())}, size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 5, align: TextAlign.center${K.font})), ${cartBadge(K)}]),
+      Row(children: [Box(width: 44), Expanded(child: Text(child: ${q(b.name.toUpperCase())}, size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 5, align: TextAlign.center${K.font})), ${cartStack("Color.text")}]),
       ${K.muted(q(b.tagline), ", size: FontSize.xs, fontStyle: FontStyle.italic, align: TextAlign.center")},
+      If(condition: isDesktop(), then: Row(gap: Space.md, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [${desktopLinkItems("Color.text", K.font)}])),
       Divider()
     ])`,
   // A two-tone wordmark on a primary band.
@@ -197,15 +227,15 @@ const headers: ((K: Kit, b: KitBrand) => string)[] = [
     ]))`,
   // A slide-out menu, the brand centred, the cart.
   (K, b) => `Box(padding: Insets(x: 12, y: 10), child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [
-      Drawer(side: Side.left, trigger: TriggerButton(icon: Icons.menu, ariaLabel: "Open menu", style: ButtonStyle.ghost), child: Column(padding: Space.lg, gap: Space.md, children: [
+      If(condition: isDesktop(), then: Empty(), else: Drawer(side: Side.left, trigger: TriggerButton(icon: Icons.menu, ariaLabel: "Open menu", style: ButtonStyle.ghost), child: Column(padding: Space.lg, gap: Space.md, children: [
         Text(child: ${q(b.name)}, size: FontSize.xl, weight: FontWeight.bold, color: Color.primary${K.font}),
         ${K.muted(q(b.tagline))},
         Button(label: "Menu", style: ButtonStyle.ghost, icon: Icons.home, onTap: Navigate(to: Route.menu)),
         Button(label: "Stores", style: ButtonStyle.ghost, icon: Icons.location, onTap: Navigate(to: Route.stores)),
         Button(label: "Orders", style: ButtonStyle.ghost, icon: Icons.orders, onTap: Navigate(to: Route.orders)),
         Button(label: "Account", style: ButtonStyle.ghost, icon: Icons.user, onTap: Navigate(to: Route.account))
-      ])),
-      Expanded(child: Text(child: ${q(b.name)}, size: FontSize.lg, weight: FontWeight.bold, align: TextAlign.center${K.font})),
+      ]))),
+      Expanded(child: Text(child: ${q(b.name)}, size: FontSize.lg, weight: FontWeight.bold, align: isDesktop() ? TextAlign.start : TextAlign.center${K.font})),
       ${cartBadge(K, "Color.primary")}
     ]))`,
 ];
@@ -823,7 +853,7 @@ const trackingPages: Page[] = [
   }),
 ];
 
-const signOut = `If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOutPreviewCustomer()))`;
+const signOut = `If(condition: !me.is_anonymous, then: Button(label: "Sign out", style: ButtonStyle.secondary, onTap: SignOut()))`;
 const accountName = (c: StoreCopy) => `me.is_anonymous ? ${q(c.account[0])} : me.display_name`;
 const accountLine = (c: StoreCopy) => `me.is_anonymous ? ${q(c.account[1])} : me.email`;
 const LINKS: [route: string, icon: string, label: string][] = [
@@ -879,7 +909,7 @@ const accounts: Page[] = [
 ];
 
 const addressForm = (K: Kit, label: string) =>
-  `Form(id: "address", onSubmit: SavePreviewAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, ${K.look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${K.look}), SubmitButton(label: ${K.say(label)}, fullWidth: true)]))`;
+  `Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, ${K.look}), TextField(name: "address", label: "Address", required: true, maxLength: 200, ${K.look}), SubmitButton(label: ${K.say(label)}, fullWidth: true)]))`;
 const removeAddress = `RemoveAddress(address: saved.id)`;
 const addressesPages: Page[] = [
   (K) => ({
@@ -916,7 +946,7 @@ const addressesPages: Page[] = [
 ];
 
 const resetForm = (K: Kit, label: string) =>
-  `Form(id: "resetPassword", onSubmit: ResetPreviewPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${K.look}), SubmitButton(label: ${K.say(label)}, fullWidth: true)]))`;
+  `Form(id: "resetPassword", onSubmit: ResetPassword(), child: Column(gap: Space.md, children: [TextField(name: "email", label: "Your email", type: InputType.email, required: true, ${K.look}), SubmitButton(label: ${K.say(label)}, fullWidth: true)]))`;
 const resets: Page[] = [
   (K) => ({ build: K.page(`${K.lead(K.circle("settings", 64))}, ${K.heading(K.say("A new password"))}, ${K.muted('"We\'ll email you a link to choose one."', K.alignText)}, ${K.box(resetForm(K, "Email me a link"), "Space.lg")}, ${back(K)}`) }),
   (K) => ({ build: K.page(`${K.label(K.say("Account"))}, ${K.heading(K.say("Forgotten your password?"))}, ${K.muted('"Enter your email; a link to choose a new one follows."', ", fontStyle: FontStyle.italic")}, Divider(), ${resetForm(K, "Send the link")}, ${back(K)}`) }),

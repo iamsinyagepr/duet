@@ -1,0 +1,21 @@
+Page(name: "Addresses", route: Route(path: "/addresses"))
+
+usingClient(
+  addresses<Address[]>(src: Tenant.addresses()),
+)
+
+Build(
+  Scaffold(
+    appBar: OliveAndVineHeader(),
+    body: ScrollView(label: "Addresses", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 20, y: 8), children: [
+    Text(child: "Addresses", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted, fontFamily: "Georgia"),
+    Text(child: "Where we deliver", size: FontSize.xxl, weight: FontWeight.regular, fontFamily: "Georgia", lineHeight: 1.15),
+    Divider(),
+    ForEach(items: addresses, as: "saved", child: Column(gap: Space.sm, children: [Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Column(gap: Space.xs, children: [Text(child: saved.is_default ? "${saved.label} (default)" : saved.label, fontFamily: "Georgia", size: FontSize.lg), Text(child: saved.line1, size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia", fontStyle: FontStyle.italic)])), Box(padding: Insets(y: 4), onTap: RemoveAddress(address: saved.id), ariaLabel: "Remove", child: Text(child: "remove", fontFamily: "Georgia", size: FontSize.sm, color: Color.primary))]), Divider()]), empty: Text(child: "No addresses kept yet.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Georgia")),
+    Text(child: "A new address", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted, fontFamily: "Georgia"),
+    Form(id: "address", onSubmit: SaveAddress(), child: Column(gap: Space.md, children: [TextField(name: "label", label: "Name it (Home, Work...)", required: true, maxLength: 40, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.none), TextField(name: "address", label: "Address", required: true, maxLength: 200, background: Color.surface, border: Border(width: 1, color: Color.border), radius: Radius.none), SubmitButton(label: "Save", fullWidth: true)]))
+  ])]))
+    ])),
+  )
+)

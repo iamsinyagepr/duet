@@ -1,0 +1,4 @@
+{
+ "name": "list-state-misused",
+ "source": "Component(dsl: 1, id: \"test/list-state-misused\", name: \"list-state-misused\", kind: Kind.section, description: \"Golden case\",\n  states: [ListState(name: \"rows\", default: [state.n]), RecordState(name: \"draft\", default: [1]), NumberState(name: \"n\", default: 0)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(children: [Button(label: \"a\", onTap: Append(state: \"draft\", value: 1)), Button(label: \"b\", onTap: Update(state: \"rows\", field: \"x\", value: 1)), Button(label: \"c\", onTap: Update(state: \"draft\", index: 0, value: 1)), Button(label: \"d\", onTap: RemoveAt(state: \"nope\", index: 0)), Button(label: \"e\", onTap: SetState(state: \"rows\", value: \"text\"))]))])"
+}

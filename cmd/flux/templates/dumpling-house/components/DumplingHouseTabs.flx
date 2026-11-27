@@ -1,0 +1,19 @@
+Component(
+  id: "dumpling-house/nav",
+  name: "DumplingHouseTabs",
+  kind: Kind.navigation,
+  description: "The app's bottom navigation: menu, cart, orders and account",
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Box(padding: Insets(x: 8, y: 8), background: Color.background, border: Border(width: 1, color: Color.border), child: Row(children: [
+    Expanded(child: Box(padding: Insets(y: 6), alignment: Anchor.center, onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.home, color: isCurrentRoute(Route.menu) ? Color.primary : Color.textMuted), Text(child: "Menu", size: FontSize.xs, weight: isCurrentRoute(Route.menu) ? FontWeight.bold : FontWeight.regular, color: isCurrentRoute(Route.menu) ? Color.primary : Color.textMuted)]))),
+    Expanded(child: Box(padding: Insets(y: 6), alignment: Anchor.center, onTap: Navigate(to: Route.cart), ariaLabel: "Cart", child: Column(gap: Space.xs, align: Align.center, children: [Row(gap: Space.xs, mainAxisAlignment: MainAxisAlignment.center, children: [Icon(name: Icons.cart, color: isCurrentRoute(Route.cart) ? Color.primary : Color.textMuted), If(condition: cart.count > 0, then: Badge(label: cart.count, tone: Tone.primary))]), Text(child: "Cart", size: FontSize.xs, weight: isCurrentRoute(Route.cart) ? FontWeight.bold : FontWeight.regular, color: isCurrentRoute(Route.cart) ? Color.primary : Color.textMuted)]))),
+    Expanded(child: Box(padding: Insets(y: 6), alignment: Anchor.center, onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.orders, color: isCurrentRoute(Route.orders) ? Color.primary : Color.textMuted), Text(child: "Orders", size: FontSize.xs, weight: isCurrentRoute(Route.orders) ? FontWeight.bold : FontWeight.regular, color: isCurrentRoute(Route.orders) ? Color.primary : Color.textMuted)]))),
+    Expanded(child: Box(padding: Insets(y: 6), alignment: Anchor.center, onTap: Navigate(to: Route.account), ariaLabel: "Account", child: Column(gap: Space.xs, align: Align.center, children: [Icon(name: Icons.user, color: isCurrentRoute(Route.account) ? Color.primary : Color.textMuted), Text(child: "Account", size: FontSize.xs, weight: isCurrentRoute(Route.account) ? FontWeight.bold : FontWeight.regular, color: isCurrentRoute(Route.account) ? Color.primary : Color.textMuted)])))
+  ]))
+)

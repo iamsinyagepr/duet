@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A mint and bubblegum ice-cream parlour app: round everything, playful and sweet.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#ff6f91",
+      "primaryInk": "#ffffff",
+      "background": "#f3fffb",
+      "surface": "#ffffff",
+      "surfaceAlt": "#d9f7ee",
+      "text": "#2d1f2b",
+      "textMuted": "#7d6a77",
+      "border": "#c9efe3",
+      "warning": "#ffc75f"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

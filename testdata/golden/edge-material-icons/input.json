@@ -1,0 +1,4 @@
+{
+ "name": "material-icons",
+ "source": "Component(dsl: 1, id: \"test/material-icons\", name: \"material-icons\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: Row(children: [Icon(name: MaterialIcons.local_pizza), Icon(name: MaterialIcons.cart), Icon(name: MaterialIcons.ac_unit, size: Size.lg)]))])"
+}

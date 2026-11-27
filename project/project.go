@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/iamsinyagepr/flux"
 	"github.com/iamsinyagepr/flux/pagedata"
@@ -47,6 +48,18 @@ type Config struct {
 	Site json.RawMessage `json:"site,omitempty"`
 	// Providers are the data sources beyond Http(...) the project uses.
 	Providers Providers `json:"providers,omitempty"`
+	// Language is the language the project starts in when the visitor's has
+	// no messages ("en" without one).
+	Language string `json:"language,omitempty"`
+	// Packages are what the project's own widgets (custom/) need: npm's for
+	// the website, pub's for the apps, by name and version.
+	Packages Packages `json:"packages,omitempty"`
+}
+
+// Packages are a project's own dependencies.
+type Packages struct {
+	NPM map[string]string `json:"npm,omitempty"`
+	Pub map[string]string `json:"pub,omitempty"`
 }
 
 // Providers are the data sources a project turns on.
@@ -54,6 +67,25 @@ type Providers struct {
 	// Upskale is an Upskale business's API: Tenant.… and Client.… data, and
 	// the storefront components.
 	Upskale *Upskale `json:"upskale,omitempty"`
+	// Auth is the project's own sign-in: SignIn, SignUp and SignOut go to its
+	// API, in place of the shop's, and Http(auth: true) is sent with its token.
+	Auth *Auth `json:"auth,omitempty"`
+}
+
+// Auth is where a project's own sign-in goes.
+type Auth struct {
+	// SignIn is where an email and password are posted ({ email, password }),
+	// SignUp where an account is made ({ email, password, name }; optional).
+	SignIn string `json:"signIn"`
+	SignUp string `json:"signUp,omitempty"`
+	// Me is who a token is for (GET, with it as a bearer token).
+	Me string `json:"me"`
+	// SignOut is told when the visitor signs out (POST; optional).
+	SignOut string `json:"signOut,omitempty"`
+	// Token is where the sign-in answer keeps the token ("token"); User
+	// where it keeps the user (else Me is asked).
+	Token string `json:"token,omitempty"`
+	User  string `json:"user,omitempty"`
 }
 
 // Upskale is the upskale provider's settings.
@@ -245,7 +277,7 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 		if err != nil {
 			return nil, err
 		}
-		fields := pagedata.FromSource(source)
+		fields := pageFields(source)
 		p := page{ID: id, Name: fields.Name, Path: fields.Path, Source: source, Data: fields.Data, SEO: fields.SEO, Transition: config.Transitions[id]}
 		if p.Name == "" {
 			p.Name = id
@@ -286,6 +318,68 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	if source, err := read(filepath.Join(dir, "shell"+Ext)); err == nil {
 		stored["shellSource"] = source
 		loaded.Files = append(loaded.Files, File{Path: "shell" + Ext, DocumentID: "shared-shell", Source: source})
+	}
+	// custom/: the project's own widgets (Custom(name:)), a React component
+	// (<Name>.tsx) for the website and a Flutter widget (<Name>.dart) for the apps.
+	if entries, err := os.ReadDir(filepath.Join(dir, "custom")); err == nil {
+		web, apps := map[string]string{}, map[string]string{}
+		for _, entry := range entries {
+			name := entry.Name()
+			ext := filepath.Ext(name)
+			if entry.IsDir() || (ext != ".tsx" && ext != ".dart") {
+				continue
+			}
+			source, err := read(filepath.Join(dir, "custom", name))
+			if err != nil {
+				return nil, err
+			}
+			if ext == ".tsx" {
+				web[strings.TrimSuffix(name, ext)] = source
+			} else {
+				apps[strings.TrimSuffix(name, ext)] = source
+			}
+		}
+		stored["customWeb"], stored["customDart"] = web, apps
+	}
+	if len(config.Packages.NPM) > 0 {
+		stored["npmPackages"] = config.Packages.NPM
+	}
+	if len(config.Packages.Pub) > 0 {
+		stored["pubPackages"] = config.Packages.Pub
+	}
+	// messages/<language>.json: what t("key") says in each language.
+	if entries, err := os.ReadDir(filepath.Join(dir, "messages")); err == nil {
+		var parts []string
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() || filepath.Ext(name) != ".json" {
+				continue
+			}
+			raw, err := os.ReadFile(filepath.Join(dir, "messages", name))
+			if err != nil {
+				return nil, err
+			}
+			var table map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &table); err != nil {
+				return nil, fmt.Errorf("messages/%s: %w", name, err)
+			}
+			language, _ := json.Marshal(strings.TrimSuffix(name, ".json"))
+			parts = append(parts, string(language)+":"+string(raw))
+		}
+		if len(parts) > 0 {
+			stored["messages"] = json.RawMessage("{" + strings.Join(parts, ",") + "}")
+		}
+	}
+	if config.Language != "" {
+		stored["defaultLanguage"] = config.Language
+	}
+	if config.Providers.Auth != nil {
+		stored["auth"] = config.Providers.Auth
+	}
+	// lib.flx: a Let(...) block every page and component can read.
+	if source, err := read(filepath.Join(dir, "lib"+Ext)); err == nil {
+		stored["libSource"] = source
+		loaded.Files = append(loaded.Files, File{Path: "lib" + Ext, DocumentID: "lib", Source: source})
 	}
 	main, mainErr := read(filepath.Join(dir, "main"+Ext))
 	switch {
@@ -393,4 +487,26 @@ func Offset(source string, line, character int) int {
 		units += w
 	}
 	return units
+}
+
+// fieldsCache is each page source's fields (route, data, SEO), read once per
+// text: flux dev loads the project on every edit, most pages as they were.
+// Read only, never changed: they're serialized as they are.
+var fieldsCache = struct {
+	sync.Mutex
+	bySource map[string]pagedata.Fields
+}{bySource: map[string]pagedata.Fields{}}
+
+func pageFields(source string) pagedata.Fields {
+	fieldsCache.Lock()
+	defer fieldsCache.Unlock()
+	if fields, ok := fieldsCache.bySource[source]; ok {
+		return fields
+	}
+	if len(fieldsCache.bySource) > 1000 {
+		fieldsCache.bySource = map[string]pagedata.Fields{}
+	}
+	fields := pagedata.FromSource(source)
+	fieldsCache.bySource[source] = fields
+	return fields
 }

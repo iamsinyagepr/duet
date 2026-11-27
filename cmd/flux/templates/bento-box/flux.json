@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "A black-and-white minimal bento app: spaced capitals, thin lines and calm pages.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#111111",
+      "primaryInk": "#ffffff",
+      "background": "#ffffff",
+      "surface": "#ffffff",
+      "surfaceAlt": "#f2f2f2",
+      "text": "#111111",
+      "textMuted": "#6f6f6f",
+      "border": "#dddddd",
+      "warning": "#d62828"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

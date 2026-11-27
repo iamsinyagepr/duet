@@ -1,0 +1,28 @@
+{
+  "name": "{{name}}",
+  "description": "An olive-green Mediterranean app: serif headings, ruled menus and sun-washed tones.",
+  "entry": "location",
+  "theme": {
+    "colors": {
+      "primary": "#6b7b3a",
+      "primaryInk": "#ffffff",
+      "background": "#faf8f1",
+      "surface": "#ffffff",
+      "surfaceAlt": "#efecdc",
+      "text": "#2b2a1e",
+      "textMuted": "#77745f",
+      "border": "#e2dcc6",
+      "warning": "#d8a144"
+    },
+    "spacing": {},
+    "radii": {},
+    "fontSizes": {},
+    "iconSizes": {},
+    "iconLibrary": "material"
+  },
+  "providers": {
+    "upskale": {
+      "api": ""
+    }
+  }
+}

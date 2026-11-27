@@ -1,0 +1,21 @@
+Page(name: "Order history", route: Route(path: "/orders"))
+
+usingClient(
+  orders<Order[]>(src: Tenant.history()),
+)
+
+Build(
+  Scaffold(
+    appBar: BurgerYardHeader(),
+    body: ScrollView(label: "Order history", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Text(child: "ORDER HISTORY", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 2, color: Color.textMuted, fontFamily: "Arial Black"),
+    Text(child: "YOUR ORDERS", size: FontSize.xxl, weight: FontWeight.bold, fontFamily: "Arial Black", lineHeight: 1.15),
+    Divider(),
+    ForEach(items: orders, as: "past", child: Column(children: [Box(padding: Insets(y: 10), onTap: OpenOrder(order: past.id), ariaLabel: "Order ${past.order_number}", child: Row(gap: Space.md, children: [Text(child: "No. ${past.order_number}", fontFamily: "Arial Black"), Expanded(child: Text(child: past.status == "pending" ? "Received" : past.status == "confirmed" ? "Confirmed" : past.status == "preparing" ? "Being prepared" : past.status == "ready" ? "Ready" : past.status == "out_for_delivery" ? "On its way" : past.status == "delivered" ? "Delivered" : past.status == "cancelled" ? "Cancelled" : "Not completed", size: FontSize.sm, color: Color.textMuted, fontFamily: "Arial Black", fontStyle: FontStyle.italic)), Text(child: formatMoney(past.total_cents), fontFamily: "Arial Black")])), Divider()]), empty: Text(child: "No burgers yet.", size: FontSize.sm, color: Color.textMuted, fontFamily: "Arial Black")),
+    Button(label: "Visit the menu", style: ButtonStyle.secondary, onTap: Navigate(to: Route.menu))
+  ])]))
+    ])),
+    bottomNavigationBar: If(condition: isDesktop(), then: Empty(), else: BurgerYardTabs()),
+  )
+)

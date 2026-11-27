@@ -1,0 +1,13 @@
+{
+ "name": "Outlet",
+ "pages": [
+  {
+   "id": "bad",
+   "name": "Bad",
+   "path": "/",
+   "source": "Page(name: \"Bad\", route: Route(path: \"/\"), build: Column(children: [Outlet(), Text(child: \"x\")]))"
+  }
+ ],
+ "entryPageId": "bad",
+ "shellSource": ""
+}

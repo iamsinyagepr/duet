@@ -1,0 +1,49 @@
+Page(
+  name: "Product options",
+  route: Route(path: "/stores/$storeId/products/$productId"),
+  seo: Seo(title: "${product.name} | ${store.name}", description: product.description, image: product.image_url, schema: Schema.product(of: product)),
+)
+
+usingServer(
+  product<Product>(src: Tenant.product(id: route.productId)),
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  choices<ProductChoices>(src: Client.choices()),
+)
+
+State(
+  quantity: Number(default: 1),
+)
+
+Build(
+  Scaffold(
+    appBar: CafeHeader(),
+    body: ScrollView(label: "Product options", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 16, y: 8), children: [
+    Button(label: "Back to the menu", style: ButtonStyle.ghost, icon: Icons.chevronLeft, onTap: Navigate(to: Route.menu)),
+    If(condition: product != null, then: Column(gap: Space.lg, children: [
+      Image(src: product.image_url, alt: product.name, aspectRatio: 1.2, radius: Radius.lg),
+      Column(gap: Space.xs, align: Align.center, children: [
+        Text(child: product.name, size: FontSize.xxl, weight: FontWeight.bold, fontStyle: FontStyle.italic, align: TextAlign.center),
+        Text(child: product.description, color: Color.textMuted, align: TextAlign.center)
+      ]),
+      If(condition: choices.groups.length > 0, then: Text(child: "Make it yours", size: FontSize.lg, weight: FontWeight.bold, fontStyle: FontStyle.italic)),
+      ForEach(items: choices.groups, as: "group", child: Box(padding: Insets(left: group.depth > 0 ? 16 : 0), child: Box(padding: Space.lg, radius: Radius.lg, background: Color.surface, border: Border(width: 1, color: Color.border), child: Column(gap: Space.md, children: [Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Text(child: group.label, weight: FontWeight.bold)), If(condition: group.required, then: Badge(label: "Required", tone: Tone.warning)), Text(child: group.single ? "Choose one" : "Up to ${group.max}", size: FontSize.xs, color: Color.textMuted)]),
+        ForEach(items: group.choices, as: "choice", child: Box(padding: Insets(y: 6), onTap: ToggleOption(group: group.id, choice: choice.id), ariaLabel: choice.label, child: Row(gap: Space.sm, crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Box(shape: BoxShape.circle, width: 22, height: 22, alignment: Anchor.center, border: Border(width: 2, color: choice.selected ? Color.primary : Color.border), child: If(condition: choice.selected, then: Box(shape: BoxShape.circle, width: 10, height: 10, background: Color.primary))),
+          Expanded(child: Text(child: choice.label, color: choice.disabled ? Color.textMuted : Color.text)),
+          Text(child: choice.price_cents > 0 ? "+ ${formatMoney(choice.price_cents)}" : "Included", size: FontSize.sm, color: Color.textMuted)
+        ])))])))),
+      Row(gap: Space.md, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Box(shape: BoxShape.circle, width: 44, height: 44, alignment: Anchor.center, background: Color.surfaceAlt, onTap: SetState(state: "quantity", value: state.quantity > 1 ? state.quantity - 1 : 1), ariaLabel: "Fewer", child: Icon(name: Icons.minus, color: Color.primary)),
+        Text(child: state.quantity, size: FontSize.xl, weight: FontWeight.bold),
+        Box(shape: BoxShape.circle, width: 44, height: 44, alignment: Anchor.center, background: Color.surfaceAlt, onTap: SetState(state: "quantity", value: state.quantity + 1), ariaLabel: "More", child: Icon(name: Icons.plus, color: Color.primary))
+      ]),
+      Button(label: "${"Add to order"} · ${formatMoney((product.display_price_cents + choices.addon_price_cents) * state.quantity)}", fullWidth: true, disabled: !product.is_available, onTap: AddConfiguredProduct(quantity: state.quantity))
+    ]), else: Text(child: "Choose something from the menu.", align: TextAlign.center, color: Color.textMuted))
+  ])]))
+    ])),
+  )
+)

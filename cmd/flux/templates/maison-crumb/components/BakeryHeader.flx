@@ -1,0 +1,19 @@
+Component(
+  id: "maison-crumb/header",
+  name: "BakeryHeader",
+  kind: Kind.navigation,
+  description: "The store's header: brand, the chosen store and the cart",
+)
+
+usingClient(
+  cart<Cart>(src: Client.cart()),
+)
+
+Build(
+  Column(gap: Space.sm, align: Align.center, padding: Insets(y: 16), children: [
+    Text(child: "MAISON CRUMB", size: FontSize.xl, weight: FontWeight.bold, letterSpacing: 6, fontFamily: "Georgia", align: TextAlign.center),
+    Text(child: "Boulangerie · since 1998", size: FontSize.xs, fontStyle: FontStyle.italic, color: Color.textMuted, fontFamily: "Georgia"),
+    If(condition: isDesktop(), then: Row(gap: Space.md, mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.menu), ariaLabel: "Menu", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Menu", size: FontSize.sm, weight: isCurrentRoute(Route.menu) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text, fontFamily: "Georgia"), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.menu) ? 1 : 0)])), Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.stores), ariaLabel: "Stores", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Stores", size: FontSize.sm, weight: isCurrentRoute(Route.stores) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text, fontFamily: "Georgia"), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.stores) ? 1 : 0)])), Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.orders), ariaLabel: "Orders", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Orders", size: FontSize.sm, weight: isCurrentRoute(Route.orders) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text, fontFamily: "Georgia"), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.orders) ? 1 : 0)])), Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.account), ariaLabel: "Account", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: "Account", size: FontSize.sm, weight: isCurrentRoute(Route.account) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text, fontFamily: "Georgia"), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.account) ? 1 : 0)])), Box(padding: Insets(x: 6, y: 6), onTap: Navigate(to: Route.cart), ariaLabel: "Basket", child: Column(gap: Space.xs, align: Align.center, children: [Text(child: cart.count > 0 ? "Basket ${cart.count}" : "Basket", size: FontSize.sm, weight: isCurrentRoute(Route.cart) ? FontWeight.bold : FontWeight.regular, maxLines: 1, softWrap: false, color: Color.text, fontFamily: "Georgia"), Box(width: 18, height: 2, background: Color.text, opacity: isCurrentRoute(Route.cart) ? 1 : 0)]))])),
+    Divider()
+  ])
+)

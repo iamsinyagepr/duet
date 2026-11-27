@@ -1,0 +1,29 @@
+Page(name: "Select location", route: Route(path: "/select-location"))
+
+usingServer(
+  cities<StoreCity[]>(src: Tenant.cities()),
+)
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+)
+
+Build(
+  Scaffold(
+    appBar: BakeryHeader(),
+    body: ScrollView(label: "Select location", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 20, y: 12), children: [
+    Text(child: "STEP ONE · YOUR ADDRESS", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted),
+    Text(child: "Where shall we bake for?", size: FontSize.display, fontFamily: "Georgia", lineHeight: 1.05),
+    Text(child: "Search your address to find the nearest shop.", fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted),
+    Divider(),
+    Box(padding: Insets(y: 8), onTap: UseMyLocation(), ariaLabel: "Use my current location", child: Row(gap: Space.md, children: [Text(child: "i.", fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.primary), Expanded(child: Text(child: location.locating ? "Finding you..." : "Use my current location", fontFamily: "Georgia")), Text(child: "→", fontFamily: "Georgia")])),
+    If(condition: location.error, then: Text(child: location.error, size: FontSize.sm, color: Color.danger)),
+    Divider(),
+    Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Text(child: "ii.", fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.primary), Expanded(child: SearchField(ariaLabel: "Search address", placeholder: "Street, suburb or city", onChanged: SearchPlaces(query: input.value), background: Color.background, border: Border(width: 1, color: Color.text), radius: Radius.none))]),
+    ForEach(items: location.places, as: "place", child: Column(children: [Box(padding: Insets(y: 10), onTap: ChoosePlace(place: place), ariaLabel: place.label, child: Row(gap: Space.md, crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: Column(children: [Text(child: place.main_text, fontFamily: "Georgia"), Text(child: place.secondary_text, size: FontSize.sm, fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted)])), Text(child: "→", fontFamily: "Georgia")])), Divider()])),
+    If(condition: cities.length > 0, then: Column(gap: Space.sm, children: [Text(child: "OR, BY CITY", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted), ScrollView(direction: Axis.horizontal, label: "Cities", child: Row(gap: Space.md, children: [ForEach(items: cities, as: "city", child: Box(padding: Insets(y: 4), onTap: ChooseCity(city: city), ariaLabel: city.name, child: Text(child: city.name, fontFamily: "Georgia", fontStyle: FontStyle.italic, color: Color.primary)))]))]))
+  ])]))
+    ])),
+  )
+)

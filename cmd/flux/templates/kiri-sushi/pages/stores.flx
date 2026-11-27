@@ -1,0 +1,28 @@
+Page(name: "Select store", route: Route(path: "/select-store"))
+
+usingClient(
+  location<ClientLocation>(src: Client.location()),
+  stores<StoreSearch>(src: Client.stores()),
+)
+
+Build(
+  Scaffold(
+    appBar: SushiHeader(),
+    body: ScrollView(label: "Select store", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 720 : 0, maxWidth: isDesktop() ? 720 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.xl, padding: Insets(x: 24, y: 24), children: [
+    Row(gap: Space.md, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [Box(width: 24, height: 1, background: Color.primary), Text(child: "RESTAURANTS", size: FontSize.xs, letterSpacing: 4, color: Color.primary), Box(width: 24, height: 1, background: Color.primary)]),
+    Text(child: "Choose a restaurant", size: FontSize.xxl, letterSpacing: 2, align: TextAlign.center, lineHeight: 1.2),
+    If(condition: location.set, then: Box(onTap: Navigate(to: Route.location), ariaLabel: "Change location", child: Text(child: location.set ? location.label : "Choose where to deliver", color: Color.textMuted, align: TextAlign.center))),
+    SearchField(ariaLabel: "Search stores", placeholder: "Store name or food", onChanged: SearchStores(query: input.value), background: Color.background, border: Border(width: 1, color: Color.border), radius: Radius.sm),
+    If(condition: stores.loading, then: Text(child: "Finding stores...", size: FontSize.sm, color: Color.primary)),
+    ForEach(items: stores.results, as: "shop", child: Box(padding: Space.lg, radius: Radius.sm, border: Border(width: 1, color: Color.border), onTap: ChooseStore(store: shop), ariaLabel: shop.name, child: Column(gap: Space.sm, align: Align.center, children: [
+      Text(child: shop.name, size: FontSize.lg, letterSpacing: 3, align: TextAlign.center),
+      Text(child: shop.city, size: FontSize.sm, color: Color.textMuted, align: TextAlign.center),
+      If(condition: shop.rating, then: Row(gap: Space.xs, mainAxisAlignment: MainAxisAlignment.center, children: [Icon(name: Icons.star, size: Size.sm, color: Color.primary), Text(child: shop.rating, size: FontSize.sm, color: Color.primary)])),
+      Text(child: shop.is_open ? "OPEN" : "CLOSED", size: FontSize.xs, letterSpacing: 4, color: shop.is_open ? Color.primary : Color.textMuted),
+      Text(child: "VIEW THE MENU", size: FontSize.xs, letterSpacing: 3)
+    ])), empty: Column(gap: Space.md, align: Align.center, children: [Text(child: "No restaurant nearby yet.", color: Color.textMuted, align: TextAlign.center), Button(label: "All restaurants", style: ButtonStyle.ghost, onTap: SearchStores(query: ""))]))
+  ])]))
+    ])),
+  )
+)

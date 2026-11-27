@@ -1,0 +1,47 @@
+Page(
+  name: "Product options",
+  route: Route(path: "/stores/$storeId/products/$productId"),
+  seo: Seo(title: "${product.name} | ${store.name}", description: product.description, image: product.image_url, schema: Schema.product(of: product)),
+)
+
+usingServer(
+  product<Product>(src: Tenant.product(id: route.productId)),
+  store<Store>(src: Tenant.store(store: route.storeId)),
+)
+
+usingClient(
+  choices<ProductChoices>(src: Client.choices()),
+)
+
+State(
+  quantity: Number(default: 1),
+)
+
+Build(
+  Scaffold(
+    appBar: BakeryHeader(),
+    body: ScrollView(label: "Product options", child: Column(crossAxisAlignment: isDesktop() ? CrossAxisAlignment.center : CrossAxisAlignment.stretch, padding: Insets(y: 12), children: [
+      Box(minWidth: isDesktop() ? 940 : 0, maxWidth: isDesktop() ? 940 : 100000, child: Column(gap: Space.md, children: [Column(gap: Space.lg, padding: Insets(x: 20, y: 12), children: [
+    Button(label: "← The shop", style: ButtonStyle.ghost, onTap: Navigate(to: Route.menu)),
+    If(condition: product != null, then: Column(gap: Space.lg, children: [
+      Image(src: product.image_url, alt: product.name, aspectRatio: 1, radius: Radius.none),
+      Text(child: "FROM THE OVEN", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted),
+      Text(child: product.name, size: FontSize.xxl, fontFamily: "Georgia", lineHeight: 1.05),
+      Text(child: formatMoney(product.display_price_cents), fontFamily: "Georgia", fontStyle: FontStyle.italic, size: FontSize.lg, color: Color.primary),
+      Text(child: product.description, fontFamily: "Georgia", color: Color.textMuted, lineHeight: 1.5),
+      Divider(),
+      If(condition: choices.groups.length > 0, then: Text(child: "YOUR SELECTION", size: FontSize.xs, weight: FontWeight.bold, letterSpacing: 3, color: Color.textMuted)),
+      ForEach(items: choices.groups, as: "group", child: Column(gap: Space.xs, children: [
+        Row(gap: Space.md, children: [Expanded(child: Text(child: group.depth > 0 ? "— ${group.label}" : group.label, fontFamily: "Georgia", size: FontSize.lg)), Text(child: group.single ? "Choose one" : "Up to ${group.max}", size: FontSize.xs, fontStyle: FontStyle.italic, color: Color.textMuted)]),
+        ForEach(items: group.choices, as: "choice", child: Box(padding: Insets(y: 6), onTap: ToggleOption(group: group.id, choice: choice.id), ariaLabel: choice.label, child: Row(gap: Space.md, children: [Text(child: choice.selected ? "●" : "○", fontFamily: "Georgia", color: Color.primary), Expanded(child: Text(child: choice.label, fontFamily: "Georgia", color: choice.disabled ? Color.textMuted : Color.text)), Text(child: choice.price_cents > 0 ? "+ ${formatMoney(choice.price_cents)}" : "Included", fontStyle: FontStyle.italic, fontFamily: "Georgia", color: Color.textMuted)]))),
+        Divider()
+      ])),
+      TextField(state: "quantity", label: "Quantity", type: InputType.number, min: 1, max: 99, background: Color.background, border: Border(width: 1, color: Color.text), radius: Radius.none),
+      Divider(),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(child: "Total", fontFamily: "Georgia", weight: FontWeight.bold), Text(child: formatMoney((product.display_price_cents + choices.addon_price_cents) * state.quantity), fontFamily: "Georgia", weight: FontWeight.bold)]),
+      Button(label: "ADD TO BASKET", fullWidth: true, disabled: !product.is_available, onTap: AddConfiguredProduct(quantity: state.quantity))
+    ]), else: Text(child: "Choose from the shop.", fontFamily: "Georgia", fontStyle: FontStyle.italic))
+  ])]))
+    ])),
+  )
+)
