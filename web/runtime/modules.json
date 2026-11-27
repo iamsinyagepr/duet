@@ -4,7 +4,7 @@
   "src/studio/functions.ts": "0edc36bada3e7c7bfae93b54af30a8a8c12f2acd3dadf28a0629fc25be74772b",
   "src/studio/markdown.ts": "5a9ca06f11de776ebc6d8f2f194b8b1f589c03bc088d7bce10ff3a2b5d85ab89",
   "src/studio/messages.ts": "29a7063f1ecd6322582ada2edcc0d29e1670fac6bfe8b8c037a25c723aeca767",
-  "src/studio/runtime.tsx": "0b02af16505c6cb17eba509b323685bc2912c6e0a40498dab41e92011f6c6131",
+  "src/studio/runtime.tsx": "269a2e596a233f242dd26d9e68f7647f811d37f18c08c97ed1c73acef70f2983",
   "src/studio/storefront.ts": "aea299b4601c033470fd2de611a0e47f5517b423ce0799e90337af5cd6c6ac0a",
   "src/studio/visitor.ts": "e9eeb9f23d6a93392a161b84f9187856415ac8e4d406495a3f1c5fde1fe5d3fe",
   "src/studio/widgets.tsx": "917826d32703af2b269871e7b5afd6c7f1e04c26f90d191bda665609ae355b21",
@@ -1291,7 +1291,7 @@
    "names": [
     "useSavedState"
    ],
-   "code": "// ------------------------------------------------------------------ values\n\n/**\n * A page's or component's state with its saved ones (saved: true) kept in the\n * browser between visits: read once it's on screen (the server has none),\n * written on each change after that.\n */\nexport function useSavedState(owner: string, names: string[], initial: () => Record<string, unknown>) {\n  const [state, setState] = useState<Record<string, unknown>>(initial);\n  const first = useRef(true);\n  const key = (name: string) => \"flux.state.\" + owner + \".\" + name;\n  useEffect(() => {\n    const kept: Record<string, unknown> = {};\n    try {\n      for (const name of names) {\n        const text = window.localStorage.getItem(key(name));\n        if (text != null) kept[name] = JSON.parse(text);\n      }\n    } catch {\n      // Unreadable: it starts from its defaults.\n    }\n    if (Object.keys(kept).length) setState((current) => ({ ...current, ...kept }));\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, []);\n  useEffect(() => {\n    if (first.current) {\n      first.current = false;\n      return;\n    }\n    try {\n      for (const name of names) window.localStorage.setItem(key(name), JSON.stringify(state[name] ?? null));\n    } catch {\n      // Not kept this time (storage full or blocked).\n    }\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, [state]);\n  return [state, setState] as const;\n}",
+   "code": "// ------------------------------------------------------------------ values\n\n/**\n * A page's or component's state with its saved ones (saved: true) kept in the\n * browser between visits: read once it's on screen (the server has none),\n * written on each change after that.\n */\nexport function useSavedState(owner: string, names: string[], initial: () => Record<string, unknown>) {\n  const [state, setState] = useState<Record<string, unknown>>(initial);\n  const first = useRef(true);\n  const key = (name: string) => \"duet.state.\" + owner + \".\" + name;\n  useEffect(() => {\n    const kept: Record<string, unknown> = {};\n    try {\n      for (const name of names) {\n        const text = window.localStorage.getItem(key(name));\n        if (text != null) kept[name] = JSON.parse(text);\n      }\n    } catch {\n      // Unreadable: it starts from its defaults.\n    }\n    if (Object.keys(kept).length) setState((current) => ({ ...current, ...kept }));\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, []);\n  useEffect(() => {\n    if (first.current) {\n      first.current = false;\n      return;\n    }\n    try {\n      for (const name of names) window.localStorage.setItem(key(name), JSON.stringify(state[name] ?? null));\n    } catch {\n      // Not kept this time (storage full or blocked).\n    }\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, [state]);\n  return [state, setState] as const;\n}",
    "dependencies": [
     "runtime:key",
     "runtime:text"
@@ -1366,7 +1366,7 @@
    "names": [
     "adoptLanguage"
    ],
-   "code": "/** After the first render: the language kept from SetLanguage, else the browser's, if the project has messages in it. */\nfunction adoptLanguage() {\n  let kept: string | null = null;\n  try {\n    kept = window.localStorage.getItem(\"flux.language\");\n  } catch {\n    kept = null;\n  }\n  const next = kept && settings.messages?.[kept] ? kept : startLanguage(settings.messages, navigator.languages ?? [], ownLanguage());\n  if (next !== languageNow()) setLanguage(next, false);\n}",
+   "code": "/** After the first render: the language kept from SetLanguage, else the browser's, if the project has messages in it. */\nfunction adoptLanguage() {\n  let kept: string | null = null;\n  try {\n    kept = window.localStorage.getItem(\"duet.language\");\n  } catch {\n    kept = null;\n  }\n  const next = kept && settings.messages?.[kept] ? kept : startLanguage(settings.messages, navigator.languages ?? [], ownLanguage());\n  if (next !== languageNow()) setLanguage(next, false);\n}",
    "dependencies": [
     "messages:startLanguage",
     "runtime:languageNow",
@@ -1406,7 +1406,7 @@
    "names": [
     "setLanguage"
    ],
-   "code": "/** SetLanguage: the site in another language, kept in the browser. */\nexport function setLanguage(next: string, keep = true) {\n  language = next;\n  if (keep) {\n    try {\n      window.localStorage.setItem(\"flux.language\", next);\n    } catch {\n      // Not kept this time.\n    }\n  }\n  if (typeof document !== \"undefined\") document.documentElement.lang = next;\n  languageListeners.forEach((listener) => listener());\n}",
+   "code": "/** SetLanguage: the site in another language, kept in the browser. */\nexport function setLanguage(next: string, keep = true) {\n  language = next;\n  if (keep) {\n    try {\n      window.localStorage.setItem(\"duet.language\", next);\n    } catch {\n      // Not kept this time.\n    }\n  }\n  if (typeof document !== \"undefined\") document.documentElement.lang = next;\n  languageListeners.forEach((listener) => listener());\n}",
    "dependencies": [
     "runtime:language",
     "runtime:languageListeners"

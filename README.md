@@ -51,9 +51,6 @@ got here and what's next.
 Duet was called Flux until 0.2 (`@upskale/flux`, `flux.json`, `.flx`). A
 Flux project still checks and builds as it is; `duet migrate` renames its
 files (`.flx` → `.duet`, `flux.json` → `duet.json`, `.flux/` → `.duet/`).
-The keys an app or a site keeps on a visitor's device (`flux.session`,
-`flux.state.*`, `flux.language` and the `flux_session` cookie) keep their
-names, so nobody is signed out by an update.
 
 ## Developing
 

@@ -1737,7 +1737,7 @@ class StudioAccount extends ChangeNotifier {
   bool working = false;
   String? error;
 
-  static const _key = 'flux.session';
+  static const _key = 'duet.session';
   static const _storage = FlutterSecureStorage();
 
   bool get signedIn => token != null && user != null;
@@ -2306,7 +2306,7 @@ String studioDefaultLanguage = 'en';
 /// else the project's; SetLanguage changes it and keeps it on the device.
 final studioLanguage = ValueNotifier<String>('en');
 
-const _studioLanguageKey = 'flux.language';
+const _studioLanguageKey = 'duet.language';
 
 /// The language to start in: one the device asks for (en-ZA asks for en
 /// too) that the project has messages in, else the project's own. A choice
@@ -2371,7 +2371,7 @@ Future<Map<String, dynamic>> studioLoadState(String owner, List<String> names) a
   final values = <String, dynamic>{};
   for (final name in names) {
     try {
-      final text = await _studioStateStorage.read(key: 'flux.state.' + owner + '.' + name);
+      final text = await _studioStateStorage.read(key: 'duet.state.' + owner + '.' + name);
       if (text != null) values[name] = jsonDecode(text);
     } catch (_) {
       // Unreadable: it starts from its default.
@@ -2383,7 +2383,7 @@ Future<Map<String, dynamic>> studioLoadState(String owner, List<String> names) a
 /// Its saved states written as they are now.
 void studioSaveState(String owner, List<String> names, Map<String, dynamic> state) {
   for (final name in names) {
-    unawaited(_studioWriteState('flux.state.' + owner + '.' + name, jsonEncode(state[name])));
+    unawaited(_studioWriteState('duet.state.' + owner + '.' + name, jsonEncode(state[name])));
   }
 }
 

@@ -5,7 +5,7 @@ import "encoding/json"
 // Account is a project's own sign-in (duet.json's providers.auth), in place
 // of the shop's: SignIn, SignUp and SignOut go to its API, through this
 // website's server, which keeps the token in an HttpOnly cookie
-// (flux_session) the page's code never sees.
+// (duet_session) the page's code never sees.
 type Account struct {
 	// SignIn is where an email and password are posted; SignUp where an
 	// account is made (optional).
@@ -37,7 +37,7 @@ export const ACCOUNT: {
 } = ` + string(raw) + `;
 
 /** The cookie the visitor's token is kept in: HttpOnly, so no page code reads it. */
-export const SESSION_COOKIE = "flux_session";
+export const SESSION_COOKIE = "duet_session";
 `
 }
 

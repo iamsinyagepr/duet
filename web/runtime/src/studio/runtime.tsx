@@ -180,7 +180,7 @@ export function adoptRouter(next: AppRouter) {
 export function useSavedState(owner: string, names: string[], initial: () => Record<string, unknown>) {
   const [state, setState] = useState<Record<string, unknown>>(initial);
   const first = useRef(true);
-  const key = (name: string) => "flux.state." + owner + "." + name;
+  const key = (name: string) => "duet.state." + owner + "." + name;
   useEffect(() => {
     const kept: Record<string, unknown> = {};
     try {
@@ -221,7 +221,7 @@ const languageNow = () => language ?? ownLanguage();
 function adoptLanguage() {
   let kept: string | null = null;
   try {
-    kept = window.localStorage.getItem("flux.language");
+    kept = window.localStorage.getItem("duet.language");
   } catch {
     kept = null;
   }
@@ -239,7 +239,7 @@ export function setLanguage(next: string, keep = true) {
   language = next;
   if (keep) {
     try {
-      window.localStorage.setItem("flux.language", next);
+      window.localStorage.setItem("duet.language", next);
     } catch {
       // Not kept this time.
     }
