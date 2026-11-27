@@ -31,7 +31,7 @@ Usage:
   duet fmt [--check] [files]                    lay every .duet out one way (--check: only say which aren't)
   duet build [--target web|flutter] [--out dir] compile the project
   duet dev [--port 5173]                        build the website and serve it, rebuilding as you edit
-  duet migrate [dir | file.upskale.json]        .cdsl → .duet, or a Studio project into a folder
+  duet migrate [dir | file.upskale.json]        .flx, .cdsl and flux.json → Duet's names, or a Studio project into a folder
   duet lsp                                      the language server, over stdio (for editors)
   duet version                                  the CLI's and the compiler's versions
 
