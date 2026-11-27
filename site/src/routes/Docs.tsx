@@ -5,12 +5,12 @@ import { GITHUB } from "../pages";
 function Intro() {
   return (
     <>
-      <h1>Flux</h1>
+      <h1>Duet</h1>
       <p className="intro">
-        Flux is a small language for interfaces. You write pages and components in <code>.flx</code> files, and the{" "}
-        <code>flux</code> CLI checks them and compiles them to a React website, a Flutter app, or both.
+        Duet is a small language for interfaces. You write pages and components in <code>.duet</code> files, and the{" "}
+        <code>duet</code> CLI checks them and compiles them to a React website, a Flutter app, or both.
       </p>
-      <Code title="pages/home.flx">{`
+      <Code title="pages/home.duet">{`
 Page(name: "Home", route: Route(path: "/"), seo: Seo(title: "Hello"))
 
 State(
@@ -19,7 +19,7 @@ State(
 
 Build(
   Column(gap: Space.md, padding: Insets(x: 24, y: 48), children: [
-    Text(child: "Hello from Flux", size: FontSize.display, weight: FontWeight.bold),
+    Text(child: "Hello from Duet", size: FontSize.display, weight: FontWeight.bold),
     Button(label: "Clicked \${state.count} times", onTap: SetState(state: "count", value: state.count + 1)),
   ])
 )`}</Code>
@@ -38,18 +38,18 @@ Build(
       </ul>
       <h2>What it isn't</h2>
       <p>
-        Flux isn't a general-purpose language. A page declares what it shows, the data it reads and what a tap does. There are no
+        Duet isn't a general-purpose language. A page declares what it shows, the data it reads and what a tap does. There are no
         loops to write, no classes and no imports: <code>ForEach</code>, <code>If</code> and the built-in actions cover a screen,
         and anything beyond that belongs in the API the page reads.
       </p>
       <h2>A project</h2>
       <Code lang="tree">{`
 my-app/
-  flux.json              the project's settings
-  pages/home.flx         a page: its file name is its id
-  pages/about.flx
-  components/Header.flx  a component of the project's own
-  shell.flx              what every page is drawn inside (optional)`}</Code>
+  duet.json              the project's settings
+  pages/home.duet         a page: its file name is its id
+  pages/about.duet
+  components/Header.duet  a component of the project's own
+  shell.duet              what every page is drawn inside (optional)`}</Code>
       <p>
         Next: <a href="/docs/getting-started">install the CLI and start one</a>.
       </p>
@@ -63,7 +63,7 @@ function GettingStarted() {
       <h1>Getting started</h1>
       <p className="intro">You need Node.js 18 or later. The CLI is a native binary, and npm picks the one for your machine.</p>
       <h2>Start a project</h2>
-      <Code lang="sh">{`$ npm create @upskale/flux@latest my-app`}</Code>
+      <Code lang="sh">{`$ npm create @upskale/duet@latest my-app`}</Code>
       <p>It asks which template to start from:</p>
       <table>
         <thead>
@@ -96,16 +96,16 @@ function GettingStarted() {
       <h2>Run it</h2>
       <Code lang="sh">{`$ cd my-app
 $ npm install
-$ npx flux dev`}</Code>
+$ npx duet dev`}</Code>
       <p>
-        <code>flux dev</code> builds the website into <code>.flux/web</code>, installs its packages the first time, and serves it
-        at <code>http://localhost:5173</code>. Save a <code>.flx</code> file and only the files it changed are rewritten, so the
+        <code>duet dev</code> builds the website into <code>.duet/web</code>, installs its packages the first time, and serves it
+        at <code>http://localhost:5173</code>. Save a <code>.duet</code> file and only the files it changed are rewritten, so the
         page updates in place. With an error in a file, the page keeps its last good build and the error is printed with its
         line and column.
       </p>
       <h2>Edit it on the page</h2>
       <p>
-        <code>flux dev</code> puts an editor over the site it serves. Its one control is the round button with the Upskale mark
+        <code>duet dev</code> puts an editor over the site it serves. Its one control is the round button with the Upskale mark
         at the bottom left. Its menu turns editing on and off (<kbd>E</kbd>), opens the page tree (<kbd>T</kbd>), opens the
         theme and settings, and adds data lists.
       </p>
@@ -149,7 +149,7 @@ $ npx flux dev`}</Code>
         </li>
         <li>
           <strong>Theme and settings</strong> opens the theme: colours (light and dark), sizes, icons, page transitions, and the
-          project's name and description, saved into <code>flux.json</code>;
+          project's name and description, saved into <code>duet.json</code>;
         </li>
         <li>
           <strong>Add a data list</strong> puts a list of the business's products, categories, orders or stores on the page, after
@@ -176,29 +176,29 @@ $ npx flux dev`}</Code>
         </li>
       </ul>
       <p>
-        Saved changes are written to the <code>.flx</code> files, and the page updates as soon as it's rebuilt, so your code
+        Saved changes are written to the <code>.duet</code> files, and the page updates as soon as it's rebuilt, so your code
         editor shows them too. While a file has an error, the page keeps its last version that built, a banner says where the
         error is, and editing waits until it's fixed. A file that changed on disk after you started an edit is never
         overwritten: the editor reloads it and asks you to make the change again. Images you add go into{" "}
-        <code>public/uploads</code>. These are the same editors as Upskale Studio's. <code>flux dev --no-editor</code> serves
+        <code>public/uploads</code>. These are the same editors as Upskale Studio's. <code>duet dev --no-editor</code> serves
         the site without them.
       </p>
       <h2>Check it</h2>
-      <Code lang="sh">{`$ npx flux check
-pages/home.flx:11:43: error: Unknown token: FontSize.huge
+      <Code lang="sh">{`$ npx duet check
+pages/home.duet:11:43: error: Unknown token: FontSize.huge
 1 error in 3 files`}</Code>
       <p>
-        <code>flux check</code> exits with status 1 when there are errors, so it can gate a pull request.
+        <code>duet check</code> exits with status 1 when there are errors, so it can gate a pull request.
       </p>
       <h2>Build it</h2>
-      <Code lang="sh">{`$ npx flux build --target web       # dist/web: a Node server
-$ npx flux build --target flutter   # dist/flutter: a Flutter project`}</Code>
+      <Code lang="sh">{`$ npx duet build --target web       # dist/web: a Node server
+$ npx duet build --target flutter   # dist/flutter: a Flutter project`}</Code>
       <h2>Without npm</h2>
       <p>
         Download the binary for your platform from the <a href={GITHUB + "/releases"}>releases</a> and put it on your PATH, or with
         Go:
       </p>
-      <Code lang="sh">{`$ go install github.com/iamsinyagepr/flux/cmd/flux@latest`}</Code>
+      <Code lang="sh">{`$ go install github.com/iamsinyagepr/duet/cmd/duet@latest`}</Code>
     </>
   );
 }
@@ -208,10 +208,10 @@ function Language() {
     <>
       <h1>Files and blocks</h1>
       <p className="intro">
-        A <code>.flx</code> file is a header, then the blocks it needs, in this order, with no commas between them. A page starts
+        A <code>.duet</code> file is a header, then the blocks it needs, in this order, with no commas between them. A page starts
         with <code>Page(...)</code> and a component with <code>Component(...)</code>.
       </p>
-      <Code title="pages/dish.flx">{`
+      <Code title="pages/dish.duet">{`
 Page(name: "Dish", route: Route(path: "/dishes/$dish"), seo: Seo(title: "\${dish.name}"))
 
 usingServer(
@@ -336,19 +336,19 @@ Let(
       </p>
       <h2>Across the project</h2>
       <p>
-        <code>lib.flx</code>, beside <code>pages/</code>, is a <code>Let(...)</code> block every page and component can read: the
+        <code>lib.duet</code>, beside <code>pages/</code>, is a <code>Let(...)</code> block every page and component can read: the
         project's own values and functions. A component with an <code>Outlet()</code> is a layout: placed with{" "}
         <code>child:</code>, it draws that content there. A page at <code>Route(path: "*")</code> opens for any address no other
         page has, and <code>Redirect(to:, when:)</code> lets a page send a visitor elsewhere.
       </p>
       <Code>{`
-// lib.flx
+// lib.duet
 Let(
   vat: 0.15,
   withVat: cents => cents * (1 + vat),
 )
 
-// pages/account.flx
+// pages/account.duet
 Build(CafeLayout(child: Column(children: [
   Redirect(to: "/sign-in", when: !session.signed_in),
   Text(child: formatMoney(withVat(1200))),
@@ -358,7 +358,7 @@ Build(CafeLayout(child: Column(children: [
         <code>messages/&lt;language&gt;.json</code> say what <code>t("key")</code> shows in each language, with{" "}
         <code>{"{name}"}</code> placeholders and <code>zero</code>/<code>one</code>/<code>other</code> plural forms by{" "}
         <code>count</code>. A visitor sees their own language when there are messages in it; <code>SetLanguage(language:)</code>{" "}
-        switches it, and <code>flux check</code> says which keys have no message.
+        switches it, and <code>duet check</code> says which keys have no message.
       </p>
       <Code>{`Text(child: t("cart.items", { count: count(cart.items) }))`}</Code>
       <h2>Syntax</h2>
@@ -501,7 +501,7 @@ function Routes() {
         </li>
       </ul>
       <p>
-        A page's id is its file name: <code>pages/stores.flx</code> is <code>stores</code>. Without a route, a page is at{" "}
+        A page's id is its file name: <code>pages/stores.duet</code> is <code>stores</code>. Without a route, a page is at{" "}
         <code>/&lt;id&gt;</code>, and <code>home</code> is at <code>/</code>.
       </p>
       <h2>SEO</h2>
@@ -523,7 +523,7 @@ function Routes() {
         </li>
         <li>
           The website has a <code>sitemap.xml</code> once it knows its address: <code>"site": {"{"} "url": "https://…" {"}"}</code>{" "}
-          in <code>flux.json</code>. Without one it has only a <code>robots.txt</code>.
+          in <code>duet.json</code>. Without one it has only a <code>robots.txt</code>.
         </li>
       </ul>
     </>
@@ -535,10 +535,10 @@ function Components() {
     <>
       <h1>Components</h1>
       <p className="intro">
-        A component is a piece of interface a project uses on several pages. It lives in <code>components/&lt;Name&gt;.flx</code>{" "}
+        A component is a piece of interface a project uses on several pages. It lives in <code>components/&lt;Name&gt;.duet</code>{" "}
         and is placed by its name, like any widget: <code>DishCard(product: dish)</code>.
       </p>
-      <Code title="components/DishCard.flx">{`
+      <Code title="components/DishCard.duet">{`
 Component(id: "acme/dish-card", name: "DishCard", kind: Kind.section, description: "A dish, passed in.")
 
 Options(
@@ -698,22 +698,22 @@ State(theme: String(default: "light", saved: true))`}</Code>
 
 function Cli() {
   const rows: [string, ReactNode][] = [
-    ["flux new <name> [--template site|app|store|<slug>]", "Starts a project from a built-in starter or one of 25 Upskale Studio storefront templates. npm create @upskale/flux runs this."],
-    ["flux check", "Parses and checks every .flx file in the project and prints file:line:col: severity: message. Exits 1 on errors."],
-    ["flux test", "Runs tests/*.flx: each a Tests(name: Expect(value: …, equals: …, given: { … })) worked out with lib.flx in scope; given adds names (state, data). Expect(draws: Frame(title: \"Menu\"), shows: [\"TOP Menu\"], hides: …) draws a widget or component and checks the words it shows. Prints each check, exits 1 if any fails."],
-    ["flux fmt", "Lays every .flx file out one way: a group on one line when it fits in 100 columns, else an entry per line; comments kept. --check only lists the files that would change (exit 1 if any), for CI. It never writes a file whose meaning would change."],
-    ["flux build [--target web|flutter] [--out dir]", "Compiles the project. The default target is web for a project with pages, flutter for a single main.flx."],
-    ["flux dev [--port 5173] [--no-editor]", "Builds the website into .flux/web, installs its packages, serves it with the editor over it (press E on the page), and rebuilds as you save. In the editor, C opens the code (Studio's code editor, with completion and checks) and K opens Claude: your own Claude Code, run in the project's folder, with flux check after each of its edits."],
-    ["flux migrate [dir]", "Renames .cdsl files to .flx."],
-    ["flux migrate <file>.upskale.json", "Lays out a project exported from Upskale Studio as a Flux project."],
-    ["flux lsp", "The language server, over stdio, for editors."],
-    ["flux version", "The CLI's version, and the compiler's."],
+    ["duet new <name> [--template site|app|store|<slug>]", "Starts a project from a built-in starter or one of 25 Upskale Studio storefront templates. npm create @upskale/duet runs this."],
+    ["duet check", "Parses and checks every .duet file in the project and prints file:line:col: severity: message. Exits 1 on errors."],
+    ["duet test", "Runs tests/*.duet: each a Tests(name: Expect(value: …, equals: …, given: { … })) worked out with lib.duet in scope; given adds names (state, data). Expect(draws: Frame(title: \"Menu\"), shows: [\"TOP Menu\"], hides: …) draws a widget or component and checks the words it shows. Prints each check, exits 1 if any fails."],
+    ["duet fmt", "Lays every .duet file out one way: a group on one line when it fits in 100 columns, else an entry per line; comments kept. --check only lists the files that would change (exit 1 if any), for CI. It never writes a file whose meaning would change."],
+    ["duet build [--target web|flutter] [--out dir]", "Compiles the project. The default target is web for a project with pages, flutter for a single main.duet."],
+    ["duet dev [--port 5173] [--no-editor]", "Builds the website into .duet/web, installs its packages, serves it with the editor over it (press E on the page), and rebuilds as you save. In the editor, C opens the code (Studio's code editor, with completion and checks) and K opens Claude: your own Claude Code, run in the project's folder, with duet check after each of its edits."],
+    ["duet migrate [dir]", "Renames .cdsl files to .duet."],
+    ["duet migrate <file>.upskale.json", "Lays out a project exported from Upskale Studio as a Duet project."],
+    ["duet lsp", "The language server, over stdio, for editors."],
+    ["duet version", "The CLI's version, and the compiler's."],
   ];
   return (
     <>
       <h1>The CLI</h1>
       <p className="intro">
-        Every command finds its project by walking up from the current folder to the nearest <code>flux.json</code>.
+        Every command finds its project by walking up from the current folder to the nearest <code>duet.json</code>.
       </p>
       <table>
         <thead>
@@ -735,11 +735,11 @@ function Cli() {
       </table>
       <p>
         Browse the <a href="/templates">storefront template gallery</a>. For example,{" "}
-        <code>flux new my-bakery --template maison-crumb</code> creates the Maison Crumb project. Storefront
-        templates start on sample data; set <code>providers.upskale.api</code> in <code>flux.json</code> to connect a
+        <code>duet new my-bakery --template maison-crumb</code> creates the Maison Crumb project. Storefront
+        templates start on sample data; set <code>providers.upskale.api</code> in <code>duet.json</code> to connect a
         business.
       </p>
-      <h2>flux.json</h2>
+      <h2>duet.json</h2>
       <Code lang="json">{`
 {
   "name": "my-shop",
@@ -776,7 +776,7 @@ function Cli() {
         </tbody>
       </table>
       <h2>In CI</h2>
-      <Code lang="sh">{`$ npx flux fmt --check && npx flux check && npx flux test && npx flux build --target web`}</Code>
+      <Code lang="sh">{`$ npx duet fmt --check && npx duet check && npx duet test && npx duet build --target web`}</Code>
     </>
   );
 }
@@ -787,9 +787,9 @@ function Targets() {
       <h1>Targets</h1>
       <h2>web</h2>
       <p>
-        <code>flux build --target web</code> writes a <a href="https://tanstack.com/start">TanStack Start</a> project in{" "}
+        <code>duet build --target web</code> writes a <a href="https://tanstack.com/start">TanStack Start</a> project in{" "}
         <code>dist/web</code>: one route per page, server-rendered, with each page's head, a <code>robots.txt</code>, and a{" "}
-        <code>sitemap.xml</code> when <code>flux.json</code> gives the site's <code>url</code>. Only the
+        <code>sitemap.xml</code> when <code>duet.json</code> gives the site's <code>url</code>. Only the
         widgets and packages the pages use are included.
       </p>
       <Code lang="sh">{`$ cd dist/web
@@ -798,7 +798,7 @@ $ npm run build     # one self-contained server bundle
 $ npm start         # node server.mjs`}</Code>
       <h2>flutter</h2>
       <p>
-        <code>flux build --target flutter</code> writes a Flutter project in <code>dist/flutter</code>: a <code>pubspec.yaml</code>,
+        <code>duet build --target flutter</code> writes a Flutter project in <code>dist/flutter</code>: a <code>pubspec.yaml</code>,
         the pages and components as Dart, and the runtime they share.
       </p>
       <Code lang="sh">{`$ cd dist/flutter
@@ -806,7 +806,7 @@ $ flutter create .   # adds the platform folders, once
 $ flutter run`}</Code>
       <div className="note">
         <p>
-          The output is regenerated on every build, so edit the <code>.flx</code> files, not the output. <code>flux build</code>{" "}
+          The output is regenerated on every build, so edit the <code>.duet</code> files, not the output. <code>duet build</code>{" "}
           only ever clears a folder it made itself.
         </p>
       </div>
@@ -819,7 +819,7 @@ function Providers() {
     <>
       <h1>Providers</h1>
       <p className="intro">
-        Core Flux reads any API through <code>Http(...)</code>. A provider adds named sources with known types, which the checker
+        Core Duet reads any API through <code>Http(...)</code>. A provider adds named sources with known types, which the checker
         holds pages to.
       </p>
       <h2>Upskale</h2>
@@ -932,13 +932,13 @@ function Editors() {
       <h1>Editor support</h1>
       <h2>VS Code</h2>
       <p>
-        Install <strong>Flux</strong> (<code>upskale.flux</code>) from the Visual Studio Marketplace, or from Open VSX for VSCodium
+        Install <strong>Duet</strong> (<code>upskale.duet</code>) from the Visual Studio Marketplace, or from Open VSX for VSCodium
         and Cursor. It brings:
       </p>
       <ul>
         <li>highlighting for blocks, widgets, parameters, typed data, tokens and interpolation;</li>
         <li>
-          the checker's diagnostics as you type, across the project, the same ones <code>flux check</code> gives;
+          the checker's diagnostics as you type, across the project, the same ones <code>duet check</code> gives;
         </li>
         <li>completion of widgets, actions, functions, a call's parameters (required ones first) and a token family's values;</li>
         <li>hover with a widget's parameters and their types;</li>
@@ -947,21 +947,21 @@ function Editors() {
           <code>foreach</code>), and commands to check, build, run the dev server and migrate;
         </li>
         <li>
-          validation of <code>flux.json</code>.
+          validation of <code>duet.json</code>.
         </li>
       </ul>
       <p>
-        The extension ships with <code>flux</code> inside. In a project that installed <code>@upskale/flux</code>, it uses that
-        copy instead, so the editor and the build always agree. The <code>flux.path</code> setting overrides both.
+        The extension ships with <code>duet</code> inside. In a project that installed <code>@upskale/duet</code>, it uses that
+        copy instead, so the editor and the build always agree. The <code>duet.path</code> setting overrides both.
       </p>
       <h2>Any other editor</h2>
       <p>
-        <code>flux lsp</code> is a Language Server Protocol server over stdio. Point your editor's LSP client at it for files
-        ending in <code>.flx</code>. In Neovim:
+        <code>duet lsp</code> is a Language Server Protocol server over stdio. Point your editor's LSP client at it for files
+        ending in <code>.duet</code>. In Neovim:
       </p>
       <Code lang="lua">{`
-vim.filetype.add({ extension = { flx = "flux" } })
-vim.lsp.start({ name = "flux", cmd = { "flux", "lsp" }, root_dir = vim.fs.root(0, { "flux.json" }) })`}</Code>
+vim.filetype.add({ extension = { duet = "duet" } })
+vim.lsp.start({ name = "duet", cmd = { "duet", "lsp" }, root_dir = vim.fs.root(0, { "duet.json" }) })`}</Code>
     </>
   );
 }
@@ -971,23 +971,23 @@ function Migrating() {
     <>
       <h1>Migrating from CDSL</h1>
       <p className="intro">
-        Flux was CDSL, the language Upskale Studio projects were written in. The language is the same; the name and the file
+        Duet was CDSL, the language Upskale Studio projects were written in. The language is the same; the name and the file
         extension changed.
       </p>
-      <h2>.flx files</h2>
-      <Code lang="sh">{`$ flux migrate
-pages/home.cdsl → pages/home.flx
-components/Header.cdsl → components/Header.flx`}</Code>
+      <h2>.duet files</h2>
+      <Code lang="sh">{`$ duet migrate
+pages/home.cdsl → pages/home.duet
+components/Header.cdsl → components/Header.duet`}</Code>
       <h2>A Studio project</h2>
       <p>
         In Studio, download the project (it saves as <code>&lt;name&gt;.upskale.json</code>), then:
       </p>
-      <Code lang="sh">{`$ flux migrate my-shop.upskale.json
+      <Code lang="sh">{`$ duet migrate my-shop.upskale.json
 $ cd my-shop
-$ flux check`}</Code>
+$ duet check`}</Code>
       <p>
-        Its pages, components and shell become files, and its theme, transitions and store go into <code>flux.json</code>. A
-        project converted to Dart in Studio has no Flux sources left, and can't be migrated.
+        Its pages, components and shell become files, and its theme, transitions and store go into <code>duet.json</code>. A
+        project converted to Dart in Studio has no Duet sources left, and can't be migrated.
       </p>
     </>
   );
@@ -998,11 +998,11 @@ function Contributing() {
     <>
       <h1>Contributing</h1>
       <p className="intro">
-        Flux is MIT licensed and developed in the open at <a href={GITHUB}>{GITHUB.replace("https://", "")}</a>.
+        Duet is MIT licensed and developed in the open at <a href={GITHUB}>{GITHUB.replace("https://", "")}</a>.
       </p>
       <h2>The repository</h2>
       <Code lang="tree">{`
-cmd/flux/         the CLI
+cmd/duet/         the CLI
 cdsl/             lexer, parser and checker
 registry/         the widgets, functions and tokens the checker knows
 pagedata/         a page's route, data and SEO

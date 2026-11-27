@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
+	"github.com/iamsinyagepr/duet/cdsl"
 )
 
 // Request actions: what a site's pages and components send to an API. A

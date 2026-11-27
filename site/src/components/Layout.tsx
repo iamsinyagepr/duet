@@ -30,7 +30,7 @@ function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("system");
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("flux-theme");
+      const saved = localStorage.getItem("duet-theme");
       if (saved === "light" || saved === "dark") setTheme(saved);
     } catch {
       /* storage off: the system's theme */
@@ -43,8 +43,8 @@ function ThemeToggle() {
     if (value === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = value;
     try {
-      if (value === "system") localStorage.removeItem("flux-theme");
-      else localStorage.setItem("flux-theme", value);
+      if (value === "system") localStorage.removeItem("duet-theme");
+      else localStorage.setItem("duet-theme", value);
     } catch {
       /* not remembered */
     }
@@ -259,9 +259,9 @@ export function Layout({ page, children }: { page: Page; children: ReactNode }) 
       </a>
       <header className="top">
         <div className="wrap">
-          <a className="brand" href="/" aria-label="Flux home">
+          <a className="brand" href="/" aria-label="Duet home">
             <Mark />
-            Flux
+            Duet
           </a>
           <nav className="nav" aria-label="Site">
             <QuickSearch />
@@ -285,7 +285,7 @@ export function Layout({ page, children }: { page: Page; children: ReactNode }) 
       <main id="main">{children}</main>
       <footer className="foot">
         <div className="wrap">
-          <span>Flux is open source, under the MIT license. Made by Upskale Labs.</span>
+          <span>Duet is open source, under the MIT license. Made by Upskale Labs.</span>
           <nav aria-label="Footer">
             <a href="/docs">Docs</a>
             <a href="/templates">Templates</a>

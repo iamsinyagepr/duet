@@ -1716,7 +1716,7 @@ void _studioAuthenticate(Storefront storefront, bool signUp, Map<String, dynamic
       onError: (Object failure) => auth.set(storefront, false, studioErrorText(failure)));
 }
 
-/// A project's own sign-in (flux.json's providers.auth), in place of the
+/// A project's own sign-in (duet.json's providers.auth), in place of the
 /// shop's: SignIn, SignUp and SignOut go to its API; signedIn, signingIn,
 /// authError and me read from here; an import with auth: true is sent with
 /// its token. The token is kept in secure storage, so it lasts.
@@ -1991,8 +1991,8 @@ String studioRoute(dynamic route) {
     'location': '/select-location', 'stores': '/select-store'}[route] ?? studioText(route);
 }
 
-// Flux's functions over text, numbers, lists and dates, as Studio's preview
-// (fluxFunctions.ts) and the website (functions.ts) run them. Dates are ISO
+// Duet's functions over text, numbers, lists and dates, as Studio's preview
+// (duetFunctions.ts) and the website (functions.ts) run them. Dates are ISO
 // text: '2026-11-22' (a day, at local midnight) or '2026-11-22T09:30:00Z'.
 const studioLibraryFunctions = {
   'replace', 'split', 'trim', 'startsWith', 'endsWith', 'padStart',
@@ -2280,12 +2280,12 @@ dynamic studioFunction(BuildContext context, Map<String, dynamic> bindings, Stri
         return words.every(haystack.contains);
       }).take(200).toList();
   }
-  throw UnsupportedError('Unknown Flux function: $name');
+  throw UnsupportedError('Unknown Duet function: $name');
 }
 
 String studioText(dynamic value) => value?.toString() ?? '';
 /// Like the Studio preview: anything that isn't a number counts as 0, so a
-/// Flux shorthand such as "isDesktop() && Space.lg" (false on a phone)
+/// Duet shorthand such as "isDesktop() && Space.lg" (false on a phone)
 /// means "none" instead of crashing.
 double studioNumber(dynamic value) => value is num ? value.toDouble() : 0;
 int studioInt(dynamic value) => studioNumber(value).toInt();
@@ -2338,7 +2338,7 @@ class StudioLanguageScope extends InheritedNotifier<ValueNotifier<String>> {
 }
 
 /// A message in the language on screen, else the project's, else its key,
-/// its {name} placeholders filled from values (fluxMessages.ts's translate).
+/// its {name} placeholders filled from values (duetMessages.ts's translate).
 String studioTranslate(BuildContext context, dynamic key, dynamic given) {
   context.dependOnInheritedWidgetOfExactType<StudioLanguageScope>();
   final name = studioText(key);
@@ -2824,7 +2824,7 @@ class StudioMarkdownBlock {
 
 final _studioMarkdownInline = RegExp(r'\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)');
 
-/// A line's spans (fluxMarkdown.ts's markdownSpans).
+/// A line's spans (duetMarkdown.ts's markdownSpans).
 List<StudioMarkdownSpan> studioMarkdownSpans(String line) {
   final spans = <StudioMarkdownSpan>[];
   var at = 0;
@@ -2847,7 +2847,7 @@ List<StudioMarkdownSpan> studioMarkdownSpans(String line) {
   return spans;
 }
 
-/// Markdown's blocks, in order (fluxMarkdown.ts's markdownBlocks).
+/// Markdown's blocks, in order (duetMarkdown.ts's markdownBlocks).
 List<StudioMarkdownBlock> studioMarkdownBlocks(String source) {
   final blocks = <StudioMarkdownBlock>[];
   var paragraph = <String>[];
@@ -4058,7 +4058,7 @@ void studioRefetch(BuildContext context, String name) {
   context.findAncestorStateOfType<_StudioPageDataState>()?.refetch(name);
 }
 
-/// A page's imports, as its Flux reads them (studioAmbient), by name.
+/// A page's imports, as its Duet reads them (studioAmbient), by name.
 class StudioPageDataScope extends InheritedWidget {
   const StudioPageDataScope({super.key, required this.data, this.loading = false, required super.child});
   final Map<String, dynamic> data;

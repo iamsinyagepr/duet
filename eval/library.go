@@ -12,7 +12,7 @@ import (
 	"unicode/utf16"
 )
 
-// The library: upskaleapp's fluxFunctions.ts, the website's functions.ts and
+// The library: upskaleapp's duetFunctions.ts, the website's functions.ts and
 // the Dart runtime's studioLibraryFunction, in Go. Dates are ISO text: a day
 // ("2026-11-22", local midnight) or a moment ("2026-11-22T09:30:00Z").
 

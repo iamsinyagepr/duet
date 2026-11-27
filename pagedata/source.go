@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 // A page's route, data and SEO are written in its own source, as fields of
@@ -16,7 +16,7 @@ import (
 //	usingServer(dish<Product>(src: Tenant.product(id: route.dish)))
 //
 // FromSource reads them back into the Import and SEO settings the compilers
-// take beside the source: what a project on disk (the flux CLI) has instead
+// take beside the source: what a project on disk (the duet CLI) has instead
 // of Studio's stored settings. A port of Studio's readPageFields
 // (pageSource.ts), checked against every golden case's pages.
 

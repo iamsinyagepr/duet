@@ -1,4 +1,4 @@
-module github.com/iamsinyagepr/flux
+module github.com/iamsinyagepr/duet
 
 go 1.26.0
 

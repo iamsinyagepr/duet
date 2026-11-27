@@ -1,6 +1,6 @@
-// The website flux dev builds marks each widget with where it's written:
+// The website duet dev builds marks each widget with where it's written:
 //
-//   <span data-flx="home:120:188" style="display: contents">…the widget…</span>
+//   <span data-duet="home:120:188" style="display: contents">…the widget…</span>
 //
 // (web compiler, Marks). The span has no box of its own (display: contents),
 // so a mark's box is the union of what it draws.
@@ -17,7 +17,7 @@ export interface Mark {
   all?: boolean;
 }
 
-export const ATTRIBUTE = "data-flx";
+export const ATTRIBUTE = "data-duet";
 
 export function parseMark(value: string | null): Mark | undefined {
   const match = value && /^(.*):(\d+):(\d+)$/.exec(value);

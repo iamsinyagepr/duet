@@ -1,15 +1,15 @@
-// Builds flux for every platform and lays out what a release publishes:
+// Builds duet for every platform and lays out what a release publishes:
 //
-//   release/bin/flux-<os>-<cpu>[.exe]   the binaries, attached to the GitHub release
-//   release/npm/flux-<os>-<cpu>/        @upskale/flux-<os>-<cpu>: one binary each
-//   release/npm/flux/                   @upskale/flux: the launcher
-//   release/npm/create-flux/            @upskale/create-flux
+//   release/bin/duet-<os>-<cpu>[.exe]   the binaries, attached to the GitHub release
+//   release/npm/duet-<os>-<cpu>/        @upskale/duet-<os>-<cpu>: one binary each
+//   release/npm/duet/                   @upskale/duet: the launcher
+//   release/npm/create-duet/            @upskale/create-duet
 //
 // usage: node scripts/release.mjs <version> [--publish]
 //
 // --publish runs npm publish for each package (platform packages first, so
-// @upskale/flux's optionalDependencies resolve), with provenance in CI.
-// Flux is pure Go: every platform cross-compiles from any machine.
+// @upskale/duet's optionalDependencies resolve), with provenance in CI.
+// Duet is pure Go: every platform cross-compiles from any machine.
 import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -39,19 +39,19 @@ mkdirSync(join(out, "bin"), { recursive: true });
 
 const meta = {
   license: "MIT",
-  homepage: "https://flux.upskalelabs.dev",
-  repository: { type: "git", url: "git+https://github.com/iamsinyagepr/flux.git" },
+  homepage: "https://duet.upskalelabs.dev",
+  repository: { type: "git", url: "git+https://github.com/iamsinyagepr/duet.git" },
 };
 
 for (const p of platforms) {
-  const exe = p.os === "win32" ? "flux.exe" : "flux";
-  const name = `flux-${p.os}-${p.cpu}`;
+  const exe = p.os === "win32" ? "duet.exe" : "duet";
+  const name = `duet-${p.os}-${p.cpu}`;
   const dir = join(out, "npm", name);
   mkdirSync(join(dir, "bin"), { recursive: true });
   console.log(`building ${name}`);
   execFileSync(
     "go",
-    ["build", "-trimpath", "-ldflags", `-s -w -X main.version=${version}`, "-o", join(dir, "bin", exe), "./cmd/flux"],
+    ["build", "-trimpath", "-ldflags", `-s -w -X main.version=${version}`, "-o", join(dir, "bin", exe), "./cmd/duet"],
     { stdio: "inherit", env: { ...process.env, CGO_ENABLED: "0", GOOS: p.goos, GOARCH: p.goarch } },
   );
   if (p.os !== "win32") chmodSync(join(dir, "bin", exe), 0o755);
@@ -62,7 +62,7 @@ for (const p of platforms) {
       {
         name: `@upskale/${name}`,
         version,
-        description: `The flux CLI for ${p.os} ${p.cpu}. Install @upskale/flux instead: it picks this one for you.`,
+        description: `The duet CLI for ${p.os} ${p.cpu}. Install @upskale/duet instead: it picks this one for you.`,
         ...meta,
         os: [p.os],
         cpu: [p.cpu],
@@ -86,16 +86,16 @@ function stage(name) {
   writeFileSync(join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
   return dir;
 }
-stage("flux");
-cpSync("LICENSE", join(out, "npm", "flux", "LICENSE"));
-stage("create-flux");
+stage("duet");
+cpSync("LICENSE", join(out, "npm", "duet", "LICENSE"));
+stage("create-duet");
 
 if (publish) {
   const args = ["publish", "--access", "public"];
   if (process.env.CI) args.push("--provenance");
   if (version.includes("-")) args.push("--tag", "next");
-  for (const p of platforms) execFileSync("npm", args, { cwd: join(out, "npm", `flux-${p.os}-${p.cpu}`), stdio: "inherit", shell: true });
-  execFileSync("npm", args, { cwd: join(out, "npm", "flux"), stdio: "inherit", shell: true });
-  execFileSync("npm", args, { cwd: join(out, "npm", "create-flux"), stdio: "inherit", shell: true });
+  for (const p of platforms) execFileSync("npm", args, { cwd: join(out, "npm", `duet-${p.os}-${p.cpu}`), stdio: "inherit", shell: true });
+  execFileSync("npm", args, { cwd: join(out, "npm", "duet"), stdio: "inherit", shell: true });
+  execFileSync("npm", args, { cwd: join(out, "npm", "create-duet"), stdio: "inherit", shell: true });
 }
 console.log(`\n${out}/ ready for ${version}${publish ? " (published)" : ""}`);

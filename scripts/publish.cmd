@@ -1,7 +1,7 @@
 @echo off
 rem Publishes a release's eight npm packages, in the order they depend on
-rem each other: the six platform binaries, then @upskale/flux (which lists
-rem them), then @upskale/create-flux (which uses it).
+rem each other: the six platform binaries, then @upskale/duet (which lists
+rem them), then @upskale/create-duet (which uses it).
 rem
 rem   scripts\publish.cmd 0.1.2            publishes release-0.1.2\npm
 rem   scripts\publish.cmd 0.1.2 release    or another folder: release\npm
@@ -37,13 +37,13 @@ if "%USER%"=="" (
 )
 echo Publishing %VERSION% from %NPMDIR% as %USER%
 
-for %%p in (flux-win32-x64 flux-win32-arm64 flux-darwin-x64 flux-darwin-arm64 flux-linux-x64 flux-linux-arm64 flux create-flux) do (
+for %%p in (duet-win32-x64 duet-win32-arm64 duet-darwin-x64 duet-darwin-arm64 duet-linux-x64 duet-linux-arm64 duet create-duet) do (
   call :publish %%p
   if errorlevel 1 exit /b 1
 )
 
 echo.
-echo All eight are published at %VERSION%. Check with:  npm view @upskale/flux version
+echo All eight are published at %VERSION%. Check with:  npm view @upskale/duet version
 exit /b 0
 
 :publish

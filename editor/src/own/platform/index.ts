@@ -1,8 +1,8 @@
-// flux dev's stand-in for Studio's platform layer (upskaleapp/src/platform):
+// duet dev's stand-in for Studio's platform layer (upskaleapp/src/platform):
 // the editors remember UI choices (a collapsed section, a last tab) in the
 // browser's storage (blocked or full storage is never an error), and Claude
-// is the person's own Claude Code, which flux dev runs in the project's
-// folder (cmd/flux/claude.go) as Studio's desktop app does.
+// is the person's own Claude Code, which duet dev runs in the project's
+// folder (cmd/duet/claude.go) as Studio's desktop app does.
 import { claudeEvents, claudePost, claudePrepare, claudeSend, claudeStatus } from "../../host/channel";
 import type { ClaudeSessions, ClaudeStreamEvent } from "./types";
 export interface KeyValue {
@@ -11,7 +11,7 @@ export interface KeyValue {
   remove(key: string): void;
 }
 
-const prefix = "flux-editor:";
+const prefix = "duet-editor:";
 
 export const storage: KeyValue = {
   get(key) {
@@ -48,11 +48,11 @@ const eventListeners = new Set<Listener<{ projectId: string; event: ClaudeStream
 const endListeners = new Set<Listener<{ projectId: string; code: number | null }>>();
 let stream: (() => void) | null = null;
 
-/** One stream from flux dev for every listener, opened with the first. */
+/** One stream from duet dev for every listener, opened with the first. */
 function listen() {
   stream ??= claudeEvents(
-    (event) => eventListeners.forEach((listener) => listener({ projectId: "flux", event: event as unknown as ClaudeStreamEvent })),
-    (code) => endListeners.forEach((listener) => listener({ projectId: "flux", code })),
+    (event) => eventListeners.forEach((listener) => listener({ projectId: "duet", event: event as unknown as ClaudeStreamEvent })),
+    (code) => endListeners.forEach((listener) => listener({ projectId: "duet", code })),
   );
 }
 
@@ -75,7 +75,7 @@ const claude: ClaudeSessions = {
   cancel: () => claudePost("cancel"),
   openTerminal: () => claudePost("terminal"),
   close: () => Promise.resolve(),
-  // Claude saves into the project itself: flux dev rebuilds, and the editor hears it as any change.
+  // Claude saves into the project itself: duet dev rebuilds, and the editor hears it as any change.
   onFiles: none,
   onEvent: (callback) => adding(eventListeners, callback),
   onTurnEnd: (callback) => adding(endListeners, callback),

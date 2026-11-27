@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 // Format lays out generated Dart the way `dart format` would for the shapes

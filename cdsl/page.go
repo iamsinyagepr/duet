@@ -3,10 +3,10 @@ package cdsl
 import (
 	"strings"
 
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/js"
 )
 
-// Pages and components, as Flux has them now (upskaleapp's pageModel.ts):
+// Pages and components, as Duet has them now (upskaleapp's pageModel.ts):
 //
 //	Page(name: "Dish", route: Route(...), data: [...], seo: Seo(...),
 //	     states: [...], build: Scaffold(...))

@@ -109,7 +109,7 @@ export function PropertyCard({
    * Done, once the field being typed in has had its say: leaving it commits
    * what's typed (a code field saves on blur), so it's left first and Done
    * runs a moment later, on the draft that includes it. A value that isn't
-   * Flux stays in its field with what's wrong, and the card stays open.
+   * Duet stays in its field with what's wrong, and the card stays open.
    */
   const finish = () => {
     const root = card.current?.getRootNode() as Document | ShadowRoot | undefined;
@@ -176,12 +176,12 @@ export function PropertyCard({
   return (
     <div
       ref={card}
-      className="flux-card"
+      className="duet-card"
       role="dialog"
       aria-label={`${request.adding ? "Add" : "Edit"} ${request.name}${at ? " on " + at.node.name : ""}`}
       style={{ left, top, width }}
     >
-      <header className="flux-card-head">
+      <header className="duet-card-head">
         <div>
           <strong>
             {request.adding ? "Add " : ""}
@@ -192,9 +192,9 @@ export function PropertyCard({
           </small>
         </div>
       </header>
-      <div className="flux-card-body">
-        {!at && <p className="flux-card-note">This widget isn't in its file any more: it was changed elsewhere.</p>}
-        {at && !row && <p className="flux-card-note">{at.node.name} has no {request.name} now.</p>}
+      <div className="duet-card-body">
+        {!at && <p className="duet-card-note">This widget isn't in its file any more: it was changed elsewhere.</p>}
+        {at && !row && <p className="duet-card-note">{at.node.name} has no {request.name} now.</p>}
         {at && row && fieldContext && (
           <PropertyField
             key={request.name + ":" + at.node.from}
@@ -208,12 +208,12 @@ export function PropertyCard({
           />
         )}
       </div>
-      <footer className="flux-card-foot">
-        <span className="flux-card-state">{changed ? "Not saved yet" : request.adding ? "" : "No changes"}</span>
-        <button type="button" className="flux-card-button" onClick={onCancel}>
+      <footer className="duet-card-foot">
+        <span className="duet-card-state">{changed ? "Not saved yet" : request.adding ? "" : "No changes"}</span>
+        <button type="button" className="duet-card-button" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="flux-card-button is-primary" onClick={() => finish()} disabled={!at}>
+        <button type="button" className="duet-card-button is-primary" onClick={() => finish()} disabled={!at}>
           Done
         </button>
       </footer>

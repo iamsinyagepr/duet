@@ -119,7 +119,7 @@ export function resultText(content: unknown): string {
   return clean.length > MAX_RESULT_CHARS ? clean.slice(0, MAX_RESULT_CHARS) + "\n…" : clean;
 }
 
-/** A tool call in words: "Edited pages/home.flx". Paths shown inside the project. */
+/** A tool call in words: "Edited pages/home.duet". Paths shown inside the project. */
 export function stepLabel(name: string, input: Record<string, unknown> = {}): string {
   const raw = String(input.file_path ?? input.path ?? input.pattern ?? "");
   const file = /(?:pages|components)\/[^/\\]+$|[^/\\]+$/.exec(raw.replace(/\\/g, "/"))?.[0] ?? raw;
@@ -138,7 +138,7 @@ export function stepLabel(name: string, input: Record<string, unknown> = {}): st
     case "TodoWrite":
       return "Planned the work";
     default: {
-      // Studio's structural tools: "Outlined pages/menu.flx", "Set #9 in pages/menu.flx".
+      // Studio's structural tools: "Outlined pages/menu.duet", "Set #9 in pages/menu.duet".
       const studio = /^mcp__studio__(.+)$/.exec(name)?.[1];
       if (studio) {
         const where = String(input.file ?? "");

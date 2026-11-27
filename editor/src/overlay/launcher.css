@@ -2,7 +2,7 @@
    dragging. Studio's tokens throughout. */
 
 /* --- The launcher: the editor's one control, floating at the bottom left. -- */
-.flux-launcher {
+.duet-launcher {
   position: fixed;
   left: 20px;
   bottom: 20px;
@@ -10,7 +10,7 @@
   align-items: center;
   gap: 10px;
 }
-.flux-launcher-button {
+.duet-launcher-button {
   position: relative;
   width: 52px;
   height: 52px;
@@ -22,26 +22,26 @@
   cursor: pointer;
   background: var(--color-ink);
   isolation: isolate;
-  animation: flux-glow 4s ease-in-out infinite;
+  animation: duet-glow 4s ease-in-out infinite;
 }
 /* A ring turning through the brand's teal and its yellow. */
-.flux-launcher-button::before {
+.duet-launcher-button::before {
   content: "";
   position: absolute;
   inset: -3px;
   border-radius: 50%;
   z-index: -1;
   background: conic-gradient(
-    from var(--flux-turn, 0deg),
+    from var(--duet-turn, 0deg),
     var(--color-accent),
     var(--color-offset),
     var(--color-accent),
     var(--color-offset),
     var(--color-accent)
   );
-  animation: flux-turn 6s linear infinite;
+  animation: duet-turn 6s linear infinite;
 }
-.flux-launcher-button::after {
+.duet-launcher-button::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -49,32 +49,32 @@
   z-index: -1;
   background: var(--color-ink);
 }
-.flux-launcher-button.is-editing {
+.duet-launcher-button.is-editing {
   animation-duration: 2.4s;
 }
-.flux-launcher-button.is-editing::before {
+.duet-launcher-button.is-editing::before {
   inset: -4px;
   animation-duration: 3s;
 }
-.flux-launcher-button:focus-visible {
+.duet-launcher-button:focus-visible {
   outline: 3px solid var(--color-offset);
   outline-offset: 4px;
 }
-.flux-mark {
+.duet-mark {
   width: 28px;
   height: 28px;
 }
-@property --flux-turn {
+@property --duet-turn {
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
 }
-@keyframes flux-turn {
+@keyframes duet-turn {
   to {
-    --flux-turn: 360deg;
+    --duet-turn: 360deg;
   }
 }
-@keyframes flux-glow {
+@keyframes duet-glow {
   0%,
   100% {
     box-shadow:
@@ -88,16 +88,16 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flux-launcher-button,
-  .flux-launcher-button::before {
+  .duet-launcher-button,
+  .duet-launcher-button::before {
     animation: none;
   }
-  .flux-launcher-button {
+  .duet-launcher-button {
     box-shadow: 0 0 16px 3px color-mix(in srgb, var(--color-accent) 50%, transparent);
   }
 }
 /* Undo and Redo, beside the button while editing. */
-.flux-history {
+.duet-history {
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -105,7 +105,7 @@
   background: var(--color-ink);
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
 }
-.flux-history-button {
+.duet-history-button {
   width: 34px;
   height: 34px;
   border: 0;
@@ -117,18 +117,18 @@
   font-size: 18px;
   cursor: pointer;
 }
-.flux-history-button:hover:not(:disabled) {
+.duet-history-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-accent) 28%, transparent);
 }
-.flux-history-button:focus-visible {
+.duet-history-button:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
-.flux-history-button:disabled {
+.duet-history-button:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.flux-launcher-status {
+.duet-launcher-status {
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--color-ink);
@@ -137,7 +137,7 @@
   font-weight: 600;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
 }
-.flux-launcher-menu {
+.duet-launcher-menu {
   position: absolute;
   left: 0;
   bottom: 64px;
@@ -148,7 +148,7 @@
   border: 1px solid var(--color-hairline);
   box-shadow: 0 16px 44px rgb(0 0 0 / 0.22);
 }
-.flux-launcher-item {
+.duet-launcher-item {
   width: 100%;
   display: flex;
   align-items: center;
@@ -162,32 +162,32 @@
   text-align: left;
   cursor: pointer;
 }
-.flux-launcher-item:hover:not(:disabled),
-.flux-launcher-item:focus-visible {
+.duet-launcher-item:hover:not(:disabled),
+.duet-launcher-item:focus-visible {
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   outline: none;
 }
-.flux-launcher-item:disabled {
+.duet-launcher-item:disabled {
   opacity: 0.5;
   cursor: default;
 }
-.flux-launcher-item kbd,
-.flux-launcher-item small {
+.duet-launcher-item kbd,
+.duet-launcher-item small {
   margin-left: auto;
   font: 11px var(--font-mono);
   color: var(--color-steel);
 }
-.flux-launcher-icon {
+.duet-launcher-icon {
   width: 18px;
   height: 18px;
   color: var(--color-steel);
   flex: none;
 }
-.flux-launcher-more {
+.duet-launcher-more {
   margin-left: auto;
   color: var(--color-steel);
 }
-.flux-launcher-switch {
+.duet-launcher-switch {
   width: 28px;
   height: 16px;
   border-radius: 999px;
@@ -195,7 +195,7 @@
   position: relative;
   flex: none;
 }
-.flux-launcher-switch::after {
+.duet-launcher-switch::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -206,18 +206,18 @@
   background: var(--color-surface, #fff);
   transition: transform 0.15s;
 }
-.flux-launcher-switch.is-on {
+.duet-launcher-switch.is-on {
   background: var(--color-accent);
 }
-.flux-launcher-switch.is-on::after {
+.duet-launcher-switch.is-on::after {
   transform: translateX(12px);
 }
-.flux-launcher-sub {
+.duet-launcher-sub {
   margin: 2px 0 4px 26px;
   border-left: 2px solid var(--color-hairline);
   padding-left: 4px;
 }
-.flux-launcher-hint {
+.duet-launcher-hint {
   margin: 6px 10px 4px;
   font-size: 11px;
   line-height: 1.4;
@@ -225,7 +225,7 @@
 }
 
 /* --- The page tree, floating at the left. --------------------------------- */
-.flux-tree {
+.duet-tree {
   position: fixed;
   top: 16px;
   left: 16px;
@@ -239,15 +239,15 @@
   box-shadow: 0 14px 40px rgb(0 0 0 / 0.18);
   overflow: hidden;
 }
-.flux-tree-head {
+.duet-tree-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
   border-bottom: 1px solid var(--color-hairline);
 }
-.flux-tree-close,
-.flux-tree-toggle {
+.duet-tree-close,
+.duet-tree-toggle {
   display: inline-grid;
   place-items: center;
   width: 22px;
@@ -259,16 +259,16 @@
   cursor: pointer;
   flex: none;
 }
-.flux-tree-close:hover,
-.flux-tree-toggle:hover {
+.duet-tree-close:hover,
+.duet-tree-toggle:hover {
   background: var(--color-canvas);
   color: var(--color-ink);
 }
-.flux-tree-body {
+.duet-tree-body {
   overflow: auto;
   padding: 6px 4px 8px;
 }
-.flux-tree-document h3 {
+.duet-tree-document h3 {
   margin: 8px 8px 4px;
   font-size: 11px;
   font-weight: 600;
@@ -276,24 +276,24 @@
   letter-spacing: 0.04em;
   color: var(--color-steel);
 }
-.flux-tree ul {
+.duet-tree ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.flux-tree-row {
+.duet-tree-row {
   display: flex;
   align-items: center;
   gap: 2px;
   border-radius: 6px;
 }
-.flux-tree-row:hover {
+.duet-tree-row:hover {
   background: var(--color-canvas);
 }
-.flux-tree-row.is-selected {
+.duet-tree-row.is-selected {
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
-.flux-tree-label {
+.duet-tree-label {
   flex: 1;
   min-width: 0;
   padding: 4px 6px;
@@ -307,14 +307,14 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.flux-tree-note {
+.duet-tree-note {
   margin: 8px;
   font-size: 12px;
   color: var(--color-steel);
 }
 
 /* --- Several selected: the bar above them. -------------------------------- */
-.flux-multibar {
+.duet-multibar {
   position: fixed;
   display: flex;
   align-items: center;
@@ -325,13 +325,13 @@
   color: var(--color-page, #fff);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
 }
-.flux-multibar-count {
+.duet-multibar-count {
   padding: 0 8px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
-.flux-multibar button {
+.duet-multibar button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -344,23 +344,23 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.flux-multibar button:hover:not(:disabled) {
+.duet-multibar button:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.12);
 }
-.flux-multibar button:disabled {
+.duet-multibar button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.flux-multibar button.is-danger:hover {
+.duet-multibar button.is-danger:hover {
   background: color-mix(in srgb, var(--color-danger) 40%, transparent);
 }
-.flux-multibar-clear {
+.duet-multibar-clear {
   margin-left: auto;
 }
-.flux-multibar-group {
+.duet-multibar-group {
   position: relative;
 }
-.flux-multibar-menu {
+.duet-multibar-menu {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
@@ -373,47 +373,47 @@
   border: 1px solid var(--color-hairline);
   box-shadow: 0 12px 34px rgb(0 0 0 / 0.2);
 }
-.flux-multibar .flux-multibar-menu button {
+.duet-multibar .duet-multibar-menu button {
   display: block;
   width: 100%;
   text-align: left;
   color: var(--color-ink);
   font-weight: 500;
 }
-.flux-multibar .flux-multibar-menu.is-targets button {
+.duet-multibar .duet-multibar-menu.is-targets button {
   font-family: var(--font-mono);
   font-weight: 400;
 }
-.flux-multibar .flux-multibar-menu button:hover {
+.duet-multibar .duet-multibar-menu button:hover {
   background: color-mix(in srgb, var(--color-accent) 14%, transparent);
 }
 
 /* --- Outlines, and dragging. ---------------------------------------------- */
-.flux-box.is-multi {
+.duet-box.is-multi {
   outline-style: solid;
   background: color-mix(in srgb, var(--color-accent) 7%, transparent);
 }
-.flux-box.is-pointed {
+.duet-box.is-pointed {
   outline: 2px solid var(--color-offset);
   background: color-mix(in srgb, var(--color-offset) 18%, transparent);
 }
-.flux-overlay > .flux-box.is-pointed,
-.flux-overlay > .flux-drop,
-.flux-overlay > .flux-drag-label {
+.duet-overlay > .duet-box.is-pointed,
+.duet-overlay > .duet-drop,
+.duet-overlay > .duet-drag-label {
   pointer-events: none;
 }
-.flux-drop {
+.duet-drop {
   position: fixed;
   border-radius: 2px;
   background: var(--color-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
-.flux-drop.is-inside {
+.duet-drop.is-inside {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   outline: 2px dashed var(--color-accent);
   box-shadow: none;
 }
-.flux-drag-label {
+.duet-drag-label {
   position: fixed;
   padding: 4px 10px;
   border-radius: 999px;
@@ -423,7 +423,7 @@
   white-space: nowrap;
 }
 
-.flux-notice {
+.duet-notice {
   position: fixed;
   /* Above the launcher's row (its Undo, Redo and status). */
   left: 20px;
@@ -440,7 +440,7 @@
   font-size: 13px;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
 }
-.flux-notice button {
+.duet-notice button {
   border: 0;
   background: transparent;
   color: inherit;
@@ -450,7 +450,7 @@
 }
 
 /* The theme dialog: its own layer, scrolled, above everything of the page. */
-.flux-modal {
+.duet-modal {
   position: fixed;
   inset: 0;
   z-index: 2;
@@ -459,7 +459,7 @@
   padding: 24px 16px;
   background: color-mix(in srgb, var(--color-ink) 45%, transparent);
 }
-.flux-modal-panel {
+.duet-modal-panel {
   max-width: 1040px;
   margin: 0 auto;
   border-radius: 16px;
@@ -469,17 +469,17 @@
 }
 
 /* --- An image file dragged over the page ------------------------------------ */
-.flux-box.is-file-drop {
+.duet-box.is-file-drop {
   outline: 2px dashed var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 14%, transparent);
   display: grid;
   place-items: center;
 }
-.flux-box.is-file-drop.is-refused {
+.duet-box.is-file-drop.is-refused {
   outline-color: var(--color-danger, #d64545);
   background: color-mix(in srgb, var(--color-danger, #d64545) 8%, transparent);
 }
-.flux-file-drop-label {
+.duet-file-drop-label {
   padding: 6px 10px;
   border-radius: 999px;
   background: var(--color-ink);
@@ -488,13 +488,13 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.flux-overlay > .flux-box.is-file-drop,
-.flux-overlay > .flux-file-drop-hint {
+.duet-overlay > .duet-box.is-file-drop,
+.duet-overlay > .duet-file-drop-hint {
   pointer-events: none;
 }
 
 /* --- "Updating…" on the edited widget, until the page shows the edit -------- */
-.flux-updating {
+.duet-updating {
   position: fixed;
   padding: 3px 9px;
   border-radius: 999px;
@@ -505,16 +505,16 @@
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
-  animation: flux-updating-in 160ms ease-out;
+  animation: duet-updating-in 160ms ease-out;
 }
-@keyframes flux-updating-in {
+@keyframes duet-updating-in {
   from {
     opacity: 0;
     transform: translateY(3px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flux-updating {
+  .duet-updating {
     animation: none;
   }
 }

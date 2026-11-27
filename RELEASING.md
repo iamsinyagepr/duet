@@ -1,10 +1,10 @@
-# Releasing Flux
+# Releasing Duet
 
 Two things get published, each started by pushing a tag:
 
 | Tag | Publishes | Workflow |
 |---|---|---|
-| `v<version>` | `@upskale/flux`, its six platform packages and `@upskale/create-flux` to npm, then a GitHub release with the six binaries | [release.yml](.github/workflows/release.yml) |
+| `v<version>` | `@upskale/duet`, its six platform packages and `@upskale/create-duet` to npm, then a GitHub release with the six binaries | [release.yml](.github/workflows/release.yml) |
 | `vscode-v<version>` | the VS Code extension for six platforms, to the VS Code Marketplace and Open VSX | [vscode.yml](.github/workflows/vscode.yml) |
 
 The site (`site/`) isn't released by a tag: Vercel deploys it (see the end).
@@ -20,7 +20,7 @@ Nothing below has been done yet. Do it once, before the first tag.
    free plan (unlimited public packages). If the name is taken, the scope has to
    change everywhere: `npm/`, `scripts/release.mjs`, the docs and the extension.
 3. Go to **Profile → Access Tokens → Generate New Token → Granular Access Token**:
-   - name: `flux release`;
+   - name: `duet release`;
    - packages and scopes: **Read and write**, for the `@upskale` organization's
      scope (the packages don't exist before the first release, so choose the scope);
    - **Bypass two-factor authentication** on, if it's offered: CI can't type a code;
@@ -54,7 +54,7 @@ switch `vscode.yml` to signing in with Microsoft Entra
 
 ### 4. The repo's secrets
 
-Go to **github.com/iamsinyagepr/flux → Settings → Secrets and variables →
+Go to **github.com/iamsinyagepr/duet → Settings → Secrets and variables →
 Actions → New repository secret**:
 
 | Name | Value |
@@ -72,8 +72,8 @@ git tag v0.1.0 && git push origin v0.1.0
 ```
 
 The workflow runs the tests, builds the six binaries with the tag's version stamped in,
-publishes the platform packages first (so `@upskale/flux`'s optionalDependencies
-resolve), then `@upskale/flux` and `@upskale/create-flux`, all with provenance.
+publishes the platform packages first (so `@upskale/duet`'s optionalDependencies
+resolve), then `@upskale/duet` and `@upskale/create-duet`, all with provenance.
 Then it creates the GitHub release. A version like `0.2.0-beta.1` publishes
 under npm's `next` tag, so `latest` stays on the last stable version.
 
@@ -81,7 +81,7 @@ To try it locally first, without publishing anything:
 
 ```sh
 node scripts/release.mjs 0.1.0            # everything in release/
-cd release/npm/flux-win32-x64 && npm pack # or install the packed tarballs into a scratch folder
+cd release/npm/duet-win32-x64 && npm pack # or install the packed tarballs into a scratch folder
 ```
 
 ### The extension
@@ -93,17 +93,17 @@ version it already has), commit, then:
 git tag vscode-v0.1.0 && git push origin vscode-v0.1.0
 ```
 
-Each platform's `.vsix` carries the `flux` built from the same commit.
+Each platform's `.vsix` carries the `duet` built from the same commit.
 
 ### Afterwards
 
-- `npm create @upskale/flux@latest my-app` should make a project, and
-  `npx flux version` should print the new version.
-- Searching "Flux" in VS Code's extensions panel should find `upskale.flux`.
+- `npm create @upskale/duet@latest my-app` should make a project, and
+  `npx duet version` should print the new version.
+- Searching "Duet" in VS Code's extensions panel should find `upskale.duet`.
 
 ## The site
 
 `site/` is a Vercel project with its root directory set to `site`. It builds with
 `npm run build` and serves `dist`, using clean URLs. Every push to `main`
-deploys it to production. The address is flux.upskalelabs.dev once that domain
+deploys it to production. The address is duet.upskalelabs.dev once that domain
 is added to the project and its DNS points at Vercel.

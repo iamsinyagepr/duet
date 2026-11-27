@@ -3,10 +3,10 @@ package web
 import (
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
 // **Only what a page reads of its data.**
@@ -19,7 +19,7 @@ import (
 // the record: a store list read for its names and images is names and
 // images.
 //
-// Read from the Flux, conservatively: anything it can't follow (a value
+// Read from the Duet, conservatively: anything it can't follow (a value
 // handed to an action, to a function it doesn't know, or read whole) keeps
 // the whole of that value. Lists are transparent: a field read of a list's
 // items is read on each.
@@ -289,7 +289,7 @@ func (w *fieldWalk) call(n *cdsl.Expr, s fieldScope) [][]string {
 	return nil
 }
 
-// function is a Flux function's reads (runtime.tsx's fn): a list one
+// function is a Duet function's reads (runtime.tsx's fn): a list one
 // filters or takes from is still the list.
 func (w *fieldWalk) function(n *cdsl.Expr, s fieldScope) [][]string {
 	args := n.Positional

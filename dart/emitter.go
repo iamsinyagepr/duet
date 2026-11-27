@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/config"
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/pagedata"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/config"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/pagedata"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
 type emitter struct {
@@ -211,7 +211,7 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 		}
 		return "<String, dynamic>{" + strings.Join(entries, ", ") + "}"
 	case cdsl.Lambda:
-		// x => … is a Dart closure; x is fluxX inside it.
+		// x => … is a Dart closure; x is duetX inside it.
 		name := LambdaName(node.Name)
 		aliases := make(map[string]string, len(s.aliases)+1)
 		for k, v := range s.aliases {
@@ -961,13 +961,13 @@ func (e *emitter) emit() string {
 		"  final Map<String, dynamic> localState = {" + strings.Join(states, ", ") + "};\n  " + savedStateMembers(className, analysis.Saved) + build + "\n}"
 }
 
-// LambdaName is a lambda's parameter's name in the code: x is fluxX, item
-// fluxItem.
+// LambdaName is a lambda's parameter's name in the code: x is duetX, item
+// duetItem.
 func LambdaName(param string) string {
 	if param == "" {
-		return "flux"
+		return "duet"
 	}
-	return "flux" + strings.ToUpper(param[:1]) + param[1:]
+	return "duet" + strings.ToUpper(param[:1]) + param[1:]
 }
 
 // orNull is a value's code, or null when it isn't given.

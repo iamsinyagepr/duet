@@ -1,6 +1,6 @@
 // Each file's saves, one at a time and in order. An edit shows here at
 // once; its save waits for the file's save before it (each is made on the
-// text that one saved, as flux dev checks), and edits made meanwhile go
+// text that one saved, as duet dev checks), and edits made meanwhile go
 // together, as the newest text, in the next save: a slider dragged or quick
 // typing saves a few times, not once a step.
 

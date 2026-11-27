@@ -1,6 +1,6 @@
-// Package eval works out Flux expressions in Go, for flux test: the Studio
+// Package eval works out Duet expressions in Go, for duet test: the Studio
 // preview's evaluator (upskaleapp's evaluator.ts) and its function library
-// (fluxFunctions.ts), ported. Values are nil, bool, float64, string, []any,
+// (duetFunctions.ts), ported. Values are nil, bool, float64, string, []any,
 // map[string]any and Func (a lambda).
 //
 // What depends on the device or the store (isMobile(), formatMoney(),
@@ -12,8 +12,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 // Func is a lambda's value: x => … called on one value.

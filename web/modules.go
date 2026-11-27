@@ -174,7 +174,7 @@ type fileRuntime struct {
 	classes []string
 }
 
-// runtimeCache is each generated file's fileRuntime, by its content: flux
+// runtimeCache is each generated file's fileRuntime, by its content: duet
 // dev rebuilds the whole site on every edit, and most files are as they were.
 var runtimeCache = struct {
 	sync.Mutex

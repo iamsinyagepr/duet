@@ -63,7 +63,7 @@ export function CodeContextMenu({
   /** "add": only what can go inside the widget (the form's Add child). */
   only?: "add";
   /**
-   * Edits a property on a card of the host's own (flux dev's, beside the
+   * Edits a property on a card of the host's own (duet dev's, beside the
    * page's element): choosing one under Add property or Properties calls
    * this with its name instead of opening its values here. Without it, a
    * property's values are picked in the menu, or on a card at the menu.

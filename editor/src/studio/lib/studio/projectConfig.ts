@@ -136,12 +136,12 @@ export const validHexColor = (value: unknown): value is string =>
 /**
  * Projects can add their own tokens next to the built-in ones — Color.brand,
  * Space.gutter — stored in the same config groups. A custom name is a short
- * camelCase identifier so it reads like the built-ins in Flux and in Dart.
+ * camelCase identifier so it reads like the built-ins in Duet and in Dart.
  */
 export const customTokenPattern = /^[a-z][A-Za-z0-9]{0,31}$/;
 export const MAX_CUSTOM_TOKENS = 24;
 export type TokenGroup = "colors" | keyof typeof sizeDefaults;
-/** Which config group backs each Flux token family. */
+/** Which config group backs each Duet token family. */
 export const tokenGroups: Record<string, TokenGroup> = {
   Color: "colors",
   Space: "spacing",
@@ -183,7 +183,7 @@ export function withProjectConfig<T>(config: StudioConfig | undefined, run: () =
     activeConfig = previous;
   }
 }
-/** Custom token names for a Flux family (Color, Space, …) in the active project. */
+/** Custom token names for a Duet family (Color, Space, …) in the active project. */
 export function activeCustomTokens(family: string): string[] {
   const group = tokenGroups[family];
   return group ? customTokens(activeConfig, group) : [];

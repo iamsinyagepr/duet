@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
-/// A video from a web address: Flux's Video(...). Its poster (or a dark
+/// A video from a web address: Duet's Video(...). Its poster (or a dark
 /// frame) until it can play; controls: a play button over it and a bar
 /// along its foot.
 class StudioVideo extends StatefulWidget {
@@ -93,7 +93,7 @@ class _StudioVideoState extends State<StudioVideo> {
   }
 }
 
-/// Sound from a web address: Flux's Audio(...). A play button, its title,
+/// Sound from a web address: Duet's Audio(...). A play button, its title,
 /// and how far along it is.
 class StudioAudio extends StatefulWidget {
   const StudioAudio({super.key, required this.src, this.title = ''});

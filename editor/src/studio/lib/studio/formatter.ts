@@ -4,7 +4,7 @@ import { MAX_SOURCE_BYTES, sourceBytes } from "./types";
 
 type FormatToken = Token & { comment?: "line" | "block" };
 
-/** Blocks of declarations (FLUX.md), their entries each on one line when they fit. */
+/** Blocks of declarations (DUET.md), their entries each on one line when they fit. */
 const LIST_BLOCKS = new Set(["usingServer", "usingClient", "State", "Options", "Variants"]);
 
 /** Format whitespace only, keeping string/interpolation and comment text intact. */
@@ -36,7 +36,7 @@ export function formatSource(source: string): string {
   let formatted: string;
   if (!root.blocks?.length) formatted = formatTokens(tokens, true);
   else {
-    // The block form (FLUX.md): its header, then each block, each on its own
+    // The block form (DUET.md): its header, then each block, each on its own
     // with a blank line between; a comment goes with what follows it. The
     // header stays on one line unless it's long; a block is one entry a line.
     const headerEnd = tokens.filter((token) => !token.comment && token.to <= root.blocks![0].from).at(-1)!.to;

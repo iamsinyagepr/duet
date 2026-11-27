@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/pagedata"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/pagedata"
 )
 
 // StudioImport is one import as the Flutter runtime's StudioImport: a

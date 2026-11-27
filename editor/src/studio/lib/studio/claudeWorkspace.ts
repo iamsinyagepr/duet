@@ -19,11 +19,11 @@ import { MAX_SOURCE_BYTES, sourceBytes, type StudioAppFiles, type StudioPage, ty
  * an unsaved edit. The folder is the whole of Claude's world: one project,
  * nothing else on the machine (see claudeSettings).
  *
- *   main.flx              a single-component project's source
- *   pages/<id>.flx        an app's pages, each a Page (its route, data, seo, states, build),
+ *   main.duet              a single-component project's source
+ *   pages/<id>.duet        an app's pages, each a Page (its route, data, seo, states, build),
  *                          listed (name, path, entry) in pages.json
- *   shell.flx             an app's shared shell
- *   components/<Name>.flx the project's own components
+ *   shell.duet             an app's shared shell
+ *   components/<Name>.duet the project's own components
  *   config.json            theme, colours and tokens
  *   CLAUDE.md              the rules, this project, and an index of the DSL, regenerated each session
  *   docs/reference.md      the DSL's full reference, read by Claude only when it needs a part
@@ -76,7 +76,7 @@ interface PageEntry {
   name: string;
   path: string;
   entry?: boolean;
-  /** The page's own transition. Its route, data and SEO are in its .flx. */
+  /** The page's own transition. Its route, data and SEO are in its .duet. */
   transition?: StudioPage["transition"];
   /** Read if Claude writes them here anyway: they move into the page's source. */
   data?: StudioPage["data"];
@@ -100,14 +100,14 @@ export interface StudioFocus {
 
 /** The session file a document is in: what Claude should open first. */
 export function focusFile(project: StudioProject, documentId?: string): string {
-  if (documentId?.startsWith(COMPONENT_PREFIX)) return `components/${documentId.slice(COMPONENT_PREFIX.length)}.flx`;
-  if (!project.pages?.length) return "main.flx";
-  if (documentId === SHELL_ID) return project.componentSources?.SharedHeader !== undefined ? "components/SharedHeader.flx" : "shell.flx";
+  if (documentId?.startsWith(COMPONENT_PREFIX)) return `components/${documentId.slice(COMPONENT_PREFIX.length)}.duet`;
+  if (!project.pages?.length) return "main.duet";
+  if (documentId === SHELL_ID) return project.componentSources?.SharedHeader !== undefined ? "components/SharedHeader.duet" : "shell.duet";
   const page = project.pages.find((item) => item.id === documentId) ?? project.pages.find((item) => item.id === project.entryPageId) ?? project.pages[0];
-  return `pages/${page.id}.flx`;
+  return `pages/${page.id}.duet`;
 }
 
-/** "pages/menu.flx:24 · Text": the focus in a few characters, for the panel. */
+/** "pages/menu.duet:24 · Text": the focus in a few characters, for the panel. */
 export function focusLabel(project: StudioProject, focus: StudioFocus): string {
   return `${focusFile(project, focus.documentId)}:${focus.line}${focus.widget ? ` · ${focus.widget}` : ""}`;
 }
@@ -120,13 +120,13 @@ export function focusLabel(project: StudioProject, focus: StudioFocus): string {
  */
 export function focusNote(project: StudioProject, focus: StudioFocus): string {
   const file = focusFile(project, focus.documentId);
-  const page = project.pages?.find((item) => `pages/${item.id}.flx` === file);
+  const page = project.pages?.find((item) => `pages/${item.id}.duet` === file);
   const what = page
     ? `the "${page.name}" page (${page.path})`
-    : file === "shell.flx" || file === "components/SharedHeader.flx"
+    : file === "shell.duet" || file === "components/SharedHeader.duet"
       ? "the app's shell, around every page"
       : file.startsWith("components/")
-        ? `the ${file.slice("components/".length, -".flx".length)} component`
+        ? `the ${file.slice("components/".length, -".duet".length)} component`
         : "the component";
   const view = { canvas: "Canvas (the selected widget's properties)", tree: "Tree (the widget tree)", code: "Code (the source)" }[focus.editor];
   const at = focus.widget
@@ -164,15 +164,15 @@ export function workspaceFiles(project: StudioProject): WorkspaceFile[] {
       ...(page.transition && { transition: page.transition }),
     }));
     files.push({ path: "pages.json", content: JSON.stringify(manifest, null, 2) + "\n" });
-    for (const page of project.pages) files.push({ path: `pages/${page.id}.flx`, content: page.source });
-    // Only a shell there is: an empty shell.flx fails Studio's checker, and
+    for (const page of project.pages) files.push({ path: `pages/${page.id}.duet`, content: page.source });
+    // Only a shell there is: an empty shell.duet fails Studio's checker, and
     // every edit anywhere would come back with its error.
-    if (project.shellSource?.trim()) files.push({ path: "shell.flx", content: project.shellSource });
+    if (project.shellSource?.trim()) files.push({ path: "shell.duet", content: project.shellSource });
   } else {
-    files.push({ path: "main.flx", content: project.source });
+    files.push({ path: "main.duet", content: project.source });
   }
   for (const [name, source] of Object.entries(project.componentSources ?? {}))
-    files.push({ path: `components/${name}.flx`, content: source });
+    files.push({ path: `components/${name}.duet`, content: source });
   if (project.config) files.push({ path: "config.json", content: JSON.stringify(project.config, null, 2) + "\n" });
   return files;
 }
@@ -199,14 +199,14 @@ export function applyWorkspaceFiles(project: StudioProject, files: WorkspaceFile
     return { ok: true, project: { ...structuredClone(project), dartProject }, changed };
   }
   for (const [path, content] of byPath)
-    if (path.endsWith(".flx") && sourceBytes(content) > MAX_SOURCE_BYTES)
+    if (path.endsWith(".duet") && sourceBytes(content) > MAX_SOURCE_BYTES)
       return { ok: false, problem: `${path} is over Studio's 64 KB limit for one source.` };
 
   const next: StudioProject = structuredClone(project);
 
   const componentSources: Record<string, string> = {};
   for (const [path, content] of byPath) {
-    const match = /^components\/([^/]+)\.flx$/.exec(path);
+    const match = /^components\/([^/]+)\.duet$/.exec(path);
     if (match) componentSources[match[1]] = content;
   }
   next.componentSources = Object.keys(componentSources).length ? componentSources : undefined;
@@ -232,8 +232,8 @@ export function applyWorkspaceFiles(project: StudioProject, files: WorkspaceFile
     if (!Array.isArray(manifest)) return { ok: false, problem: "pages.json must be a list of pages." };
     const pages: StudioPage[] = [];
     for (const entry of manifest) {
-      const source = byPath.get(`pages/${entry?.id}.flx`);
-      if (source === undefined) return { ok: false, problem: `pages.json lists "${entry?.id}", but pages/${entry?.id}.flx doesn't exist.` };
+      const source = byPath.get(`pages/${entry?.id}.duet`);
+      if (source === undefined) return { ok: false, problem: `pages.json lists "${entry?.id}", but pages/${entry?.id}.duet doesn't exist.` };
       pages.push({
         id: entry.id,
         name: entry.name,
@@ -245,15 +245,15 @@ export function applyWorkspaceFiles(project: StudioProject, files: WorkspaceFile
       });
     }
     for (const path of byPath.keys()) {
-      const match = /^pages\/([^/]+)\.flx$/.exec(path);
+      const match = /^pages\/([^/]+)\.duet$/.exec(path);
       if (match && !manifest.some((entry) => entry.id === match[1]))
-        return { ok: false, problem: `pages/${match[1]}.flx isn't listed in pages.json: add it there with a name and a path.` };
+        return { ok: false, problem: `pages/${match[1]}.duet isn't listed in pages.json: add it there with a name and a path.` };
     }
     next.pages = pages;
     next.entryPageId = manifest.find((entry) => entry.entry)?.id ?? pages[0]?.id;
-    next.shellSource = byPath.get("shell.flx") ?? project.shellSource;
+    next.shellSource = byPath.get("shell.duet") ?? project.shellSource;
   } else {
-    next.source = byPath.get("main.flx") ?? project.source;
+    next.source = byPath.get("main.duet") ?? project.source;
   }
 
   const appFiles: StudioAppFiles = {
@@ -305,7 +305,7 @@ export function checkWorkspace(files: WorkspaceFile[]): WorkspaceProblem[] {
   }
   const componentSources: Record<string, string> = {};
   for (const [path, content] of byPath) {
-    const match = /^components\/([^/]+)\.flx$/.exec(path);
+    const match = /^components\/([^/]+)\.duet$/.exec(path);
     if (match) componentSources[match[1]] = content;
   }
   return withProjectConfig(config, () => {
@@ -314,10 +314,10 @@ export function checkWorkspace(files: WorkspaceFile[]): WorkspaceProblem[] {
       for (const diagnostic of diagnostics) problems.push({ path, ...position(source, diagnostic.from), message: diagnostic.message });
     };
     for (const [name, analysis] of Object.entries(analyzeComponents(componentSources)))
-      report(`components/${name}.flx`, analysis.source, analysis.diagnostics);
+      report(`components/${name}.duet`, analysis.source, analysis.diagnostics);
     const references = componentReferences(componentSources);
     for (const [path, content] of byPath) {
-      if (!path.endsWith(".flx") || path.startsWith("components/")) continue;
+      if (!path.endsWith(".duet") || path.startsWith("components/")) continue;
       report(path, content, analyzeSource(content, references).diagnostics);
     }
     return problems;
@@ -376,13 +376,13 @@ function dartContext(project: StudioProject): string {
   return `# ${project.name}: an Upskale Studio Dart project
 
 You are editing "${project.name}"${project.description ? `: ${project.description}` : ""}, a Flutter app. It was an Upskale Studio
-(Flux) project, converted for good to the Flutter code it compiled to: this folder is that code, and the person's
+(Duet) project, converted for good to the Flutter code it compiled to: this folder is that code, and the person's
 own now. Studio has it open: every file you save comes back to it as an unsaved change, and the person decides what
 to keep. Builds and runs on a device take these files exactly as they are.
 
 ## Rules
 
-- Write Dart and Flutter. There's no Flux here.
+- Write Dart and Flutter. There's no Duet here.
 - \`${DART_CONFIG_PATH}\` is Studio's: it's rewritten on every build with the instance the app talks to
   (\`upskaleApiUrl\`, \`upskaleStoreId\`), which \`lib/main.dart\` hands to \`Storefront.configure\`. Read it, never edit it.
 - Files go in \`lib/\`, \`assets/\` or \`test/\`, or are \`pubspec.yaml\`. A package goes in \`pubspec.yaml\`.
@@ -430,16 +430,16 @@ every file you save appears in its live preview as an unsaved change, and the pe
 
 ## Rules
 
-- Write Studio's component DSL (\`.flx\`), described below. Nothing else runs here: no HTML, CSS, JavaScript or Dart.
+- Write Studio's component DSL (\`.duet\`), described below. Nothing else runs here: no HTML, CSS, JavaScript or Dart.
 - After every edit, Studio's own checker runs on the folder and reports problems back to you. Fix every one before moving on:
   a page with an error doesn't render in Studio.
 - Use design tokens (\`Color.primary\`, \`Space.md\`, \`Radius.lg\`), never raw colours or pixel sizes. Colours live in \`config.json\`.
 - Keep each source under 64 KB.${app
     ? `
 - A new page is a file in \`pages/\` plus an entry in \`pages.json\` (\`id\` lowercase-with-dashes matching the file name, a \`name\`, a unique \`path\` starting with \`/\`). Exactly one page has \`"entry": true\`.
-- ${project.shellSource?.trim() ? "`shell.flx` wraps" : "There's no `shell.flx` yet: one would wrap"} every page (navigation, header, footer).`
+- ${project.shellSource?.trim() ? "`shell.duet` wraps" : "There's no `shell.duet` yet: one would wrap"} every page (navigation, header, footer).`
     : ""}
-- A component the project needs in more than one place goes in \`components/<PascalCaseName>.flx\` (at most 20), and is then used by name like any built-in.
+- A component the project needs in more than one place goes in \`components/<PascalCaseName>.duet\` (at most 20), and is then used by name like any built-in.
 - How the messages actions show look (ShowMessage, a failed order) is \`config.json\`'s \`notice\`: \`{ "background": "danger",
   "color": "primaryInk", "position": "top", "seconds": 3 }\` (colour tokens the project has; position top or bottom; 1–10 seconds).
 - A light/dark switch is \`ToggleDarkMode()\` (an action: the app, the website and the preview switch for the rest of the
@@ -447,7 +447,7 @@ every file you save appears in its live preview as an unsaved change, and the pe
   "Dark mode", onTap: ToggleDarkMode())\`, \`Icon(name: isDarkMode() ? Icons.sun : Icons.moon)\`.
 - For an animation or a map, use the Library: \`Lottie(src: "https://…")\` and \`GoogleMap(latitude:, longitude:, markers: [MapMarker(...)])\`
   (docs/library.md). Upskale builds and reviews these for the app, the website and the preview; a project can't write
-  its own Dart or React. When something can't be built with Flux and the Library, say so plainly and suggest the person
+  its own Dart or React. When something can't be built with Duet and the Library, say so plainly and suggest the person
   asks for it with Add component → Request a component.
 - Don't create other files or folders: Studio only reads the ones listed below. Don't edit \`docs/\`.
 - Read only the files a change needs. Start from the file in the focus note and the components it uses; the file list
@@ -484,7 +484,7 @@ ${files}
 
 ## The DSL
 
-A file is a header call and then blocks, with no commas between them (Flux's block form):
+A file is a header call and then blocks, with no commas between them (Duet's block form):
 
 \`\`\`
 Component(id: "acme/dish-card", name: "DishCard", kind: Kind.section, description: "A dish, passed in.")
@@ -639,10 +639,10 @@ export const QUICK_ESCALATE = "This needs the full editor.";
  * text or an argument changed on the open page, by the outline it's sent,
  * with Studio's tools only. A few thousand tokens a step instead of ten.
  */
-export const QUICK_PROMPT = `You make small edits to an Upskale Studio page, written in Flux, Studio's language, with Studio's tools only.
+export const QUICK_PROMPT = `You make small edits to an Upskale Studio page, written in Duet, Studio's language, with Studio's tools only.
 
 The message has a <studio-focus> note (the open file and the cursor's line) and a <studio-outline> of that file: a line per widget, \`#id Lline Name(its own arguments)\`. Find the widget the person means there, then change it in one call:
-- \`set\`: change, add or remove a widget's own arguments, each as Flux text: \`"New text"\`, \`FontWeight.bold\`, \`Space.lg\`, \`Color.primary\`; null removes one. A Text's words are its \`child\`.
+- \`set\`: change, add or remove a widget's own arguments, each as Duet text: \`"New text"\`, \`FontWeight.bold\`, \`Space.lg\`, \`Color.primary\`; null removes one. A Text's words are its \`child\`.
 - \`replace\`: put a different widget in its place.
 Use design tokens (Color.*, Space.*, Radius.*, FontSize.*, FontWeight.*), never raw colours or pixel sizes. Strings are in double quotes.
 

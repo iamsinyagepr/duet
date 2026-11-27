@@ -10,7 +10,7 @@ import { routeParams } from "./pageData";
 
 /**
  * Pages and components once read the cart, the store, the menu and the rest
- * without importing them; nothing is assumed now (FLUX.md, Data). A source
+ * without importing them; nothing is assumed now (DUET.md, Data). A source
  * written that way is brought up to date: each name it reads but doesn't
  * import gets its import (dataBindings.ts's FORMER_BINDINGS), in usingClient,
  * and each read of it reads it as it is now (cartTotal is cart.total_cents).
@@ -167,7 +167,7 @@ export function migrateProjectImports<
 >(project: T): T {
   let changed = false;
   const migrate = (source: string) => {
-    // Importing what it reads, and the names Flux has replaced (renames.ts).
+    // Importing what it reads, and the names Duet has replaced (renames.ts).
     const next = renameSource(migrateImports(source));
     if (next !== source) changed = true;
     return next;

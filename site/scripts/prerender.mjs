@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, "..");
 const out = join(root, "dist");
 const { render, PAGES, headTags } = await import(pathToFileURL(join(root, "dist-ssr/entry-server.js")).href);
-const SITE = "https://flux.upskalelabs.dev";
+const SITE = "https://duet.upskalelabs.dev";
 
 const template = readFileSync(join(out, "index.html"), "utf8");
 if (!template.includes("<!--head-->") || !template.includes("<!--app-->")) throw new Error("index.html lost its placeholders");
@@ -33,7 +33,7 @@ for (const page of PAGES) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html(headTags(page), body));
 }
-const missing = { path: "/404", title: "Not found | Flux", description: "There's no page at this address." };
+const missing = { path: "/404", title: "Not found | Duet", description: "There's no page at this address." };
 writeFileSync(join(out, "404.html"), html(headTags(missing) + '\n    <meta name="robots" content="noindex" />', render("/404")));
 
 writeFileSync(

@@ -147,7 +147,7 @@ function locate(source: string, range: SourceRangeRef): CallLocation {
   return found;
 }
 
-/** A Flux string literal for a value: quotes, backslashes, `$` and line breaks escaped. */
+/** A Duet string literal for a value: quotes, backslashes, `$` and line breaks escaped. */
 export function cdslString(value: string): string {
   return (
     '"' +
@@ -157,13 +157,13 @@ export function cdslString(value: string): string {
       .replace(/\$/g, "\\$")
       .replace(/\r?\n/g, "\\n")
       .replace(/\t/g, "\\t")
-      // Other control characters have no Flux escape.
+      // Other control characters have no Duet escape.
       .replace(/[\u0000-\u001f]/g, "") +
     '"'
   );
 }
 
-/** Why `text` is not a single Flux expression, or undefined when it is. */
+/** Why `text` is not a single Duet expression, or undefined when it is. */
 export function expressionError(text: string): string | undefined {
   if (!text.trim()) return "Enter a value.";
   const prefix = "Component(value: ";
@@ -329,7 +329,7 @@ function listInsertEdit(tokens: Token[], list: ListExpr, index: number, text: st
 }
 
 /**
- * Insert a widget (`snippet`, a Flux call) inside the call at `range` — into
+ * Insert a widget (`snippet`, a Duet call) inside the call at `range` — into
  * `slot`, or its first free widget slot — or before/after it in its list.
  */
 export function insertWidget(

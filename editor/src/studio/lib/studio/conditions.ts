@@ -9,7 +9,7 @@ import { parseSource, type Expr } from "./parser";
  *
  *   isDesktop() && isCurrentRoute(Route.cart) && cartCount > 0 && !state.compact
  *
- * Kept as ordinary Flux inside each property it drives
+ * Kept as ordinary Duet inside each property it drives
  * (`padding: isDesktop() && state.open ? Space.xl : Space.md`), so the
  * preview and the Flutter compiler need nothing new.
  */

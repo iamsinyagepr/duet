@@ -1,14 +1,14 @@
 package project
 
 import (
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/pagedata"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/pagedata"
 )
 
 // Patched is the project with one source changed, as Load would read it
-// after that file is written: flux dev compiles an edit made in its editor
+// after that file is written: duet dev compiles an edit made in its editor
 // straight from it, without reading every file again. Only a page's, a
-// component's or lib.flx's source is patched this way (ok false for
+// component's or lib.duet's source is patched this way (ok false for
 // anything else: Load it). The project it's made from is left as it was.
 func (l *Loaded) Patched(documentID, source string) (patched *Loaded, ok bool) {
 	file := l.FileFor(documentID)

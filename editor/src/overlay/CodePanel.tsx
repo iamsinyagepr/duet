@@ -105,7 +105,7 @@ export function CodePanel({
   if (!file) return null;
   return (
     <aside
-      className="flux-code-panel"
+      className="duet-code-panel"
       style={{ width }}
       aria-label="Code"
       onKeyDown={(event) => {
@@ -117,10 +117,10 @@ export function CodePanel({
         event.stopPropagation();
       }}
     >
-      <div className="flux-code-resize" onPointerDown={resize} role="separator" aria-orientation="vertical" aria-label="Resize the code panel" />
-      <header className="flux-code-head">
+      <div className="duet-code-resize" onPointerDown={resize} role="separator" aria-orientation="vertical" aria-label="Resize the code panel" />
+      <header className="duet-code-head">
         <select
-          className="flux-code-file"
+          className="duet-code-file"
           aria-label="File"
           value={file.documentId}
           onChange={(event) => {
@@ -134,20 +134,20 @@ export function CodePanel({
             </option>
           ))}
         </select>
-        {dirty && <span className="flux-code-dirty" title="Unsaved edits" aria-label="Unsaved edits" />}
-        <span className="flux-code-spacer" />
-        <button type="button" className="flux-code-button" onClick={() => setFormatRequest((n) => n + 1)} title="Format (Shift+Alt+F)">
+        {dirty && <span className="duet-code-dirty" title="Unsaved edits" aria-label="Unsaved edits" />}
+        <span className="duet-code-spacer" />
+        <button type="button" className="duet-code-button" onClick={() => setFormatRequest((n) => n + 1)} title="Format (Shift+Alt+F)">
           Format
         </button>
-        <button type="button" className="flux-code-button is-primary" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
+        <button type="button" className="duet-code-button is-primary" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
           Save
         </button>
-        <button type="button" className="flux-code-close" onClick={onClose} aria-label="Close the code panel" title="Close">
+        <button type="button" className="duet-code-close" onClick={onClose} aria-label="Close the code panel" title="Close">
           ×
         </button>
       </header>
       {changedOnDisk && dirty && (
-        <p className="flux-code-conflict" role="alert">
+        <p className="duet-code-conflict" role="alert">
           {file.path} changed on disk.{" "}
           <button
             type="button"
@@ -161,7 +161,7 @@ export function CodePanel({
           </button>
         </p>
       )}
-      <div className="flux-code-editor studio-code-editor">
+      <div className="duet-code-editor studio-code-editor">
         <CdslEditor
           key={file.documentId}
           value={text}
@@ -189,13 +189,13 @@ export function CodePanel({
           }}
         />
       </div>
-      <footer className="flux-code-foot">
+      <footer className="duet-code-foot">
         <span>
           {problems.length ? `${problems.length} ${problems.length === 1 ? "error" : "errors"}` : "No errors"}
           {problems[0] ? `: ${problems[0].message}` : ""}
         </span>
-        <span className="flux-code-spacer" />
-        {status && <span className={status.tone === "error" ? "flux-code-error" : "flux-code-ok"}>{status.text}</span>}
+        <span className="duet-code-spacer" />
+        {status && <span className={status.tone === "error" ? "duet-code-error" : "duet-code-ok"}>{status.text}</span>}
         <span>
           Ln {cursor.line}, Col {cursor.column}
         </span>

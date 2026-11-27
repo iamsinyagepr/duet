@@ -1,4 +1,4 @@
-// flux dev injects this into the site it serves (only in dev): it mounts the
+// duet dev injects this into the site it serves (only in dev): it mounts the
 // editor in a shadow root of its own, so the page's styles don't reach the
 // editor and Studio's styles don't reach the page.
 import { createRoot } from "react-dom/client";
@@ -8,8 +8,8 @@ import { App } from "./App";
 import styles from "virtual:overlay-styles";
 
 function mount() {
-  if (document.querySelector("flux-editor")) return;
-  const host = document.createElement("flux-editor");
+  if (document.querySelector("duet-editor")) return;
+  const host = document.createElement("duet-editor");
   document.documentElement.appendChild(host);
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
@@ -19,7 +19,7 @@ function mount() {
   shadow.appendChild(container);
   // Menus and cards portal here, inside the shadow root.
   const portals = document.createElement("div");
-  portals.className = "studio-root flux-portals";
+  portals.className = "studio-root duet-portals";
   shadow.appendChild(portals);
   setPortalRoot(portals);
   createRoot(container).render(<App host={host} />);

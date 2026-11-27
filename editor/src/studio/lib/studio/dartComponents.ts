@@ -1,7 +1,7 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/dartComponents.ts). Edit it there, then npm run sync.
 /**
  * Dart mode (dartMode.ts): a project converted, for good, to the Flutter
- * code its Flux compiled to, built as its files are. What Studio checks of
+ * code its Duet compiled to, built as its files are. What Studio checks of
  * those files: their paths and sizes, never their Dart.
  */
 

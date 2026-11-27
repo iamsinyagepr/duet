@@ -13,7 +13,7 @@ import { StudioIcon } from "../studio-icon/StudioIcon";
  * The cards a context menu opens when a value needs choosing rather than
  * guessing: an icon from the catalogue, a border's width and colour, a
  * gradient's colours and style, data with an image in it. Each writes the
- * Flux for its value (onSet) and nothing until then; Escape, ✕ or a click
+ * Duet for its value (onSet) and nothing until then; Escape, ✕ or a click
  * elsewhere writes nothing. Where the menu was, kept on screen.
  */
 export function ValueCard({ x, y, title, onClose, wide = false, children }: { x: number; y: number; title: string; onClose(): void; wide?: boolean; children: ReactNode }) {

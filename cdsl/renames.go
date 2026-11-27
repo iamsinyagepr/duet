@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// Names Flux has replaced, and the source rewrite that moves a project to
-// the new ones (upskaleapp's renames.ts): flux migrate runs it on a folder,
+// Names Duet has replaced, and the source rewrite that moves a project to
+// the new ones (upskaleapp's renames.ts): duet migrate runs it on a folder,
 // Studio as a project opens. The old names keep working, with a warning.
 
 // Renamed are old names and the ones they are now.

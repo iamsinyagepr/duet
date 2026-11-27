@@ -2,7 +2,7 @@
 import type { Expr } from "./parser";
 
 /**
- * A property driven by a state or option, kept as an ordinary Flux
+ * A property driven by a state or option, kept as an ordinary Duet
  * conditional so the preview and the Flutter compiler need nothing new:
  *
  *   bool:  color: state.open ? Color.danger : Color.text

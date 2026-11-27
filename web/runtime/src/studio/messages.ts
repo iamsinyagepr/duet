@@ -1,6 +1,6 @@
-// Flux's t("key", values): a project's messages in the language on screen,
+// Duet's t("key", values): a project's messages in the language on screen,
 // as the website has them. Studio's preview has this same file (upskaleapp:
-// src/lib/studio/fluxMessages.ts) and the Flutter runtime the same rules in
+// src/lib/studio/duetMessages.ts) and the Flutter runtime the same rules in
 // Dart (studio_runtime.dart, studioTranslate): change all three.
 //
 // Messages are by language, then key: a text with {name} placeholders, or
@@ -8,9 +8,9 @@
 // 0 and there's a zero form, one when it's 1, else other).
 
 /** A message: a text, or its plural forms. */
-export type FluxMessage = string | { zero?: string; one?: string; other: string };
+export type DuetMessage = string | { zero?: string; one?: string; other: string };
 /** A project's messages: language → key → message. */
-export type FluxMessages = Record<string, Record<string, FluxMessage>>;
+export type DuetMessages = Record<string, Record<string, DuetMessage>>;
 
 /** The language a project starts in when the visitor's own has no messages. */
 export const DEFAULT_LANGUAGE = "en";
@@ -24,7 +24,7 @@ function fill(text: string, values: Record<string, unknown>): string {
 
 /** A message in a language, else the default language, else its key. */
 export function translate(
-  messages: FluxMessages | undefined,
+  messages: DuetMessages | undefined,
   language: string,
   fallback: string,
   key: unknown,
@@ -44,7 +44,7 @@ export function translate(
  * The language to start in: one the visitor's device asks for (en-ZA asks
  * for en too) that the project has messages in, else the project's own.
  */
-export function startLanguage(messages: FluxMessages | undefined, wanted: readonly string[], fallback: string): string {
+export function startLanguage(messages: DuetMessages | undefined, wanted: readonly string[], fallback: string): string {
   const have = Object.keys(messages ?? {});
   for (const tag of wanted) {
     const lower = tag.toLowerCase();

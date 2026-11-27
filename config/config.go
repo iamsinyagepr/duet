@@ -6,8 +6,8 @@ package config
 import (
 	"regexp"
 
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
 // MaxCustomTokens is how many tokens of its own a group may add.
@@ -16,7 +16,7 @@ const MaxCustomTokens = 24
 // Groups are the config groups backed by tokens, in validation order.
 var Groups = []string{"colors", "spacing", "radii", "fontSizes", "iconSizes"}
 
-// TokenGroups maps a Flux token family to its config group.
+// TokenGroups maps a Duet token family to its config group.
 var TokenGroups = map[string]string{
 	"Color":    "colors",
 	"Space":    "spacing",

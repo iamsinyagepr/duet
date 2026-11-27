@@ -1,6 +1,6 @@
 package cdsl
 
-import "github.com/iamsinyagepr/flux/js"
+import "github.com/iamsinyagepr/duet/js"
 
 // A Box's hover:, pressed: and focused: styles (Style(...)), as every
 // renderer draws them: the Box rewritten so each value it overrides is a

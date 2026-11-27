@@ -5,10 +5,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/pagedata"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/pagedata"
 )
 
 // ownData is what a component fetches itself: its usingClient's Tenant and
@@ -42,7 +42,7 @@ func componentData(sources *js.Object[string]) []dart.Page {
 }
 
 // ownDataCache is each component source's own data, read once per text
-// (flux dev compiles on every edit; most components are as they were).
+// (duet dev compiles on every edit; most components are as they were).
 var ownDataCache = struct {
 	sync.Mutex
 	bySource map[string][]pagedata.Import

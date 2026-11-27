@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 // The Library's components, on one page: a Lottie, and a Google map with a marker.

@@ -1,7 +1,7 @@
-// Builds the overlay flux dev injects into the site it serves:
+// Builds the overlay duet dev injects into the site it serves:
 //
 //   dist/overlay.js                one script, its styles inside it
-//   ../cmd/flux/overlay/overlay.js the same, embedded in the flux binary
+//   ../cmd/duet/overlay/overlay.js the same, embedded in the duet binary
 //
 // Its styles are Studio's own (Tailwind over the synced files, and
 // studio.css) and the overlay's, all inside the shadow root main.tsx makes.
@@ -46,7 +46,7 @@ await build({
   legalComments: "none",
   define: { "process.env.NODE_ENV": '"production"' },
   loader: { ".css": "empty", ".svg": "dataurl", ".png": "dataurl" },
-  banner: { js: "// flux dev's editor: Upskale Studio's context menu and properties panel. Built by editor/scripts/build.mjs. MIT." },
+  banner: { js: "// duet dev's editor: Upskale Studio's context menu and properties panel. Built by editor/scripts/build.mjs. MIT." },
   logLevel: "warning",
   plugins: [
     {
@@ -72,7 +72,7 @@ await build({
   ],
 });
 
-mkdirSync(join(here, "../cmd/flux/overlay"), { recursive: true });
-copyFileSync(join(here, "dist/overlay.js"), join(here, "../cmd/flux/overlay/overlay.js"));
+mkdirSync(join(here, "../cmd/duet/overlay"), { recursive: true });
+copyFileSync(join(here, "dist/overlay.js"), join(here, "../cmd/duet/overlay/overlay.js"));
 const size = readFileSync(join(here, "dist/overlay.js")).length;
-console.log(`built dist/overlay.js (${Math.round(size / 1024)} KB) and cmd/flux/overlay/overlay.js`);
+console.log(`built dist/overlay.js (${Math.round(size / 1024)} KB) and cmd/duet/overlay/overlay.js`);

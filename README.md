@@ -1,6 +1,6 @@
-# Flux
+# Duet
 
-A small, readable language for interfaces. Write a page once in `.flx`, then
+A small, readable language for interfaces. Write a page once in `.duet`, then
 compile it to a server-rendered React website, a Flutter app, or both.
 
 ```
@@ -12,45 +12,54 @@ State(
 
 Build(
   Column(gap: Space.md, padding: Insets(x: 24, y: 48), children: [
-    Text(child: "Hello from Flux", size: FontSize.display, weight: FontWeight.bold),
+    Text(child: "Hello from Duet", size: FontSize.display, weight: FontWeight.bold),
     Button(label: "Clicked ${state.count} times", onTap: SetState(state: "count", value: state.count + 1)),
   ])
 )
 ```
 
 ```sh
-npm create @upskale/flux@latest my-app
+npm create @upskale/duet@latest my-app
 cd my-app
 npm install
-npx flux dev
+npx duet dev
 ```
 
 | Command | Does |
 |---|---|
-| `flux new <name> [--template site\|app\|store\|<slug>]` | start a project |
-| `flux check` | check every `.flx`, as `file:line:col: severity: message` |
-| `flux build [--target web\|flutter]` | compile to `dist/web` (React) or `dist/flutter` |
-| `flux dev` | serve the website, rebuilding as you save |
-| `flux migrate` | `.cdsl` → `.flx`, or an Upskale Studio export into a folder |
-| `flux lsp` | the language server, for editors |
+| `duet new <name> [--template site\|app\|store\|<slug>]` | start a project |
+| `duet check` | check every `.duet`, as `file:line:col: severity: message` |
+| `duet build [--target web\|flutter]` | compile to `dist/web` (React) or `dist/flutter` |
+| `duet dev` | serve the website, rebuilding as you save |
+| `duet migrate` | `.cdsl` → `.duet`, or an Upskale Studio export into a folder |
+| `duet lsp` | the language server, for editors |
 
-Docs: <https://flux.upskalelabs.dev>. The VS Code extension is in
+Docs: <https://duet.upskalelabs.dev>. The VS Code extension is in
 [editors/vscode](editors/vscode).
 
 Start from an Upskale Studio storefront with
-`flux new my-bakery --template maison-crumb`. Browse all 25 templates at
-<https://flux.upskalelabs.dev/templates>. They run on sample data until you
-set `providers.upskale.api` in `flux.json`.
+`duet new my-bakery --template maison-crumb`. Browse all 25 templates at
+<https://duet.upskalelabs.dev/templates>. They run on sample data until you
+set `providers.upskale.api` in `duet.json`.
 
-Flux was CDSL, the language [Upskale Studio](https://upskalelabs.dev) is
+Duet was CDSL, the language [Upskale Studio](https://upskalelabs.dev) is
 written in, and Studio still runs on it. [PLAN.md](PLAN.md) covers how it
 got here and what's next.
+
+### Formerly Flux
+
+Duet was called Flux until 0.2 (`@upskale/flux`, `flux.json`, `.flx`). A
+Flux project still checks and builds as it is; `duet migrate` renames its
+files (`.flx` → `.duet`, `flux.json` → `duet.json`, `.flux/` → `.duet/`).
+The keys an app or a site keeps on a visitor's device (`flux.session`,
+`flux.state.*`, `flux.language` and the `flux_session` cookie) keep their
+names, so nobody is signed out by an update.
 
 ## Developing
 
 ```sh
 go test ./...                  # includes the 360 golden cases
-go run ./cmd/flux check        # in a project
+go run ./cmd/duet check        # in a project
 node scripts/release.mjs 0.1.0 # every platform's binary and npm package, in release/
 ```
 

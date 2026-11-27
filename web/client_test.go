@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/pagedata"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/pagedata"
 )
 
 // A page importing only the customer's own (Client.cart()): nothing is

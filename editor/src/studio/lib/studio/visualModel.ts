@@ -4,7 +4,7 @@
  * properties, what the current value reads as in that field, the component
  * catalogue for the "Add component" picker, and starter declarations.
  *
- * Pure: everything here reads Flux; the edits themselves are sourceEdits.ts.
+ * Pure: everything here reads Duet; the edits themselves are sourceEdits.ts.
  */
 import { literalValue, type CallExpr, type Expr } from "./parser";
 import {
@@ -64,7 +64,7 @@ export type FieldValue =
   | { mode: "bool"; value: boolean }
   | { mode: "token"; family: string; value: string }
   | { mode: "hex"; value: string }
-  /** Anything else is shown as the Flux it is, never rewritten. */
+  /** Anything else is shown as the Duet it is, never rewritten. */
   | { mode: "expression"; text: string };
 
 /** Read an argument for its field; values the field can't represent stay expressions. */
@@ -91,7 +91,7 @@ export function readValue(source: string, expr: Expr | undefined, spec: FieldSpe
   return { mode: "expression", text };
 }
 
-/** The Flux for a field value. */
+/** The Duet for a field value. */
 export function writeValue(value: Exclude<FieldValue, { mode: "unset" }>): string {
   switch (value.mode) {
     case "text":
@@ -181,7 +181,7 @@ export type ActionValue =
   | { kind: "toggle"; state: string }
   | { kind: "message"; message: string }
   | { kind: "option"; name: string }
-  /** Any other action (AddToCart, Actions([...])…): its Flux. */
+  /** Any other action (AddToCart, Actions([...])…): its Duet. */
   | { kind: "other"; text: string };
 
 export function readAction(source: string, expr: Expr | undefined): ActionValue {
@@ -207,7 +207,7 @@ export function readAction(source: string, expr: Expr | undefined): ActionValue 
   return { kind: "other", text };
 }
 
-/** The Flux for an action value (undefined for none: remove the property). */
+/** The Duet for an action value (undefined for none: remove the property). */
 export function writeAction(action: ActionValue): string | undefined {
   switch (action.kind) {
     case "none":
@@ -233,7 +233,7 @@ export interface PickerItem {
   name: string;
   group: string;
   description: string;
-  /** The Flux inserted: the registry's working usage example, or a bare call. */
+  /** The Duet inserted: the registry's working usage example, or a bare call. */
   snippet: string;
   /** A template that must be imported into the project first. */
   templateId?: string;
@@ -338,7 +338,7 @@ export function declaredNames(root: CallExpr | undefined, list: "options" | "sta
 
 /** A short label for a call in the structure tree. */
 /**
- * What the editor calls a constructor, where its Flux name reads poorly:
+ * What the editor calls a constructor, where its Duet name reads poorly:
  * Part (declare) and Use (insert) are both "Snippet" to designers.
  */
 const DISPLAY_NAMES: Record<string, string> = { Part: "Snippet", Use: "Snippet" };

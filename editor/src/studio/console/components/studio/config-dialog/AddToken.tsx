@@ -5,7 +5,7 @@ import { validCustomTokenName, validHexColor, MAX_CUSTOM_TOKENS } from "../../..
 
 /**
  * Adds a project-specific token next to the built-ins — Color.brand,
- * Space.gutter — usable in Flux as soon as Config is applied.
+ * Space.gutter — usable in Duet as soon as Config is applied.
  */
 export function AddToken({
   family,

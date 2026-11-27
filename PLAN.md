@@ -1,71 +1,71 @@
-# Flux: the plan
+# Duet: the plan
 
-Flux is the language Upskale Studio is written in. Until now it was called
+Duet is the language Upskale Studio is written in. Until now it was called
 CDSL and lived inside two private repos. This plan takes it out into its own
 open-source project, with its own name, file extension, website, CLI and
-editor support. Upskale then becomes one user of Flux instead of its owner.
+editor support. Upskale then becomes one user of Duet instead of its owner.
 
 | | |
 |---|---|
-| Language | **Flux** (was CDSL) |
-| Files | **`.flx`** (was `.cdsl`) |
-| Repo | `github.com/iamsinyagepr/flux` (public), this directory |
-| Go module | `github.com/iamsinyagepr/flux` |
-| npm | **`@upskale/flux`** (the CLI), `@upskale/create-flux` (`npm create @upskale/flux`) |
-| CLI | `flux` |
+| Language | **Duet** (was CDSL) |
+| Files | **`.duet`** (was `.cdsl`) |
+| Repo | `github.com/iamsinyagepr/duet` (public), this directory |
+| Go module | `github.com/iamsinyagepr/duet` |
+| npm | **`@upskale/duet`** (the CLI), `@upskale/create-duet` (`npm create @upskale/duet`) |
+| CLI | `duet` |
 | License | MIT |
-| Site | **flux.upskalelabs.dev**, from `site/` in this repo, on its own Vercel project |
+| Site | **duet.upskalelabs.dev**, from `site/` in this repo, on its own Vercel project |
 | Compiler | **Go**, one native binary (the code that is `upskale-backend/internal/studio` today) |
 
 ## Status (2026-11-17)
 
 **Done, and checked:**
 - **Phase 1, the move.** The compiler is here as module
-  `github.com/iamsinyagepr/flux`, copied as files without the backend's
+  `github.com/iamsinyagepr/duet`, copied as files without the backend's
   history and scanned for secrets (none found; the only key-like string is
   a test's fake one). All 360 golden cases pass. New in Go:
   `pagedata.FromSource`, a port of Studio's `readPageFields`. It reads a
   page's route, data and SEO from its own source, and matches Studio on all
   409 Page-form golden pages.
-- **Phase 2, the rename.** CDSL became Flux and `.cdsl` became `.flx` in
+- **Phase 2, the rename.** CDSL became Duet and `.cdsl` became `.duet` in
   Studio (`upskaleapp`): the editor's text, Claude's brief and tools, the
   docs, the desktop app's session files (which still accept `.cdsl`, so an
   older session's files get cleared) and the generated code's headers. The
   TypeScript compiler regenerated the golden cases into this repo
   (`export-studio-compiler.mjs` and `export-web-runtime.mjs` now write
   here), and Go still matches them byte for byte. `CDSL.md` is now
-  `FLUX.md`.
-- **Phase 3, the CLI.** `cmd/flux` provides `new` (templates `site`, `app` and
+  `DUET.md`.
+- **Phase 3, the CLI.** `cmd/duet` provides `new` (templates `site`, `app` and
   `store`), `check`, `build --target web|flutter`, `dev` (watch, rebuild
   only what changed, Vite serving it), `migrate` (renames `.cdsl` files, or
   lays out a Studio `.upskale.json` export), `lsp` and `version`.
-  `project/` reads `flux.json`, merging a partial theme over Studio's
-  defaults, along with the `.flx` sources. The npm packages work the way
+  `project/` reads `duet.json`, merging a partial theme over Studio's
+  defaults, along with the `.duet` sources. The npm packages work the way
   esbuild's do (`npm/`, `scripts/release.mjs`): one launcher plus six platform
   packages, tested by installing the packed tarballs. CI and release
   workflows are in `.github/workflows`.
 - **Phase 4, the site** (`site/`). It has a landing page and 14 docs pages,
   prerendered. The widget reference is generated from `registry/registry.json`,
-  and every Flux sample on the site passes `flux check`. It builds, but
+  and every Duet sample on the site passes `duet check`. It builds, but
   isn't deployed: that's the owner's.
-- **Phase 5.** The Upskale site's Studio pages say Flux and link to
-  flux.upskalelabs.dev.
+- **Phase 5.** The Upskale site's Studio pages say Duet and link to
+  duet.upskalelabs.dev.
 - **Phase 6, the VS Code extension** (`editors/vscode`). It has the grammar,
-  language configuration, snippets, `flux.json` schema, the language client
-  for `flux lsp`, and commands. A packaged `.vsix` (3.5 MB, with `flux.exe`
+  language configuration, snippets, `duet.json` schema, the language client
+  for `duet lsp`, and commands. A packaged `.vsix` (3.5 MB, with `duet.exe`
   inside) builds, and a release workflow publishes per platform to the
   Marketplace and Open VSX.
 
-- **The editor in `flux dev`** (`editor/`, 2026-11-18). Upskale Studio's context
-  menu and properties panel run over the site `flux dev` serves: press E,
+- **The editor in `duet dev`** (`editor/`, 2026-11-18). Upskale Studio's context
+  menu and properties panel run over the site `duet dev` serves: press E,
   click a widget to edit its properties, or right-click for the menu. Each
-  edit rewrites the widget's `.flx` file. The editors are Studio's own code,
+  edit rewrites the widget's `.duet` file. The editors are Studio's own code,
   synced from upskaleapp by `editor/scripts/sync-from-studio.mjs` (88
   files, with Studio's console API and desktop bridge replaced by stand-ins),
-  and built into `cmd/flux/overlay/overlay.js`, which is embedded in the
+  and built into `cmd/duet/overlay/overlay.js`, which is embedded in the
   binary. Dev builds mark each widget with its source position
-  (`flux.WebOptions{Marks}`); shipped builds don't, and a test holds that.
-  `flux dev`'s editing server listens on 127.0.0.1 only, and needs the
+  (`duet.WebOptions{Marks}`); shipped builds don't, and a test holds that.
+  `duet dev`'s editing server listens on 127.0.0.1 only, and needs the
   session's token and the dev site's origin. It refuses a save to a file
   that changed on disk since the edit was made. Tested in Edge: select, a
   panel edit written to disk with the panel staying open, the menu,
@@ -78,32 +78,32 @@ React's CommonJS). It now applies to `vite build` only. Builds were never
 affected.
 
 **Still to do:**
-- Create `github.com/iamsinyagepr/flux` (public) and push, then tag
+- Create `github.com/iamsinyagepr/duet` (public) and push, then tag
   `v0.1.0`. Add the `NPM_TOKEN`, `VSCE_PAT` and `OVSX_PAT` secrets, the
   `@upskale` npm scope, and the `upskale` Marketplace publisher.
 - **`upskale-backend` switches to the module.** This needs the public repo
-  first: `go get github.com/iamsinyagepr/flux@v0.1.0`, change the imports in
+  first: `go get github.com/iamsinyagepr/duet@v0.1.0`, change the imports in
   `internal/server/studio.go` and `storefront_builds.go`
-  (`studio.` → `flux.`), then delete `internal/studio`. Until then the
+  (`studio.` → `duet.`), then delete `internal/studio`. Until then the
   backend's copy still writes "Edit the CDSL source" in generated headers,
-  while Studio's preview writes "Flux". That's cosmetic, and the TypeScript
+  while Studio's preview writes "Duet". That's cosmetic, and the TypeScript
   compiler is the source of truth.
-- **`flux fmt`**: port `formatter.ts`, with golden cases from it.
+- **`duet fmt`**: port `formatter.ts`, with golden cases from it.
 - **Internal names**: the Go package `cdsl`, Studio's `cdslString` and
   `CdslEditor`, and CSS classes still say cdsl. Renaming them is a
   mechanical pass that nobody sees, so it's left for its own change.
 - **Language server**: go to definition, document symbols, folding and
-  format on save (after `flux fmt`), plus richer hovers once the registry
+  format on save (after `duet fmt`), plus richer hovers once the registry
   exports its descriptions.
 - **Providers as a real boundary**: `Tenant.*` is still built into the
-  checker rather than turned on by `flux.json`. The config shape is ready
+  checker rather than turned on by `duet.json`. The config shape is ready
   (`providers.upskale`), but the checker doesn't yet refuse `Tenant`
   without it.
 - **Phase 7**, Studio on the Wasm build, is unchanged.
 
 ## Where things are today
 
-Flux has two implementations, kept identical by golden tests:
+Duet has two implementations, kept identical by golden tests:
 
 - **Go**: `upskale-backend/internal/studio` (~11k lines). It has the parser
   and checker (`cdsl/`), the registry, page data, the Dart/Flutter compiler
@@ -130,8 +130,8 @@ language:
 ## Shape of the open-source project
 
 ```
-flux/
-  cmd/flux/            the CLI (one binary)
+duet/
+  cmd/duet/            the CLI (one binary)
   syntax/              lexer, parser, AST            (was cdsl/parser.go, ast.go)
   check/               the checker, diagnostics      (was cdsl/analysis.go, blocks.go, …)
   registry/            built-in widgets, functions, tokens
@@ -139,19 +139,19 @@ flux/
   lsp/                 language server               (new in Go: port of languageService.ts)
   data/                data sources: Http, plus providers
   providers/upskale/   the Tenant.* provider (Upskale's public tenant API)
-  compile/flutter/     .flx → Flutter project        (was dart/, flutter/)
-  compile/web/         .flx → React website          (was web/)
+  compile/flutter/     .duet → Flutter project        (was dart/, flutter/)
+  compile/web/         .duet → React website          (was web/)
   runtime/             the Dart and web runtimes the output uses
   testdata/golden/     the parity cases
-  npm/                 @upskale/flux and its per-platform binary packages
-  create-flux/         npm create @upskale/flux
+  npm/                 @upskale/duet and its per-platform binary packages
+  create-duet/         npm create @upskale/duet
   editors/vscode/      the VS Code extension
-  site/                flux.upskalelabs.dev
+  site/                duet.upskalelabs.dev
 ```
 
-**Providers** are how Flux stays general and Upskale stays first-class.
-Core Flux knows `Http(...)`. A provider adds a named source with its types,
-and `flux.json` turns it on:
+**Providers** are how Duet stays general and Upskale stays first-class.
+Core Duet knows `Http(...)`. A provider adds a named source with its types,
+and `duet.json` turns it on:
 
 ```json
 { "name": "my-shop", "targets": ["web", "flutter"], "providers": { "upskale": { "api": "https://api.example.com" } } }
@@ -160,7 +160,7 @@ and `flux.json` turns it on:
 With the `upskale` provider turned on, `Tenant.product(id:)` and its types
 work exactly as they do in Studio today. Without it, the checker says
 `Tenant` is unknown and suggests turning the provider on. The storefront
-components belong to the same provider, so a plain Flux project doesn't ship
+components belong to the same provider, so a plain Duet project doesn't ship
 them.
 
 ## The CLI
@@ -168,37 +168,37 @@ them.
 Install it the way people install React tooling:
 
 ```sh
-npm create @upskale/flux@latest my-app     # scaffold a project
-npm install -D @upskale/flux               # or: npm i -g @upskale/flux
-go install github.com/iamsinyagepr/flux/cmd/flux@latest   # Go users
+npm create @upskale/duet@latest my-app     # scaffold a project
+npm install -D @upskale/duet               # or: npm i -g @upskale/duet
+go install github.com/iamsinyagepr/duet/cmd/duet@latest   # Go users
 ```
 
-The npm package works like esbuild's. `@upskale/flux` is a small JS shim,
+The npm package works like esbuild's. `@upskale/duet` is a small JS shim,
 and `optionalDependencies` pull in the one native binary that fits the
-machine: `@upskale/flux-win32-x64`, `-darwin-arm64`, `-darwin-x64`,
+machine: `@upskale/duet-win32-x64`, `-darwin-arm64`, `-darwin-x64`,
 `-linux-x64` and `-linux-arm64`. Nothing compiles on install, and Go isn't
 needed. A GitHub release also attaches the bare binaries. Scoop and Homebrew
 come later.
 
 | Command | Does |
 |---|---|
-| `flux new <name> [--template app\|site\|store\|<slug>]` | scaffold from a built-in or storefront template |
-| `flux check` | parse and check every `.flx`, with diagnostics as `file:line:col` |
-| `flux fmt [--check]` | format in place, or fail CI when files aren't formatted |
-| `flux build --target web\|flutter` | compile to `dist/web` (a React site) or `dist/flutter` (a Flutter project) |
-| `flux dev` | watch, rebuild and serve the web target with live reload |
-| `flux lsp` | the language server, over stdio (the VS Code extension uses it) |
-| `flux migrate` | rename `.cdsl` → `.flx` and rewrite old syntax |
-| `flux version` | the compiler version, which is stamped into every build |
+| `duet new <name> [--template app\|site\|store\|<slug>]` | scaffold from a built-in or storefront template |
+| `duet check` | parse and check every `.duet`, with diagnostics as `file:line:col` |
+| `duet fmt [--check]` | format in place, or fail CI when files aren't formatted |
+| `duet build --target web\|flutter` | compile to `dist/web` (a React site) or `dist/flutter` (a Flutter project) |
+| `duet dev` | watch, rebuild and serve the web target with live reload |
+| `duet lsp` | the language server, over stdio (the VS Code extension uses it) |
+| `duet migrate` | rename `.cdsl` → `.duet` and rewrite old syntax |
+| `duet version` | the compiler version, which is stamped into every build |
 
 A project:
 
 ```
 my-app/
-  flux.json
-  pages/home.flx
-  components/Header.flx
-  shell.flx
+  duet.json
+  pages/home.duet
+  components/Header.duet
+  shell.duet
 ```
 
 ## Phases
@@ -208,9 +208,9 @@ or the storefront builds broken.
 
 ### Phase 0: repo and identity (this commit)
 - [x] This directory, `LICENSE` (MIT), `README.md` and this plan.
-- [ ] Create `github.com/iamsinyagepr/flux` (public) and push it. **Needs
+- [ ] Create `github.com/iamsinyagepr/duet` (public) and push it. **Needs
       your go-ahead: it's public from the first push.**
-- [ ] Claim the `@upskale` npm scope and add the `flux.upskalelabs.dev`
+- [ ] Claim the `@upskale` npm scope and add the `duet.upskalelabs.dev`
       DNS record.
 
 ### Phase 1: move the Go compiler out
@@ -218,25 +218,25 @@ or the storefront builds broken.
   history (that history may name tenants, URLs or secrets). Change the
   module path. Rename the `cdsl` package to `syntax`/`check`.
 - Bring the golden cases with it. `upskaleapp/scripts/export-studio-compiler.mjs`
-  now writes them into `flux/testdata/golden`.
+  now writes them into `duet/testdata/golden`.
 - Remove the Upskale-specific parameters from the compile API: replace
   `apiURL`/`storeID` with provider config. The `Tenant.*` resolution moves
   to `providers/upskale`.
 - Scan the code for secrets and internal URLs before going public
   (gitleaks, plus a manual read of `testdata`).
-- `upskale-backend` requires `github.com/iamsinyagepr/flux` and deletes
+- `upskale-backend` requires `github.com/iamsinyagepr/duet` and deletes
   `internal/studio`. The `internal/server` changes are import paths plus
   turning on the `upskale` provider. Done when the golden tests pass in both
   repos and a storefront build gives byte-identical output before and after.
 
-### Phase 2: rename CDSL → Flux, `.cdsl` → `.flx`
+### Phase 2: rename CDSL → Duet, `.cdsl` → `.duet`
 - Rename the language everywhere: identifiers, messages, docs, `CDSL.md` →
-  the Flux language reference.
-- Studio (`upskaleapp`): file names become `pages/<id>.flx`,
-  `components/<Name>.flx`, `shell.flx` and `main.flx`. A saved project
+  the Duet language reference.
+- Studio (`upskaleapp`): file names become `pages/<id>.duet`,
+  `components/<Name>.duet`, `shell.duet` and `main.duet`. A saved project
   with `.cdsl` paths is renamed as it opens, the way `storeRoutes.ts` moves
   store pages. The desktop CLI (`upskale-studio.mjs`) and Studio's MCP tools
-  accept both extensions for one release, then only `.flx`.
+  accept both extensions for one release, then only `.duet`.
 - Update `StudioDocs.tsx`, the registry's descriptions and Claude's brief in
   the same change (see "Document CDSL changes").
 - Check the syntax for anything that only made sense under the old name.
@@ -245,23 +245,23 @@ or the storefront builds broken.
   to the Go one. Phase 7 replaces it.
 
 ### Phase 3: the CLI
-- `cmd/flux`: `check`, `fmt`, `build`, `dev`, `new`, `migrate`, `version`.
+- `cmd/duet`: `check`, `fmt`, `build`, `dev`, `new`, `migrate`, `version`.
 - Port the formatter from `formatter.ts` to Go, with golden cases from the
-  TS one so `flux fmt` and Studio's formatter agree byte for byte.
-- `flux.json`: its schema, published for editors.
-- The templates `create-flux` offers: `app` (Flutter), `site` (web) and
+  TS one so `duet fmt` and Studio's formatter agree byte for byte.
+- `duet.json`: its schema, published for editors.
+- The templates `create-duet` offers: `app` (Flutter), `site` (web) and
   `store` (with the `upskale` provider).
 - The release workflow: tag `v*`, then GoReleaser cross-compiles five
   binaries, attaches them to the GitHub release and publishes the six npm
   packages with provenance.
-- Done when `npm create @upskale/flux@latest demo && cd demo && npx flux dev`
+- Done when `npm create @upskale/duet@latest demo && cd demo && npx duet dev`
   works on a clean Windows, macOS and Linux machine.
 
-### Phase 4: the site, flux.upskalelabs.dev
+### Phase 4: the site, duet.upskalelabs.dev
 A Vite + React site in `site/`, prerendered like the Upskale site. It uses
-Flux's own visual identity, derived from Upskale's tokens but not
+Duet's own visual identity, derived from Upskale's tokens but not
 Upskale-branded. One `tokens.css` is its single source for colours and type.
-- **Landing**: what Flux is in one line, a side-by-side `.flx` and its
+- **Landing**: what Duet is in one line, a side-by-side `.duet` and its
   rendered output, the install command, and the three things that set it
   apart (one source compiles to a website and a Flutter app; a checker that
   says what's wrong and where; typed data from any API). Then links to the
@@ -276,58 +276,58 @@ Upskale-branded. One `tokens.css` is its single source for colours and type.
 
 ### Phase 5: the Upskale site lets go
 - `docs.studio.tsx`, `products.studio.tsx`, `products.index.tsx` and
-  `StudioPlayground.tsx` say "written in **Flux**" and link to
-  flux.upskalelabs.dev for the language. The Upskale site stops documenting
+  `StudioPlayground.tsx` say "written in **Duet**" and link to
+  duet.upskalelabs.dev for the language. The Upskale site stops documenting
   the language itself and only covers Studio.
-- The `Welcome.cdsl` labels become `Welcome.flx`.
+- The `Welcome.cdsl` labels become `Welcome.duet`.
 
 ### Phase 6: the VS Code extension
-In `editors/vscode`, published as `upskale.flux` to the VS Code Marketplace
+In `editors/vscode`, published as `upskale.duet` to the VS Code Marketplace
 and Open VSX (for Cursor, VSCodium and others).
-- **Grammar**: a TextMate grammar for `.flx` (blocks, constructors, named
+- **Grammar**: a TextMate grammar for `.duet` (blocks, constructors, named
   arguments, `${…}` interpolation, tokens like `Space.md`, types in
   `name<Type>`) and `language-configuration.json` (brackets, comments,
   auto-close, folding).
-- **Language server**: `flux lsp` in Go, ported from Studio's
+- **Language server**: `duet lsp` in Go, ported from Studio's
   `languageService.ts`, `editorHover.ts`, `completionContext.ts` and
   `folding.ts`. It gives diagnostics as you type, completion (widgets,
   parameters, tokens, data fields from declared types), hover docs from the
   registry, format on save, go to definition (a `Use(part:)`, a component,
   a data entry), document symbols and folding.
 - **Binary**: the extension ships per-platform builds (`vsce --target`),
-  each with its `flux` binary inside. If the project has a `flux` in
+  each with its `duet` binary inside. If the project has a `duet` in
   `node_modules`, the extension uses that instead, so the editor and the
   build always agree.
-- **Commands**: Flux: Build, Flux: Preview (`flux dev` in a webview), Flux:
+- **Commands**: Duet: Build, Duet: Preview (`duet dev` in a webview), Duet:
   Migrate from CDSL.
 - **Snippets** for `Page`, `Component`, `usingServer` and `State`.
 - **Release**: a tag `vscode-v*` triggers CI, which publishes with
   `VSCE_PAT` and `OVSX_PAT`.
-- Done when a `.flx` file opened in VS Code gets highlighting, the same
-  diagnostics `flux check` gives, completion and format on save.
+- Done when a `.duet` file opened in VS Code gets highlighting, the same
+  diagnostics `duet check` gives, completion and format on save.
 
-### Phase 7: Studio on Flux
+### Phase 7: Studio on Duet
 - Build the Go compiler to WebAssembly and make it an npm package
-  (`@upskale/flux-wasm`). Studio's browser editor moves to it piece by
+  (`@upskale/duet-wasm`). Studio's browser editor moves to it piece by
   piece (checker, then formatter, then language service), each step
   covered by the golden cases. Once nothing in `upskaleapp/src/lib/studio`
-  duplicates Flux, the TypeScript copy is deleted and Flux has one
+  duplicates Duet, the TypeScript copy is deleted and Duet has one
   implementation.
 - If the Wasm build turns out too heavy for the browser (size, start-up
   time), keep the TypeScript copy and keep parity through the published
   golden cases. Decide after measuring, not before.
 
 ### Phase 8: a general-purpose language
-Flux draws screens well, but an app's logic, data flow and interaction each
+Duet draws screens well, but an app's logic, data flow and interaction each
 need a built-in made for it, and the built-ins are a storefront's. Phase 8
-closes the gaps a review of the language found (2026-11-21), so a Flux app
+closes the gaps a review of the language found (2026-11-21), so a Duet app
 needn't be a shop.
 
 **Every feature lands in all of these, or it isn't done:** Studio's
 registry, checker and preview; Studio's Flutter compiler and runtime; the
 export to this repo (`registry.json`, the Dart runtime, the golden cases,
 byte for byte); the Go checker, Flutter emitter and website emitter with
-its React runtime; and the docs (`FLUX.md`, the site's reference). Until
+its React runtime; and the docs (`DUET.md`, the site's reference). Until
 Phase 7 makes Go the one implementation, each feature is written twice:
 doing Phase 7 first would halve Phase 8.
 
@@ -349,7 +349,7 @@ In order:
    runtime; exported, with the Go Flutter emitter matching byte for byte
    (golden cases `usage-request`, `corpus-market-contact-form`); the website
    emitter, runtime and `/studio-request` route (`web/requests.go`); and
-   `FLUX.md`. Checked end to end on a website (success, a 422 with the API's
+   `DUET.md`. Checked end to end on a website (success, a 422 with the API's
    message, a PUT, a secret sent by the server and in none of the 176 files
    the browser loaded) and with `flutter analyze` on an app that sends them.
    Fixed on the way: a `Form`'s `onSubmit` reads `form.values` on the
@@ -401,7 +401,7 @@ In order:
    **Done (2026-11-22):** all of it, in Studio (registry, checker, preview,
    Flutter compiler and runtime), the Go checker and both emitters, and the
    website runtime. The functions are one file in Studio
-   (`fluxFunctions.ts`) and the website (`web/runtime/src/studio/functions.ts`)
+   (`duetFunctions.ts`) and the website (`web/runtime/src/studio/functions.ts`)
    and `studioLibraryFunction` in Dart, checked to agree on 38 cases; dates
    are ISO text. Arguments after the required ones can be left out (`a?`
    in the registry). `x => …` takes the place of a field in `map`,
@@ -412,13 +412,13 @@ In order:
    is a block; a let's value is compiled where its name is read. Golden
    cases `edge-library-functions`, `edge-members`, `edge-lambdas`,
    `edge-list-state`, `blocks-let` and their misused twins; each checked
-   with `flutter analyze` and on a website (`flux dev`). Fixed on the way:
+   with `flutter analyze` and on a website (`duet dev`). Fixed on the way:
    a record a website's arrow function returns is parenthesised.
 4. **Actions and events.** `Delay`, `Every` (a timer), `OpenUrl` (and
    `mailto:`, `tel:`), `CopyText`, `Share`; `onHover`, `onFocus`,
    `onLongPress`, `onAppear`, `onScrollEnd`; `Shortcut(key:, onPress:)`;
    saved state (`State(… saved: true)`, kept between visits); sign-in
-   that isn't the shop's (an OAuth or session provider in `flux.json`).
+   that isn't the shop's (an OAuth or session provider in `duet.json`).
    **Done (2026-11-22):** all but sign-in, in Studio, both compilers, the
    Dart runtime (`StudioEvents`, `StudioScrollEnd`, `StudioEvery`,
    `StudioShortcut`, `studioOpenUrl`, `studioCopyText`, `studioShare`,
@@ -431,7 +431,7 @@ In order:
    copies there and says so. Golden `edge-events-and-actions`, `flutter
    analyze`, and every one checked on a website (saved state across a
    reload). Studio's preview runs them all but doesn't keep saved state.
-   Then sign-in that isn't the shop's: `flux.json`'s `providers.auth`
+   Then sign-in that isn't the shop's: `duet.json`'s `providers.auth`
    (`signIn`, `me`, optional `signUp`, `signOut`, and where the answer
    keeps `token` and `user`). The same `SignIn`/`SignUp`/`SignOut` and
    `Client.session()` (now with `user`) go to the project's API, and
@@ -440,7 +440,7 @@ In order:
    `web/account.go`), the token in an HttpOnly cookie, sent with `auth`
    imports by the data server function (and from an app's `Authorization`
    through `/studio-data`); the apps keep it in secure storage
-   (`StudioAccount`, `StudioAccountScope`). `flux check` validates the
+   (`StudioAccount`, `StudioAccountScope`). `duet check` validates the
    addresses and wants `providers.auth` for `auth: true`. Golden
    `project-own-sign-in`; `flutter analyze`; checked on a website (a wrong
    password in the API's words, both imports there at once after signing
@@ -491,9 +491,9 @@ In order:
    too big, wrong type, a Record state, and a multipart upload arriving as
    a text field and a file part).
 6. **Styling and motion.** `hover:`, `pressed:`, `focused:` and
-   `disabled:` style overrides; the project's own tokens in `flux.json`
+   `disabled:` style overrides; the project's own tokens in `duet.json`
    (more colours, spaces and sizes); `Transition` (a change animates);
-   breakpoints set in `flux.json`.
+   breakpoints set in `duet.json`.
    **Done (2026-11-22):** a Box's `hover:`, `pressed:` and `focused:` take
    a `Style(...)` (background, border, shadow, radius, opacity, scale,
    rotate; pressed wins, then hover): one rewrite (`stateStyles.ts`,
@@ -501,7 +501,7 @@ In order:
    wrapper that tracks them (`StudioStates`, `W.States`, `SourceStates`),
    so each renderer's Box code is unchanged. `transition:` (ms) animates
    every change (`AnimatedContainer`/`AnimatedOpacity` in the apps, a CSS
-   transition on the website and in the preview). `flux.json`'s
+   transition on the website and in the preview). `duet.json`'s
    `breakpoints: { tablet, desktop }` move isTablet()/isDesktop() and
    Responsive's md/lg in all three (validated by both config checkers).
    The project's own colours, spaces, radii and sizes were already
@@ -512,17 +512,17 @@ In order:
    with an `Outlet`), route guards and redirects, a not-found page; and a
    way out: `Custom(name:)` widgets the project writes itself (a React
    component for the website, a Dart widget for the apps, in `custom/`),
-   with npm and pub packages in `flux.json`.
+   with npm and pub packages in `duet.json`.
    **Started (2026-11-22):** functions of a page's or component's own: a
    `Let` whose value is `x => …` is called by its name (`withVat(price)`),
    checked (one value; a Let can't take a function's name), compiled as a
    closure called in place in both Dart compilers and on the website, and
    run in Studio's preview. Goldens `blocks-own-functions` and its misused
    twin; `flutter analyze`; checked on a website.
-   Then: `lib.flx`, a `Let(...)` block checked once on its own (built-ins
+   Then: `lib.duet`, a `Let(...)` block checked once on its own (built-ins
    and its own names only) whose lets are in scope first in every page and
    component (`analyzeLib`/`AnalyzeLib`, `Context.Lib`; Studio's projects
-   carry it as `libSource`, the CLI reads `lib.flx`); layouts, as a
+   carry it as `libSource`, the CLI reads `lib.duet`); layouts, as a
    component with an `Outlet()` placed with `child:` (its content compiled
    in the caller's scope: a `child` field in the app's class, a `child`
    prop on the website); `Redirect(to:, when:)`, a page's guard, replacing
@@ -532,15 +532,15 @@ In order:
    `project-not-found`, `usage-redirect` and misused twins; `flutter
    analyze`; each checked on a website (the not-found page server-rendered,
    Back skipping a redirected page). Studio has no editor tab for
-   `lib.flx` yet (its projects carry it; the file tree doesn't show it).
+   `lib.duet` yet (its projects carry it; the file tree doesn't show it).
    And `Custom(name:, values:, onEvent:)`: the project's own React
    (`custom/<Name>.tsx`, copied to `src/custom/`) and Flutter
    (`custom/<Name>.dart`, to `lib/custom/<name>.dart`, replacing a
    stand-in both Dart compilers write so a project without it still
-   builds), with `flux.json`'s `packages.npm`/`packages.pub` in
-   package.json and pubspec.yaml; `flux dev` watches `custom/`. Golden
+   builds), with `duet.json`'s `packages.npm`/`packages.pub` in
+   package.json and pubspec.yaml; `duet dev` watches `custom/`. Golden
    `usage-custom`; checked on a website (values in, onEvent setting state)
-   and a `flux build --target flutter` app with the project's own widget,
+   and a `duet build --target flutter` app with the project's own widget,
    lib, layout, not-found page and redirect passing `flutter analyze`.
    Then components' own data: a component's `usingClient` may fetch from
    `Tenant.…` (not the signed-in customer's) and `Http(...)`, its params
@@ -562,7 +562,7 @@ In order:
 8. **The shop out of the core.** `Tenant.*`, `Client.*`, the commerce
    actions, `Route.menu`/`cart`/`checkout`, the shop's `Kind` values and
    `formatMoney`/`discountPercent` move into an `upskale` provider, used
-   when `flux.json` names it; the preview-era names go (`SavePreviewAddress`
+   when `duet.json` names it; the preview-era names go (`SavePreviewAddress`
    becomes `SaveAddress`, and so on, projects migrated as they open);
    `Schema` takes any schema.org type; the registry's descriptions stop
    talking about "the preview".
@@ -570,10 +570,10 @@ In order:
    `ResetPreviewPassword` → `ResetPassword`, `SignOutPreviewCustomer` →
    `SignOut`: one table (`renames.ts`, `cdsl/renames.go`) and a rewrite of
    called names outside strings and comments, run by Studio as a project
-   opens (with its import migration) and by `flux migrate`; the old names
+   opens (with its import migration) and by `duet migrate`; the old names
    still run, with a warning (`SubmitExampleOrder` too, not rewritten: its
-   arguments differ); the templates use the new names. In a flux project
-   whose `flux.json` doesn't name `providers.upskale`, `flux check` reports
+   arguments differ); the templates use the new names. In a duet project
+   whose `duet.json` doesn't name `providers.upskale`, `duet check` reports
    the shop's data (`Tenant.`, `Client.`), actions, record routes,
    `formatMoney`/`discountPercent` and its schemas as the provider's.
    `Schema(type:, values:)` writes any schema.org type into the website's
@@ -581,16 +581,16 @@ In order:
    says what each thing does everywhere, not "in the preview".
    **Still to do:** moving the shop's code itself out of the compilers
    and runtimes into a provider package (today it's gated, not separate).
-9. **Tooling.** `flux fmt`; `flux test` (expressions and components,
+9. **Tooling.** `duet fmt`; `duet test` (expressions and components,
    checked against expected output); translations (`t("key")`, messages
    per language in `messages/`, plurals); the Flutter integration
    warnings only where an integration is really missing.
-   **Done (2026-11-22):** `flux fmt [--check]` (package `format`): token
+   **Done (2026-11-22):** `duet fmt [--check]` (package `format`): token
    based, so comments stay; a group on one line when it fits in 100
    columns, else an entry per line with a trailing comma; parenthesised
    expressions never broken; and it refuses to write a file whose parsed
-   tree would change (tested on every .flx in the repository, 600+: same
-   meaning, and idempotent). `flux test`: `tests/*.flx`, each a
+   tree would change (tested on every .duet in the repository, 600+: same
+   meaning, and idempotent). `duet test`: `tests/*.duet`, each a
    `Tests(name: Expect(value:, equals:, given:))`, worked out by a Go port
    of the preview's evaluator and the function library (package `eval`,
    held to Studio's answers on the library's 38 cases). Components too:
@@ -601,18 +601,18 @@ In order:
    Then translations: `messages/<language>.json` (Studio: the project's
    `messages`, `defaultLanguage`), `t(key, values)` with `{name}`
    placeholders and zero/one/other plurals, `language()`, `SetLanguage`.
-   One rule file (`fluxMessages.ts`, the website's `messages.ts`, Dart's
+   One rule file (`duetMessages.ts`, the website's `messages.ts`, Dart's
    `studioTranslate`); the apps rebuild what calls `t` through an
    `InheritedNotifier` and keep the choice in secure storage; the website's
    components read the language with `useLanguage()` (the server's while
-   hydrating, so no mismatch) and keep it in localStorage; `flux check`
+   hydrating, so no mismatch) and keep it in localStorage; `duet check`
    warns of keys without a message. Golden `project-messages`; `flutter
    analyze`; checked on a website (switching at once, kept across a
    reload). And the "uses the StudioPlatform runtime integration" warning
    now only for what the runtime's own platform doesn't draw or run (read
    from its source): none in a template, 51 before.
 
-### flux dev's edit loop (done, 2026-11-23)
+### duet dev's edit loop (done, 2026-11-23)
 
 An edit took 0.8–1.1 s to show: the save, a full reload of the project,
 recompiling all ~80 site files (370 ms, half of it the runtime-module scan),
@@ -628,8 +628,8 @@ too. Now about 150–300 ms, with one build per save:
   disk), and is compiled from the project the last build read with that file
   changed (`project.Patched`, held to `Load` by a test): no reading every
   file again. The poll knows each file, so the save isn't built twice.
-- **Showing it.** flux dev pushes the changed files straight to the site's
-  dev server (`flux-hot`, a Vite plugin in dev builds only, behind the
+- **Showing it.** duet dev pushes the changed files straight to the site's
+  dev server (`duet-hot`, a Vite plugin in dev builds only, behind the
   editor's token), which serves them from memory and updates the page at
   once; the files are written just after, and that write doesn't update the
   page a second time. The server's own copy is only marked stale, not
@@ -654,12 +654,12 @@ built: the push gives what it was for.
   stay open in `providers/upskale`, or become a private Upskale package?
   Recommended: open. They only call the tenant API, which is documented
   publicly, and an open storefront kit is good marketing for the platform.
-- **Name collisions.** InfluxDB also has a query language called Flux (files
-  `.flux`), and npm's `flux` is Facebook's. Using `.flx`, the `@upskale`
-  scope and "Flux UI language" on the site keep them apart. Check the
+- **Name collisions.** InfluxDB also has a query language called Duet (files
+  `.duet`), and npm's `duet` is Facebook's. Using `.duet`, the `@upskale`
+  scope and "Duet UI language" on the site keep them apart. Check the
   trademark question before the 1.0 announcement.
-- **Versioning.** Start at `0.x`. A `.flx` that checks under 0.N should
-  keep checking under 0.N+1, or `flux migrate` rewrites it.
+- **Versioning.** Start at `0.x`. A `.duet` that checks under 0.N should
+  keep checking under 0.N+1, or `duet migrate` rewrites it.
 - **Governance.** Contributions are under MIT with a DCO sign-off and no
   CLA. Upskale holds the repo.
 
@@ -671,6 +671,6 @@ built: the push gives what it was for.
 - **Publishing private history.** Phase 1 copies files into a fresh history
   and never moves the backend's git history. Scan everything before the
   first public push.
-- **Breaking saved Studio projects.** The `.cdsl` → `.flx` rename has to
+- **Breaking saved Studio projects.** The `.cdsl` → `.duet` rename has to
   happen as a project opens and must never require a manual step. Test it
   against the sandbox business's projects and a desktop project folder.

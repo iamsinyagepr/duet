@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Code, highlightFlux } from "../components/Code";
+import { Code, highlightDuet } from "../components/Code";
 import { Icon } from "../components/Icon";
 import { GITHUB } from "../pages";
 
@@ -125,15 +125,15 @@ function AnimatedSandbox() {
   }, [visibleLength, reducedMotion]);
 
   return (
-    <section className="sandbox" aria-label="Animated Flux code and live preview">
+    <section className="sandbox" aria-label="Animated Duet code and live preview">
       <div className="sandbox-grid">
         <div className="sandbox-editor">
           <div className="sandbox-toolbar">
             <span>
-              <i /> pages/menu.flx
+              <i /> pages/menu.duet
             </span>
             <div className="editor-toolbar-actions">
-              <span>Flux DSL</span>
+              <span>Duet DSL</span>
               <span className="writing-indicator">
                 <i aria-hidden="true" />
                 {reducedMotion ? "READY" : "WRITING"}
@@ -143,11 +143,11 @@ function AnimatedSandbox() {
           <div
             className="editor-surface"
             role="img"
-            aria-label="Flux DSL is typed here while the live preview updates"
+            aria-label="Duet DSL is typed here while the live preview updates"
           >
             <pre ref={codeRef} className="editor-highlight animated-code" aria-hidden="true">
               <code>
-                {highlightFlux(source)}
+                {highlightDuet(source)}
                 <span className="typing-cursor" />
               </code>
             </pre>
@@ -189,7 +189,7 @@ function AnimatedSandbox() {
             )}
           </div>
           <p className="sandbox-note">
-            Watch the live preview change as this Flux file is written.
+            Watch the live preview change as this Duet file is written.
           </p>
         </div>
       </div>
@@ -238,7 +238,7 @@ function StudioScreenshot() {
     <figure
       className="studio-mockup"
       role="img"
-      aria-label="Upskale Studio interface showing a storefront preview beside its Flux source editor"
+      aria-label="Upskale Studio interface showing a storefront preview beside its Duet source editor"
     >
       <div className="studio-mockup-topbar">
         <div className="studio-mockup-brand"><span>F</span> Upskale Studio</div>
@@ -247,12 +247,12 @@ function StudioScreenshot() {
           <span>Usage</span>
           <span>◐ &nbsp;Dark theme</span>
         </div>
-        <div className="studio-mockup-search">⌕ &nbsp;Search Flux and the web</div>
+        <div className="studio-mockup-search">⌕ &nbsp;Search Duet and the web</div>
         <span className="studio-mockup-help">Help</span>
         <span className="studio-mockup-avatar">K</span>
       </div>
       <div className="studio-mockup-toolbar">
-        <span className="studio-mockup-project">☰ &nbsp;menu.flx &nbsp;⌄</span>
+        <span className="studio-mockup-project">☰ &nbsp;menu.duet &nbsp;⌄</span>
         <span className="studio-mockup-tool-separator" />
         <span>＋</span><span>Inspect</span>
         <span className="studio-mockup-device">▯</span>
@@ -314,12 +314,12 @@ function StudioScreenshot() {
           </div>
         </div>
         <section className="studio-mockup-editor" aria-hidden="true">
-          <div className="studio-mockup-tabs"><b>menu.flx</b><span>+</span><span>Route</span><span>Data</span><span>SEO</span></div>
+          <div className="studio-mockup-tabs"><b>menu.duet</b><span>+</span><span>Route</span><span>Data</span><span>SEO</span></div>
           <div className="studio-mockup-code">
             {STUDIO_CODE_LINES.map((line, index) => (
               <div className="studio-mockup-code-line" key={index}>
                 <span className="studio-mockup-line-number">{index + 1}</span>
-                <code className={line.kind ? "is-block" : undefined}>{highlightFlux(line.text || "\u00a0")}</code>
+                <code className={line.kind ? "is-block" : undefined}>{highlightDuet(line.text || "\u00a0")}</code>
               </div>
             ))}
           </div>
@@ -338,14 +338,14 @@ export function Home() {
       <section className="hero">
         <div className="wrap">
           <div className="hero-intro">
-            <span className="eyebrow">.flx · open source · MIT</span>
+            <span className="eyebrow">.duet · open source · MIT</span>
             <h1>
               Write it once.
               <br />
               Ship <span className="hl">everywhere.</span>
             </h1>
             <p className="lede">
-              Flux is a small, readable language for interfaces. One source builds a server-rendered website and a Flutter app.
+              Duet is a small, readable language for interfaces. One source builds a server-rendered website and a Flutter app.
             </p>
             <div className="actions">
               <a className="button primary" href="/docs/getting-started">
@@ -366,19 +366,19 @@ export function Home() {
         <div className="wrap">
           <div className="visual-editor-card">
             <div>
-              <span className="eyebrow">FLUX DEV · LIVE SERVER</span>
+              <span className="eyebrow">DUET DEV · LIVE SERVER</span>
               <h2>Edit the page where you see it.</h2>
               <p>
-                Start your site with <code>flux dev</code> and edit the running page directly. Select widgets, change their
-                properties, move them around, and save the result back to your <code>.flx</code> files.
+                Start your site with <code>duet dev</code> and edit the running page directly. Select widgets, change their
+                properties, move them around, and save the result back to your <code>.duet</code> files.
               </p>
-              <Code lang="sh">{`$ npx flux dev`}</Code>
+              <Code lang="sh">{`$ npx duet dev`}</Code>
               <a className="button primary" href="/docs/getting-started#visual-editing">
                 <Icon name="edit" />
                 Explore visual editing
               </a>
             </div>
-            <div className="visual-editor-tools" aria-label="Flux live editor tools">
+            <div className="visual-editor-tools" aria-label="Duet live editor tools">
               <div>
                 <span className="visual-editor-mark">F</span>
                 <strong>Page editor</strong>
@@ -401,7 +401,7 @@ export function Home() {
               </p>
               <p>
                 <kbd>Ctrl ↵</kbd>
-                <span>Save to .flx</span>
+                <span>Save to .duet</span>
                 <small>The browser updates on rebuild</small>
               </p>
             </div>
@@ -413,7 +413,7 @@ export function Home() {
         <div className="wrap">
           <h2>A language with one job</h2>
           <p>
-            Flux describes what a screen shows and what it does. It doesn't try to be a general-purpose language, so a page reads
+            Duet describes what a screen shows and what it does. It doesn't try to be a general-purpose language, so a page reads
             top to bottom: its route, its data, its state, then what it draws.
           </p>
           <div className="cards">
@@ -421,7 +421,7 @@ export function Home() {
               <FeatureArtwork kind="targets" />
               <h3>Two targets, one source</h3>
               <p>
-                <code>flux build --target web</code> writes a TanStack Start site, rendered on the server with its SEO in the HTML.{" "}
+                <code>duet build --target web</code> writes a TanStack Start site, rendered on the server with its SEO in the HTML.{" "}
                 <code>--target flutter</code> writes a Flutter app. Both come from the same files.
               </p>
             </div>
@@ -432,7 +432,7 @@ export function Home() {
                 An unknown widget, a misspelt token, a parameter that's missing, data read before it's fetched: each comes with a
                 message that says what to write instead, in the editor and in CI.
               </p>
-              <Code lang="text">{`pages/home.flx:11:43: error: Unknown token: FontSize.huge`}</Code>
+              <Code lang="text">{`pages/home.duet:11:43: error: Unknown token: FontSize.huge`}</Code>
             </div>
             <div className="card">
               <FeatureArtwork kind="data" />
@@ -453,18 +453,18 @@ export function Home() {
             <div className="step">
               <h3>Start a project</h3>
               <p>A website, a Flutter app, or a storefront.</p>
-              <Code lang="sh">{`$ npm create @upskale/flux@latest my-app`}</Code>
+              <Code lang="sh">{`$ npm create @upskale/duet@latest my-app`}</Code>
             </div>
             <div className="step">
               <h3>Run it</h3>
               <p>Every save rebuilds only what changed.</p>
               <Code lang="sh">{`$ cd my-app
-$ npx flux dev`}</Code>
+$ npx duet dev`}</Code>
             </div>
             <div className="step">
               <h3>Build it</h3>
               <p>A Node server for the web, or a Flutter project.</p>
-              <Code lang="sh">{`$ npx flux build --target web`}</Code>
+              <Code lang="sh">{`$ npx duet build --target web`}</Code>
             </div>
           </div>
         </div>
@@ -475,7 +475,7 @@ $ npx flux dev`}</Code>
           <h2>Editors included</h2>
           <p>
             The VS Code extension adds highlighting, the checker's diagnostics as you type, completion and hover. It runs{" "}
-            <code>flux lsp</code>, so any editor with a language client gets the same.
+            <code>duet lsp</code>, so any editor with a language client gets the same.
           </p>
           <div className="actions" style={{ marginTop: 20 }}>
             <a className="button secondary" href="/docs/editors">
@@ -493,7 +493,7 @@ $ npx flux dev`}</Code>
       <div className="band">
         <div className="wrap">
           <p>
-            <strong>Flux runs Upskale Studio.</strong> Every page and storefront built in Studio is written in Flux, and the same
+            <strong>Duet runs Upskale Studio.</strong> Every page and storefront built in Studio is written in Duet, and the same
             compiler builds them.
           </p>
           <StudioScreenshot />

@@ -3,7 +3,7 @@ import { bindingFields } from "./dataBindings";
 import { literalValue, type CallExpr } from "./parser";
 
 /**
- * Pages and components, as Flux has them now:
+ * Pages and components, as Duet has them now:
  *
  *   Page(name: "Dish", route: Route(...), data: [...], seo: Seo(...),
  *        states: [...], build: Scaffold(...))

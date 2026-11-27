@@ -6,7 +6,7 @@ import { platform, storage } from "../../../../platform";
 import type { ClaudeTurnOptions } from "../../../../platform/types";
 
 /*
- * What every Claude session shares (Studio's projects, the console, flux
+ * What every Claude session shares (Studio's projects, the console, duet
  * dev's editor): Claude Code on this computer, the mode, effort and model,
  * and the conversation, remembered under its session id. Each session adds
  * how it sends a message (useClaudeMode for a Studio project).
@@ -188,7 +188,7 @@ export interface ClaudeMemory {
   changes: number;
 }
 
-/** A session as ClaudePanel shows it: useClaudeMode's for a Studio project, flux dev's own. */
+/** A session as ClaudePanel shows it: useClaudeMode's for a Studio project, duet dev's own. */
 export interface ClaudeMode {
   available: boolean;
   setup: ClaudeSetup;

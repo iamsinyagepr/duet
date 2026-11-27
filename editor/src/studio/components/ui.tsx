@@ -1,4 +1,4 @@
-// flux dev's stand-in for Studio's UI barrel (upskaleapp/src/components/ui):
+// duet dev's stand-in for Studio's UI barrel (upskaleapp/src/components/ui):
 // the four pieces its synced dialogs use, with the same classes (Tailwind
 // builds them from these files too), and plain links where Studio routes.
 // The real barrel re-exports the console's routed pieces, which stay there.

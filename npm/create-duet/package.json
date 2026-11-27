@@ -1,0 +1,12 @@
+{
+  "name": "@upskale/create-duet",
+  "version": "0.0.0",
+  "description": "Start a Duet project: npm create @upskale/duet@latest",
+  "license": "MIT",
+  "homepage": "https://duet.upskalelabs.dev",
+  "repository": { "type": "git", "url": "git+https://github.com/iamsinyagepr/duet.git", "directory": "npm/create-duet" },
+  "bin": { "create-duet": "index.js" },
+  "files": ["index.js"],
+  "engines": { "node": ">=18" },
+  "dependencies": { "@upskale/duet": "0.0.0" }
+}

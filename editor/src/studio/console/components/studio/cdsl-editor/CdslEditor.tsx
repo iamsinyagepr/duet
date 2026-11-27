@@ -66,7 +66,7 @@ export function CdslEditor({
   onFormatError: (message: string) => void;
   components?: ReadonlyMap<string, ReferenceEntry>;
   componentName?: string;
-  /** The page's imports, as names its Flux may read (pageData's importScope). */
+  /** The page's imports, as names its Duet may read (pageData's importScope). */
   dataScope?: Record<string, string>;
   onOpenComponent: (name: string) => void;
   /** How many steps can be undone and redone, whenever that changes. */

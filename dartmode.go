@@ -1,7 +1,7 @@
-package flux
+package duet
 
-// Dart mode: a project converted, once and for good, from Flux to the
-// Flutter project its Flux compiled to (upskaleapp's src/lib/studio/
+// Dart mode: a project converted, once and for good, from Duet to the
+// Flutter project its Duet compiled to (upskaleapp's src/lib/studio/
 // dartMode.ts). From then on its Dart is its own: a build or a run on a
 // device takes those files exactly as they are, never compiling anything,
 // and adds only lib/upskale_config.dart, the instance it talks to (the
@@ -13,9 +13,9 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/flutter"
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/flutter"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 // LanguageDart marks a project converted to Dart.

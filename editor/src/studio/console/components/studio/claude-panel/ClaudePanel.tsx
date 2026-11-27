@@ -41,7 +41,7 @@ export function ClaudePanel({
   onClearAttachments?: () => void;
   mode: ClaudeMode;
   onClose: () => void;
-  /** What the person is looking at ("pages/menu.flx:24 · Text"), sent with each message. */
+  /** What the person is looking at ("pages/menu.duet:24 · Text"), sent with each message. */
   focus?: string;
   intro?: string;
   suggestions?: string[];

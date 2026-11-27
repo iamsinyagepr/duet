@@ -1,8 +1,8 @@
-package flux
+package duet
 
 import (
 	"encoding/json"
-	"github.com/iamsinyagepr/flux/dart"
+	"github.com/iamsinyagepr/duet/dart"
 	"os"
 	"path/filepath"
 	"strings"

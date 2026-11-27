@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import catalog from "../../../cmd/flux/templates/catalog.json";
+import catalog from "../../../cmd/duet/templates/catalog.json";
 import { Icon } from "../components/Icon";
 
 type Template = {
@@ -17,11 +17,11 @@ const templates: Template[] = catalog;
 
 /** Shows a template in the preview frame that's already open (main.tsx). */
 function showInFrame(frame: HTMLIFrameElement | null, id: string) {
-  frame?.contentWindow?.postMessage({ type: "flux:show-template", template: id }, window.location.origin);
+  frame?.contentWindow?.postMessage({ type: "duet:show-template", template: id }, window.location.origin);
 }
 
 function commandFor(template: Template) {
-  return `flux new my-${template.id} --template ${template.id}`;
+  return `duet new my-${template.id} --template ${template.id}`;
 }
 
 export function Templates() {
@@ -59,7 +59,7 @@ export function Templates() {
       <div className="wrap template-browser">
         <aside className="template-sidebar" aria-label="Storefront templates">
           <div className="template-sidebar-heading">
-            <span className="eyebrow">Flux starters</span>
+            <span className="eyebrow">Duet starters</span>
             <h1>Templates</h1>
             <p>{filtered.length} of {templates.length} designs</p>
           </div>
@@ -92,7 +92,7 @@ export function Templates() {
             {!filtered.length && <p className="template-empty">No matches. Try another search.</p>}
           </nav>
           <p className="template-sidebar-note">
-            All 25 templates can be pulled with the Flux CLI. Premium labels refer to the storefront plan, not project
+            All 25 templates can be pulled with the Duet CLI. Premium labels refer to the storefront plan, not project
             access.
           </p>
         </aside>
@@ -140,7 +140,7 @@ export function Templates() {
                     type="button"
                     className="copy"
                     onClick={() => void copyCommand(selected)}
-                    aria-label="Copy Flux command"
+                    aria-label="Copy Duet command"
                   >
                     <Icon name={copied ? "check" : "copy"} />
                     {copied ? "Copied" : "Copy"}

@@ -1,6 +1,6 @@
-// Flux's Markdown(text:): the small part of Markdown it reads, as the website
+// Duet's Markdown(text:): the small part of Markdown it reads, as the website
 // reads it. Studio's preview has this same file (upskaleapp:
-// src/lib/studio/fluxMarkdown.ts) and the Flutter runtime the same rules in
+// src/lib/studio/duetMarkdown.ts) and the Flutter runtime the same rules in
 // Dart (studio_runtime.dart, studioMarkdownBlocks): change all three.
 //
 // Blocks: # to ### headings, - or * lists, 1. lists, and paragraphs (lines

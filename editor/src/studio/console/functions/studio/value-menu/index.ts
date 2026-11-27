@@ -42,7 +42,7 @@ export function pickImageFile(): Promise<string | null> {
 }
 
 /**
- * The alt text a new Image starts with, as Flux, from where it comes from: a
+ * The alt text a new Image starts with, as Duet, from where it comes from: a
  * record's image (product.image_url) is described by that record's name
  * (product.name); an uploaded file by its name in words ("grain-bowl.png" is
  * "Grain bowl"); anything else, "Image". Never "": an empty alt is for a
@@ -77,7 +77,7 @@ export function imageAlt(src: string): string {
  * pick from (an alignment, a spacing, a colour, true or false), then Custom…
  * for a size or colour of its own; or, for a value that needs a form (a
  * border, a gradient, an icon), that form; or, for an image, a file or data.
- * [write] sets the property's Flux; [open] opens a card. Undefined when the
+ * [write] sets the property's Duet; [open] opens a card. Undefined when the
  * property's own field is the only sensible way (text, an action…).
  */
 export function valueMenu(

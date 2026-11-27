@@ -5,8 +5,8 @@
 }
 
 /* Studio's type, as its app sets it on <body>. */
-.flux-overlay,
-.flux-portals {
+.duet-overlay,
+.duet-portals {
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.4;
@@ -14,7 +14,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.flux-overlay {
+.duet-overlay {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -25,38 +25,38 @@
   background: transparent;
   min-width: 0;
 }
-.flux-overlay > * {
+.duet-overlay > * {
   pointer-events: auto;
 }
-.flux-overlay > .flux-box {
+.duet-overlay > .duet-box {
   pointer-events: none;
 }
 
 /* Menus and cards (portalled here) above the panel. */
-.flux-portals {
+.duet-portals {
   position: relative;
   z-index: 2147483001;
   min-width: 0;
   background: transparent;
 }
 
-.flux-box {
+.duet-box {
   position: fixed;
   border-radius: 4px;
   box-sizing: border-box;
 }
-.flux-box.is-hover {
+.duet-box.is-hover {
   outline: 1.5px dashed var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
-.flux-box.is-selected {
+.duet-box.is-selected {
   outline: 2px solid var(--color-accent);
 }
 /* Saved, and the page not showing it yet: the outline breathes. */
-.flux-box.is-selected.is-pending {
-  animation: flux-pending 0.9s ease-in-out infinite alternate;
+.duet-box.is-selected.is-pending {
+  animation: duet-pending 0.9s ease-in-out infinite alternate;
 }
-@keyframes flux-pending {
+@keyframes duet-pending {
   from {
     outline-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 4%, transparent);
@@ -67,13 +67,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flux-box.is-selected.is-pending {
+  .duet-box.is-selected.is-pending {
     animation: none;
     outline-style: dashed;
   }
 }
 
-.flux-panel {
+.duet-panel {
   position: fixed;
   top: 12px;
   right: 12px;
@@ -85,7 +85,7 @@
   border-radius: 14px;
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.18);
 }
-.flux-panel-file {
+.duet-panel-file {
   margin: 0;
   padding: 10px 14px 0;
   font: 500 11px var(--font-mono, ui-monospace, monospace);
@@ -95,7 +95,7 @@
   white-space: nowrap;
 }
 
-.flux-error {
+.duet-error {
   position: fixed;
   left: 20px;
   bottom: 84px;
@@ -110,7 +110,7 @@
   color: #fff;
   font-size: 13px;
 }
-.flux-error button {
+.duet-error button {
   border: 0;
   background: transparent;
   color: inherit;
@@ -120,7 +120,7 @@
 }
 
 /* A build stopped by an error: where, and what that means for the page. */
-.flux-stale {
+.duet-stale {
   position: fixed;
   top: 12px;
   left: 50%;
@@ -136,18 +136,18 @@
   font-size: 13px;
   line-height: 1.45;
 }
-.flux-stale strong {
+.duet-stale strong {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-weight: 600;
 }
-.flux-stale-note {
+.duet-stale-note {
   display: block;
   margin-top: 4px;
   opacity: 0.8;
 }
 
 /* One property, on a card beside its widget: Studio's field, then Done. */
-.flux-card {
+.duet-card {
   position: fixed;
   display: flex;
   flex-direction: column;
@@ -158,14 +158,14 @@
   box-shadow: 0 14px 44px rgb(0 0 0 / 0.2);
   overflow: hidden;
 }
-.flux-card-head {
+.duet-card-head {
   padding: 12px 14px 6px;
 }
-.flux-card-head strong {
+.duet-card-head strong {
   display: block;
   font: 600 14px var(--font-mono, ui-monospace, monospace);
 }
-.flux-card-head small {
+.duet-card-head small {
   display: block;
   margin-top: 2px;
   color: var(--color-steel);
@@ -174,28 +174,28 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.flux-card-body {
+.duet-card-body {
   padding: 4px 10px 10px;
   overflow-y: auto;
 }
-.flux-card-note {
+.duet-card-note {
   margin: 8px 4px;
   color: var(--color-steel);
   font-size: 13px;
 }
-.flux-card-foot {
+.duet-card-foot {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
   border-top: 1px solid var(--color-hairline, #d9dde3);
 }
-.flux-card-state {
+.duet-card-state {
   margin-right: auto;
   font-size: 12px;
   color: var(--color-steel);
 }
-.flux-card-button {
+.duet-card-button {
   padding: 7px 14px;
   border-radius: 8px;
   border: 1px solid var(--color-hairline, #d9dde3);
@@ -204,18 +204,18 @@
   font-size: 13px;
   cursor: pointer;
 }
-.flux-card-button.is-primary {
+.duet-card-button.is-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-on-accent);
 }
-.flux-card-button:disabled {
+.duet-card-button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
 /* The code panel: Studio's code editor docked beside the page (CodePanel.tsx). */
-.flux-code-panel {
+.duet-code-panel {
   position: fixed;
   top: 0;
   right: 0;
@@ -228,7 +228,7 @@
   box-shadow: -12px 0 32px rgba(0, 0, 0, 0.12);
   z-index: 3;
 }
-.flux-code-resize {
+.duet-code-resize {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -236,25 +236,25 @@
   width: 6px;
   cursor: col-resize;
 }
-.flux-code-resize:hover {
+.duet-code-resize:hover {
   background: color-mix(in srgb, var(--color-accent) 40%, transparent);
 }
-.flux-code-head,
-.flux-code-foot {
+.duet-code-head,
+.duet-code-foot {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--color-canvas-deep);
 }
-.flux-code-foot {
+.duet-code-foot {
   border-top: 1px solid var(--color-canvas-deep);
   border-bottom: 0;
   padding: 4px 10px;
   font-size: 12px;
   color: color-mix(in srgb, var(--color-ink) 65%, transparent);
 }
-.flux-code-file {
+.duet-code-file {
   min-width: 0;
   max-width: 60%;
   font: inherit;
@@ -265,17 +265,17 @@
   background: var(--color-surface);
   color: var(--color-ink);
 }
-.flux-code-dirty {
+.duet-code-dirty {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--color-accent);
 }
-.flux-code-spacer {
+.duet-code-spacer {
   flex: 1;
 }
-.flux-code-button,
-.flux-code-close {
+.duet-code-button,
+.duet-code-close {
   font: inherit;
   font-size: 12px;
   padding: 4px 10px;
@@ -285,36 +285,36 @@
   color: var(--color-ink);
   cursor: pointer;
 }
-.flux-code-button.is-primary {
+.duet-code-button.is-primary {
   background: var(--color-ink);
   border-color: var(--color-ink);
   color: var(--color-surface);
 }
-.flux-code-button:disabled {
+.duet-code-button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.flux-code-close {
+.duet-code-close {
   padding: 2px 8px;
   font-size: 16px;
   line-height: 1;
 }
-.flux-code-editor {
+.duet-code-editor {
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
-.flux-code-editor > div,
-.flux-code-editor .cm-editor {
+.duet-code-editor > div,
+.duet-code-editor .cm-editor {
   height: 100%;
 }
-.flux-code-conflict {
+.duet-code-conflict {
   margin: 0;
   padding: 6px 10px;
   font-size: 12px;
   background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
 }
-.flux-code-conflict button {
+.duet-code-conflict button {
   font: inherit;
   text-decoration: underline;
   background: none;
@@ -322,15 +322,15 @@
   cursor: pointer;
   color: inherit;
 }
-.flux-code-error {
+.duet-code-error {
   color: var(--color-danger);
 }
-.flux-code-ok {
+.duet-code-ok {
   color: var(--color-accent);
 }
 
 /* What an outline is around: "Text · Contact us", above its top left. */
-.flux-box-label {
+.duet-box-label {
   position: absolute;
   bottom: 100%;
   left: -1px;
@@ -350,12 +350,12 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
   pointer-events: none;
 }
-.flux-box-label.is-selected {
+.duet-box-label.is-selected {
   color: #0b1f1a;
   background: var(--color-accent);
 }
 /* No room above (the page's top): inside the outline's top. */
-.flux-box-label.is-inside {
+.duet-box-label.is-inside {
   bottom: auto;
   top: 3px;
   left: 3px;
@@ -363,23 +363,23 @@
 }
 
 /* A list item's other copies, outlined with it ("All"). */
-.flux-box.is-selected.is-copy {
+.duet-box.is-selected.is-copy {
   outline-style: dashed;
   outline-width: 1.5px;
 }
 /* Its label: which copy, and a button for all of them or just this one. */
-.flux-box-label.has-copies {
+.duet-box-label.has-copies {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   pointer-events: auto;
   max-width: none;
 }
-.flux-box-copies {
+.duet-box-copies {
   font-weight: 500;
   opacity: 0.75;
 }
-.flux-box-copies-toggle {
+.duet-box-copies-toggle {
   font: inherit;
   font-size: 10.5px;
   padding: 0 6px;
@@ -391,7 +391,7 @@
 }
 
 /* Devices: the page on several devices at once (Devices.tsx). */
-.flux-devices {
+.duet-devices {
   position: fixed;
   inset: 0;
   z-index: 5;
@@ -400,7 +400,7 @@
   background: var(--color-canvas, #eef0f2);
   color: var(--color-ink);
 }
-.flux-devices-bar {
+.duet-devices-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -409,24 +409,24 @@
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-canvas-deep, #e3e6e9);
 }
-.flux-devices-chips {
+.duet-devices-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
-.flux-devices-kind {
+.duet-devices-kind {
   display: flex;
   gap: 4px;
   padding-right: 10px;
   border-right: 1px solid var(--color-canvas-deep, #e3e6e9);
 }
-.flux-devices-kind:last-child {
+.duet-devices-kind:last-child {
   border-right: 0;
 }
-.flux-devices-chip,
-.flux-devices-button,
-.flux-devices-close,
-.flux-devices-zoom {
+.duet-devices-chip,
+.duet-devices-button,
+.duet-devices-close,
+.duet-devices-zoom {
   font: inherit;
   font-size: 12px;
   padding: 4px 10px;
@@ -436,27 +436,27 @@
   color: var(--color-ink);
   cursor: pointer;
 }
-.flux-devices-chip.is-on {
+.duet-devices-chip.is-on {
   background: var(--color-ink);
   border-color: var(--color-ink);
   color: var(--color-surface);
 }
-.flux-devices-close {
+.duet-devices-close {
   font-size: 16px;
   line-height: 1;
   padding: 2px 9px;
 }
-.flux-devices-spacer {
+.duet-devices-spacer {
   flex: 1;
 }
-.flux-devices-switch {
+.duet-devices-switch {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 12px;
   cursor: pointer;
 }
-.flux-devices-stage {
+.duet-devices-stage {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -466,30 +466,30 @@
   gap: 32px;
   padding: 24px 28px;
 }
-.flux-devices-empty {
+.duet-devices-empty {
   margin: auto;
   opacity: 0.6;
 }
-.flux-device {
+.duet-device {
   margin: 0;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.flux-device figcaption {
+.duet-device figcaption {
   font-size: 12px;
   font-weight: 600;
 }
-.flux-device figcaption small {
+.duet-device figcaption small {
   font-weight: 400;
   opacity: 0.6;
   margin-left: 4px;
 }
-.flux-device-room {
+.duet-device-room {
   position: relative;
 }
-.flux-device-frame {
+.duet-device-frame {
   position: absolute;
   top: 0;
   left: 0;
@@ -497,25 +497,25 @@
   background: #fff;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
-.flux-device-frame iframe {
+.duet-device-frame iframe {
   position: absolute;
   border: 0;
   background: #fff;
 }
-.flux-device-frame.is-framed.is-phone {
+.duet-device-frame.is-framed.is-phone {
   background: #111;
   border-radius: 48px;
 }
-.flux-device-frame.is-framed.is-phone iframe {
+.duet-device-frame.is-framed.is-phone iframe {
   border-radius: 0 0 36px 36px;
 }
 /* A phone's or tablet's status bar, above the page: the time, signal, wifi, battery. */
-.flux-device-screen-top {
+.duet-device-screen-top {
   position: absolute;
   z-index: 1;
   overflow: hidden;
 }
-.flux-device-status {
+.duet-device-status {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -524,55 +524,55 @@
   color: #000;
   font: 600 15px/1 -apple-system, "SF Pro Text", system-ui, sans-serif;
 }
-.flux-device-frame.is-phone .flux-device-screen-top {
+.duet-device-frame.is-phone .duet-device-screen-top {
   border-radius: 36px 36px 0 0;
 }
-.flux-device-status.is-tablet {
+.duet-device-status.is-tablet {
   padding: 0 22px;
   font-size: 12px;
 }
-.flux-device-frame.is-tablet .flux-device-screen-top {
+.duet-device-frame.is-tablet .duet-device-screen-top {
   border-radius: 16px 16px 0 0;
 }
-.flux-device-frame.is-framed.is-tablet iframe {
+.duet-device-frame.is-framed.is-tablet iframe {
   border-radius: 0 0 16px 16px;
 }
-.flux-device-status-icons {
+.duet-device-status-icons {
   display: flex;
   align-items: center;
   gap: 5px;
 }
-.flux-device-status-icons i {
+.duet-device-status-icons i {
   display: block;
   background: #000;
 }
-.flux-device-status-icons .is-signal {
+.duet-device-status-icons .is-signal {
   width: 17px;
   height: 11px;
   clip-path: polygon(0 100%, 100% 0, 100% 100%);
 }
-.flux-device-status-icons .is-wifi {
+.duet-device-status-icons .is-wifi {
   width: 15px;
   height: 11px;
   border-radius: 15px 15px 0 0;
   clip-path: polygon(50% 100%, 0 0, 100% 0);
 }
-.flux-device-status-icons .is-battery {
+.duet-device-status-icons .is-battery {
   width: 24px;
   height: 11px;
   border-radius: 3px;
 }
-.flux-device-frame.is-framed.is-tablet {
+.duet-device-frame.is-framed.is-tablet {
   background: #1b1b1d;
   border-radius: 34px;
 }
 
-.flux-device-frame.is-framed.is-desktop {
+.duet-device-frame.is-framed.is-desktop {
   background: #dfe1e5;
   border-radius: 10px;
   overflow: hidden;
 }
-.flux-device-island {
+.duet-device-island {
   position: absolute;
   z-index: 1;
   top: 11px;
@@ -583,7 +583,7 @@
   border-radius: 20px;
   background: #000;
 }
-.flux-device-browser {
+.duet-device-browser {
   position: absolute;
   top: 0;
   left: 0;
@@ -594,23 +594,23 @@
   gap: 12px;
   padding: 0 12px;
 }
-.flux-device-dots {
+.duet-device-dots {
   display: flex;
   gap: 6px;
 }
-.flux-device-dots i {
+.duet-device-dots i {
   width: 11px;
   height: 11px;
   border-radius: 50%;
   background: #ff5f57;
 }
-.flux-device-dots i:nth-child(2) {
+.duet-device-dots i:nth-child(2) {
   background: #febc2e;
 }
-.flux-device-dots i:nth-child(3) {
+.duet-device-dots i:nth-child(3) {
   background: #28c840;
 }
-.flux-device-address {
+.duet-device-address {
   flex: 1;
   max-width: 60%;
   margin: 0 auto;

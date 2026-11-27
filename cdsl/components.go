@@ -1,11 +1,11 @@
 package cdsl
 
 import (
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
-// Source is one named Flux source (a project component).
+// Source is one named Duet source (a project component).
 type Source struct {
 	Name   string
 	Source string
@@ -150,7 +150,7 @@ func AnalyzeComponents(sources []Source, customTokens func(string) []string, lib
 	return analyses, components
 }
 
-// Lib is a project's lib.flx: lets every page and component can read.
+// Lib is a project's lib.duet: lets every page and component can read.
 type Lib struct {
 	Lets        NamedExprs
 	Types       map[string]string
@@ -159,7 +159,7 @@ type Lib struct {
 
 const libHeader = "Page(name: \"lib\")\n"
 
-// AnalyzeLib checks a project's lib.flx (a Let(...) block) on its own: its
+// AnalyzeLib checks a project's lib.duet (a Let(...) block) on its own: its
 // lets can read the built-ins and each other, not a page's data or state.
 // Nil without one (languageService.ts's analyzeLib).
 func AnalyzeLib(source string) *Lib {

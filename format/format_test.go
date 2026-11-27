@@ -9,13 +9,13 @@ import (
 	"testing"
 )
 
-// sources are every Flux file the repository has: the CLI's templates, and
+// sources are every Duet file the repository has: the CLI's templates, and
 // the golden cases' pages, components and libs.
 func sources(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	_ = filepath.WalkDir(filepath.Join("..", "cmd", "flux", "templates"), func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".flx") {
+	_ = filepath.WalkDir(filepath.Join("..", "cmd", "duet", "templates"), func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".duet") {
 			raw, _ := os.ReadFile(path)
 			out[path] = string(raw)
 		}

@@ -6,10 +6,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/cdsl"
+	"github.com/iamsinyagepr/duet/cdsl"
 )
 
-// The library gives what Studio's (fluxFunctions.ts) gives, case for case:
+// The library gives what Studio's (duetFunctions.ts) gives, case for case:
 // testdata/library.json is its answers, recorded in Studio's library. The
 // date cases assume the machine's time zone they were recorded in has no
 // daylight saving between the dates (Africa/Johannesburg).

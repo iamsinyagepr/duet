@@ -5,7 +5,7 @@ import { cdslString } from "./sourceEdits";
 
 /**
  * Actions as the action builder edits them: which action, and each of its
- * parameters as Flux text. Everything is chosen from lists (states, routes,
+ * parameters as Duet text. Everything is chosen from lists (states, routes,
  * pages, bindings); a parameter written some other way is kept as it is.
  */
 export type ActionNode =
@@ -96,7 +96,7 @@ export function readActionNode(source: string, expr: Expr | undefined): ActionNo
   };
 }
 
-/** The Flux for an action (undefined for none: remove the property). */
+/** The Duet for an action (undefined for none: remove the property). */
 export function writeActionNode(node: ActionNode): string | undefined {
   switch (node.kind) {
     case "none":

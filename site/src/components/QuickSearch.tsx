@@ -27,7 +27,7 @@ const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 const sections: { kind: SearchKind; title: string }[] = [
   { kind: "docs", title: "Documentation" },
-  { kind: "reference", title: "Flux reference" },
+  { kind: "reference", title: "Duet reference" },
   { kind: "token", title: "Tokens" },
 ];
 
@@ -149,7 +149,7 @@ export function QuickSearch() {
           role="combobox"
           value={query}
           placeholder="Search docs & widgets"
-          aria-label="Search Flux and CDSL documentation"
+          aria-label="Search Duet and CDSL documentation"
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={open ? "quick-search-results" : undefined}
@@ -170,7 +170,7 @@ export function QuickSearch() {
             id="quick-search-results"
             className="quick-search-panel"
             role="listbox"
-            aria-label="Documentation and Flux reference"
+            aria-label="Documentation and Duet reference"
           >
             {sections.map((section) => {
               const items = results.filter((result) => result.kind === section.kind);

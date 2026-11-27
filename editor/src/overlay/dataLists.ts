@@ -77,7 +77,7 @@ export const DATA_LISTS: DataList[] = [
 
 /**
  * Where a page's store comes from for a store's data: its address's
- * $storeId when it has one, else the site's store (flux.json's
+ * $storeId when it has one, else the site's store (duet.json's
  * providers.upskale.store).
  */
 export function storeFor(source: string): string {

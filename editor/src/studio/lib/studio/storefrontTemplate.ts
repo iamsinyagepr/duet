@@ -6,7 +6,7 @@ import { storefrontStarter } from "./catalog";
  * The storefront app: eleven pages, location and store selection, menu,
  * product options, cart, checkout, orders, tracking, account, addresses and
  * password reset. Made by the store kit (catalog.ts's storefrontStarter),
- * from Flux's own widgets: every page imports what it reads (its usingClient
+ * from Duet's own widgets: every page imports what it reads (its usingClient
  * and usingServer), and nothing on it is a black box.
  */
 export const storefrontTemplate: StudioExample = { ...storefrontStarter, id: "storefront-app" };

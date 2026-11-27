@@ -1,0 +1,20 @@
+{
+  "name": "@upskale/duet",
+  "version": "0.0.0",
+  "description": "Duet: one source, compiled to a website and a Flutter app. The duet CLI.",
+  "license": "MIT",
+  "homepage": "https://duet.upskalelabs.dev",
+  "repository": { "type": "git", "url": "git+https://github.com/iamsinyagepr/duet.git", "directory": "npm/duet" },
+  "keywords": ["duet", "duet", "ui", "language", "compiler", "flutter", "react"],
+  "bin": { "duet": "bin/duet.js" },
+  "files": ["bin/duet.js", "README.md"],
+  "engines": { "node": ">=18" },
+  "optionalDependencies": {
+    "@upskale/duet-win32-x64": "0.0.0",
+    "@upskale/duet-win32-arm64": "0.0.0",
+    "@upskale/duet-darwin-x64": "0.0.0",
+    "@upskale/duet-darwin-arm64": "0.0.0",
+    "@upskale/duet-linux-x64": "0.0.0",
+    "@upskale/duet-linux-arm64": "0.0.0"
+  }
+}

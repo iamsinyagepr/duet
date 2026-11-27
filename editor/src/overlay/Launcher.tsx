@@ -10,7 +10,7 @@ import { DATA_LISTS, type DataList } from "./dataLists";
 
 export function UpskaleMark() {
   return (
-    <svg viewBox={LOGO_VIEWBOX} aria-hidden="true" className="flux-mark">
+    <svg viewBox={LOGO_VIEWBOX} aria-hidden="true" className="duet-mark">
       <path d={LOGO_BODY} fill="var(--color-accent)" />
       <path d={LOGO_FOLD} fill="black" opacity="0.22" />
       <path d={LOGO_BACK} fill="black" opacity="0.12" />
@@ -93,38 +93,38 @@ export function Launcher({
   };
 
   return (
-    <div className="flux-launcher" ref={root}>
+    <div className="duet-launcher" ref={root}>
       {open && (
-        <div className="flux-launcher-menu" role="menu" aria-label="Flux editor">
-          <button type="button" role="menuitemcheckbox" aria-checked={editing} className="flux-launcher-item" onClick={run(onToggleEditing)}>
-            <span className={"flux-launcher-switch" + (editing ? " is-on" : "")} aria-hidden="true" />
+        <div className="duet-launcher-menu" role="menu" aria-label="Duet editor">
+          <button type="button" role="menuitemcheckbox" aria-checked={editing} className="duet-launcher-item" onClick={run(onToggleEditing)}>
+            <span className={"duet-launcher-switch" + (editing ? " is-on" : "")} aria-hidden="true" />
             <span>Edit the page</span>
             <kbd>E</kbd>
           </button>
-          <button type="button" role="menuitemcheckbox" aria-checked={treeOpen} className="flux-launcher-item" onClick={run(onToggleTree)}>
-            <MdAccountTree className="flux-launcher-icon" aria-hidden="true" />
+          <button type="button" role="menuitemcheckbox" aria-checked={treeOpen} className="duet-launcher-item" onClick={run(onToggleTree)}>
+            <MdAccountTree className="duet-launcher-icon" aria-hidden="true" />
             <span>Page tree</span>
             <kbd>T</kbd>
           </button>
-          <button type="button" role="menuitemcheckbox" aria-checked={codeOpen} className="flux-launcher-item" onClick={run(onToggleCode)}>
-            <MdCode className="flux-launcher-icon" aria-hidden="true" />
+          <button type="button" role="menuitemcheckbox" aria-checked={codeOpen} className="duet-launcher-item" onClick={run(onToggleCode)}>
+            <MdCode className="duet-launcher-icon" aria-hidden="true" />
             <span>Code</span>
             <kbd>C</kbd>
           </button>
-          <button type="button" role="menuitemcheckbox" aria-checked={claudeOpen} className="flux-launcher-item" onClick={run(onToggleClaude)}>
-            <SiClaude className="flux-launcher-icon" aria-hidden="true" />
+          <button type="button" role="menuitemcheckbox" aria-checked={claudeOpen} className="duet-launcher-item" onClick={run(onToggleClaude)}>
+            <SiClaude className="duet-launcher-icon" aria-hidden="true" />
             <span>Claude</span>
             <kbd>K</kbd>
           </button>
           {onToggleDevices && (
-            <button type="button" role="menuitemcheckbox" aria-checked={devicesOpen} className="flux-launcher-item" onClick={run(onToggleDevices)}>
-              <MdDevices className="flux-launcher-icon" aria-hidden="true" />
+            <button type="button" role="menuitemcheckbox" aria-checked={devicesOpen} className="duet-launcher-item" onClick={run(onToggleDevices)}>
+              <MdDevices className="duet-launcher-icon" aria-hidden="true" />
               <span>Devices</span>
               <kbd>D</kbd>
             </button>
           )}
-          <button type="button" role="menuitem" className="flux-launcher-item" onClick={run(onOpenTheme)}>
-            <MdPalette className="flux-launcher-icon" aria-hidden="true" />
+          <button type="button" role="menuitem" className="duet-launcher-item" onClick={run(onOpenTheme)}>
+            <MdPalette className="duet-launcher-icon" aria-hidden="true" />
             <span>Theme and settings…</span>
           </button>
           <button
@@ -132,53 +132,53 @@ export function Launcher({
             role="menuitem"
             aria-haspopup="menu"
             aria-expanded={data}
-            className="flux-launcher-item"
+            className="duet-launcher-item"
             disabled={!!canAddData}
             title={canAddData}
             onClick={() => setData((on) => !on)}
           >
-            <MdViewList className="flux-launcher-icon" aria-hidden="true" />
+            <MdViewList className="duet-launcher-icon" aria-hidden="true" />
             <span>Add a data list</span>
-            {data ? <MdExpandMore className="flux-launcher-more" aria-hidden="true" /> : <MdChevronRight className="flux-launcher-more" aria-hidden="true" />}
+            {data ? <MdExpandMore className="duet-launcher-more" aria-hidden="true" /> : <MdChevronRight className="duet-launcher-more" aria-hidden="true" />}
           </button>
           {data && (
-            <div className="flux-launcher-sub" role="menu" aria-label="Data lists">
+            <div className="duet-launcher-sub" role="menu" aria-label="Data lists">
               {DATA_LISTS.map((list) => (
-                <button key={list.id} type="button" role="menuitem" className="flux-launcher-item" onClick={run(() => onAddData(list))}>
+                <button key={list.id} type="button" role="menuitem" className="duet-launcher-item" onClick={run(() => onAddData(list))}>
                   <span>{list.label}</span>
                   <small>{list.hint}</small>
                 </button>
               ))}
             </div>
           )}
-          <p className="flux-launcher-hint">
+          <p className="duet-launcher-hint">
             Shift+click selects several · double-click a text to edit it · Ctrl+Z / Ctrl+Shift+Z: undo / redo · Alt+click: its parent · right-click: its menu (Ctrl: its properties) · drag a selected widget to move it
           </p>
         </div>
       )}
       <button
         type="button"
-        className={"flux-launcher-button" + (editing ? " is-editing" : "")}
+        className={"duet-launcher-button" + (editing ? " is-editing" : "")}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={editing ? "Flux editor: editing. Open its menu" : "Flux editor: open its menu"}
-        title="Flux editor"
+        aria-label={editing ? "Duet editor: editing. Open its menu" : "Duet editor: open its menu"}
+        title="Duet editor"
         onClick={() => setOpen((on) => !on)}
       >
         <UpskaleMark />
       </button>
       {history && (
-        <div className="flux-history" role="group" aria-label="Undo and redo">
-          <button type="button" className="flux-history-button" disabled={!history.canUndo} onClick={onUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
+        <div className="duet-history" role="group" aria-label="Undo and redo">
+          <button type="button" className="duet-history-button" disabled={!history.canUndo} onClick={onUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
             <MdUndo aria-hidden="true" />
           </button>
-          <button type="button" className="flux-history-button" disabled={!history.canRedo} onClick={onRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+          <button type="button" className="duet-history-button" disabled={!history.canRedo} onClick={onRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
             <MdRedo aria-hidden="true" />
           </button>
         </div>
       )}
       {status && (
-        <span className="flux-launcher-status" role="status">
+        <span className="duet-launcher-status" role="status">
           {status}
         </span>
       )}

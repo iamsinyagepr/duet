@@ -545,7 +545,7 @@ export const responseBindings: Record<
 /**
  * What every page and component may read without importing it: the
  * language's own names. Anything else, the cart, the store, the menu, is
- * imported (FLUX.md, Data): usingServer or usingClient, from Tenant.x(),
+ * imported (DUET.md, Data): usingServer or usingClient, from Tenant.x(),
  * Client.x() or Http(...). Nothing is assumed.
  */
 export const rootBindingTypes: BindingScope = {
@@ -771,7 +771,7 @@ export function bindingScopeAt(source: string, position: number): BindingScope {
     previous = token;
   }
   // The language's own names, and what the file imports (its usingServer
-  // and usingClient): nothing else is in scope (FLUX.md, Data).
+  // and usingClient): nothing else is in scope (DUET.md, Data).
   const scope: BindingScope = { ...rootBindingTypes, ...fileImports(source) };
   const names = [];
   for (const match of source.matchAll(
@@ -1050,7 +1050,7 @@ export interface DataSuggestion {
 /**
  * Data to offer while typing text: what matches [word] among the bindings in
  * scope at [position] (including ForEach aliases). A list offers itself and
- * its length (its items' fields come through a ForEach alias: Flux reads no
+ * its length (its items' fields come through a ForEach alias: Duet reads no
  * field off an index or a call); a record its fields; an amount in cents is
  * offered formatted too. Typing a whole path ("cart.length") ranks
  * it first.

@@ -1,4 +1,4 @@
-package flux
+package duet
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/dart"
+	"github.com/iamsinyagepr/duet/dart"
 )
 
 // The golden cases are the TypeScript compiler's own output, exported by

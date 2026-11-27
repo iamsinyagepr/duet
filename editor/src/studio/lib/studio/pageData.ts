@@ -25,7 +25,7 @@ export interface PageDataParam {
 }
 
 export interface PageDataImport {
-  /** How the page's Flux reads it; one named like a built-in (product, store) replaces it here. */
+  /** How the page's Duet reads it; one named like a built-in (product, store) replaces it here. */
   name: string;
   /**
    * tenant: the business's API (Tenant.x()); external: another API
@@ -60,7 +60,7 @@ export interface PageDataImport {
    * What the page reads it as, when that isn't the source's own type: a
    * list from a page of them (Store[], with select "data"), or another API's
    * answer as one of the API's types. Written dish<Product>(...) in the
-   * block form (FLUX.md).
+   * block form (DUET.md).
    */
   type?: string;
 }
@@ -92,7 +92,7 @@ export interface PageSearchParam {
 /** A schema.org type's name: Event, LocalBusiness, FAQPage… */
 export const SCHEMA_TYPE = /^[A-Z][A-Za-z]{1,60}$/;
 export interface PageSeo {
-  /** Flux expressions over the page's data, e.g. "${dish.name} | ${store.name}". */
+  /** Duet expressions over the page's data, e.g. "${dish.name} | ${store.name}". */
   title?: string;
   description?: string;
   image?: string;
@@ -100,7 +100,7 @@ export interface PageSeo {
   schema?: string;
   /** The import the schema describes (Product, Restaurant). */
   subject?: string;
-  /** Any other type's fields: a Flux expression over the page's data, a record. */
+  /** Any other type's fields: a Duet expression over the page's data, a record. */
   values?: string;
   /** Listed in the website's sitemap.xml: absent is yes, for a page at one address (no $params). */
   sitemap?: boolean;
@@ -352,7 +352,7 @@ export function declaredType(
 }
 
 /**
- * A page's imports as names its Flux may read, each with its type: a tenant
+ * A page's imports as names its Duet may read, each with its type: a tenant
  * read's own, or "json" (any field) for an external API or a selection.
  */
 export function importScope(imports: PageDataImport[] | undefined): Record<string, string> {

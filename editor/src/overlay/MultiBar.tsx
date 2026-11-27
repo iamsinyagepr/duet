@@ -55,14 +55,14 @@ export function MultiBar({
   const top = above >= 12 ? above : Math.min((box?.top ?? 0) + (box?.height ?? 0) + 10, window.innerHeight - 60);
 
   return (
-    <div className="flux-multibar" ref={root} role="toolbar" aria-label={`${count} widgets selected`} style={{ left, top, width }}>
-      <span className="flux-multibar-count">{count} selected</span>
-      <div className="flux-multibar-group">
+    <div className="duet-multibar" ref={root} role="toolbar" aria-label={`${count} widgets selected`} style={{ left, top, width }}>
+      <span className="duet-multibar-count">{count} selected</span>
+      <div className="duet-multibar-group">
         <button type="button" aria-haspopup="menu" aria-expanded={open === "wrap"} onClick={() => setOpen(open === "wrap" ? undefined : "wrap")}>
           <MdOutlineWrapText aria-hidden="true" /> Wrap in <MdExpandMore aria-hidden="true" />
         </button>
         {open === "wrap" && (
-          <div className="flux-multibar-menu" role="menu">
+          <div className="duet-multibar-menu" role="menu">
             {MULTI_WRAPPERS.map((wrapper) => (
               <button
                 key={wrapper}
@@ -79,7 +79,7 @@ export function MultiBar({
           </div>
         )}
       </div>
-      <div className="flux-multibar-group">
+      <div className="duet-multibar-group">
         <button
           type="button"
           aria-haspopup="menu"
@@ -91,7 +91,7 @@ export function MultiBar({
           <MdDriveFileMove aria-hidden="true" /> Move to <MdExpandMore aria-hidden="true" />
         </button>
         {open === "move" && (
-          <div className="flux-multibar-menu is-targets" role="menu" onMouseLeave={() => onHoverTarget(undefined)}>
+          <div className="duet-multibar-menu is-targets" role="menu" onMouseLeave={() => onHoverTarget(undefined)}>
             {targets.map((target) => (
               <button
                 key={`${target.mark.from}:${target.mark.to}`}
@@ -115,7 +115,7 @@ export function MultiBar({
       <button type="button" className="is-danger" onClick={onDelete}>
         <MdDeleteOutline aria-hidden="true" /> Delete
       </button>
-      <button type="button" className="flux-multibar-clear" aria-label="Clear the selection" title="Clear (Esc)" onClick={onClear}>
+      <button type="button" className="duet-multibar-clear" aria-label="Clear the selection" title="Clear (Esc)" onClick={onClear}>
         <MdClose aria-hidden="true" />
       </button>
     </div>

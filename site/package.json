@@ -1,9 +1,9 @@
 {
-  "name": "flux-site",
+  "name": "duet-site",
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "flux.upskalelabs.dev: Flux's landing page and docs.",
+  "description": "duet.upskalelabs.dev: Duet's landing page and docs.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr --emptyOutDir && node scripts/prerender.mjs",

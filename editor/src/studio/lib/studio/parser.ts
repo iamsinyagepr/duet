@@ -20,7 +20,7 @@ export type Expr =
       positional: Expr[];
       from: number;
       to: number;
-      /** A file in the block form (FLUX.md): where each of its blocks is. */
+      /** A file in the block form (DUET.md): where each of its blocks is. */
       blocks?: SourceBlock[];
     }
   | { type: "unary"; op: string; child: Expr; from: number; to: number }
@@ -268,7 +268,7 @@ class Parser {
   }
   /**
    * A file: one Page(...) or Component(...) call (the single-call form), or
-   * that call as a header followed by blocks (FLUX.md):
+   * that call as a header followed by blocks (DUET.md):
    *
    *   Page(name: "Dish", route: Route(...), seo: Seo(...))
    *   usingServer(dish<Product>(src: Tenant.product(id: route.dish)))

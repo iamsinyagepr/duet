@@ -23,7 +23,7 @@ function firstPage(template: StoreTemplate | undefined) {
 }
 
 /** What the Templates page sends: the template to show, in the same frame. */
-type ShowTemplate = { type: "flux:show-template"; template: string };
+type ShowTemplate = { type: "duet:show-template"; template: string };
 
 function StudioTemplatePreview({
   item,
@@ -82,7 +82,7 @@ function App() {
   // no blank document between them, and the live data stays loaded.
   useEffect(() => {
     function show(event: MessageEvent<ShowTemplate>) {
-      if (event.origin !== window.location.origin || event.data?.type !== "flux:show-template") return;
+      if (event.origin !== window.location.origin || event.data?.type !== "duet:show-template") return;
       const next = event.data.template;
       if (next === shown.current) return;
       shown.current = next;

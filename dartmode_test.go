@@ -1,10 +1,10 @@
-package flux
+package duet
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 func dartFiles(pairs ...string) *js.Object[string] {

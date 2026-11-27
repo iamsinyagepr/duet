@@ -21,7 +21,7 @@ import { cdslString } from "./sourceEdits";
 import type { StudioPage, StudioProject } from "./types";
 
 /**
- * A page's route, data and SEO, written in its own Flux rather than in
+ * A page's route, data and SEO, written in its own Duet rather than in
  * settings beside it: fields of its Page (pageModel.ts), beside its states
  * and its build:
  *
@@ -344,7 +344,7 @@ export function readPageFields(source: string, root?: CallExpr): PageFields {
     if (seo.type !== "call" || seo.name !== "Seo") problem(seo, "seo is Seo(title: ..., description: ..., image: ..., schema: ...).");
     else {
       const out: PageSeo = {};
-      // The head's fields are Flux expressions over the page's data: kept as written.
+      // The head's fields are Duet expressions over the page's data: kept as written.
       for (const key of ["title", "description", "image"] as const)
         if (seo.args[key]) out[key] = source.slice(seo.args[key].from, seo.args[key].to);
       const schema = seo.args.schema;
@@ -406,8 +406,8 @@ function paramText(param: PageDataParam): string {
 }
 
 /**
- * A path as a Flux string: its $params as they are (only ${…} reads a value
- * in Flux, so "/dishes/$dish" needs no escaping), anything else escaped.
+ * A path as a Duet string: its $params as they are (only ${…} reads a value
+ * in Duet, so "/dishes/$dish" needs no escaping), anything else escaped.
  */
 function pathString(path: string): string {
   return path.includes("${") ? cdslString(path) : JSON.stringify(path);
@@ -607,7 +607,7 @@ export function syncPage(page: StudioPage): StudioPage {
 export function ensurePageFields<T extends Pick<StudioProject, "pages"> & { source?: string; entryPageId?: string; shellSource?: string; componentSources?: Record<string, string> }>(
   project: T,
 ): T {
-  // Every source in the block form (FLUX.md), once its settings are in it,
+  // Every source in the block form (DUET.md), once its settings are in it,
   // and its pages read back from their blocks (a Data's declared type).
   const settled = withPageSettings(project);
   const blocks = ensureBlockSources(settled);

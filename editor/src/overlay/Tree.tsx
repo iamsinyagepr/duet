@@ -67,17 +67,17 @@ export function Tree({
     const mark = { documentId: node.documentId, from: node.from, to: node.to };
     return (
       <li key={node.id} role="treeitem" aria-expanded={node.children.length ? open : undefined} aria-selected={isSelected(node)}>
-        <div className={"flux-tree-row" + (isSelected(node) ? " is-selected" : "")} style={{ paddingLeft: 6 + depth * 14 }}>
+        <div className={"duet-tree-row" + (isSelected(node) ? " is-selected" : "")} style={{ paddingLeft: 6 + depth * 14 }}>
           {node.children.length ? (
-            <button type="button" className="flux-tree-toggle" aria-label={open ? "Collapse" : "Expand"} onClick={() => toggle(node.id)}>
+            <button type="button" className="duet-tree-toggle" aria-label={open ? "Collapse" : "Expand"} onClick={() => toggle(node.id)}>
               {open ? <MdExpandMore aria-hidden="true" /> : <MdChevronRight aria-hidden="true" />}
             </button>
           ) : (
-            <span className="flux-tree-toggle" aria-hidden="true" />
+            <span className="duet-tree-toggle" aria-hidden="true" />
           )}
           <button
             type="button"
-            className="flux-tree-label"
+            className="duet-tree-label"
             title={node.label}
             onMouseEnter={() => onHover(mark)}
             onMouseLeave={() => onHover(undefined)}
@@ -99,19 +99,19 @@ export function Tree({
   };
 
   return (
-    <aside className="flux-tree" aria-label="Page tree">
-      <header className="flux-tree-head">
+    <aside className="duet-tree" aria-label="Page tree">
+      <header className="duet-tree-head">
         <strong>Page tree</strong>
-        <button type="button" className="flux-tree-close" aria-label="Close the page tree" onClick={onClose}>
+        <button type="button" className="duet-tree-close" aria-label="Close the page tree" onClick={onClose}>
           <MdClose aria-hidden="true" />
         </button>
       </header>
-      <div className="flux-tree-body">
-        {trees.length === 0 && <p className="flux-tree-note">Nothing on this page comes from a .flx file.</p>}
+      <div className="duet-tree-body">
+        {trees.length === 0 && <p className="duet-tree-note">Nothing on this page comes from a .duet file.</p>}
         {trees.map(({ document, nodes }) => (
-          <section key={document.documentId} className="flux-tree-document">
+          <section key={document.documentId} className="duet-tree-document">
             <h3>{document.label}</h3>
-            {nodes.length ? <ul role="tree">{nodes.map((node) => row(node, 0))}</ul> : <p className="flux-tree-note">No widgets.</p>}
+            {nodes.length ? <ul role="tree">{nodes.map((node) => row(node, 0))}</ul> : <p className="duet-tree-note">No widgets.</p>}
           </section>
         ))}
       </div>

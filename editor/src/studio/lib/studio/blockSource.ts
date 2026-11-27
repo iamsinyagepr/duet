@@ -5,7 +5,7 @@ import { literalValue, OPTION_TYPES, parseSource, STATE_TYPES, type CallExpr, ty
 /**
  * A file in the single-call form, Page(name:, route:, data: [...], states:
  * [...], build:) or Component(dsl:, id:, options: [...], variants: [...]),
- * written in the block form (FLUX.md): its header, then usingServer,
+ * written in the block form (DUET.md): its header, then usingServer,
  * usingClient, State, Parts and Build (a page), or Options, State, Parts and
  * Build or Variants (a component). Values are copied as they're written,
  * comments and all, re-indented. One already in blocks, one that doesn't

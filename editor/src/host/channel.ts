@@ -1,21 +1,21 @@
-// The overlay's line to flux dev: the project's sources and their problems,
+// The overlay's line to duet dev: the project's sources and their problems,
 // saving an edited source, uploading an image, and word when anything
 // changed on disk (an edit in another editor, a rebuild).
 //
-// flux dev serves this script from its own address with a session token
-// (…/__flux/overlay.js?t=…): every request carries it, so no other site
+// duet dev serves this script from its own address with a session token
+// (…/__duet/overlay.js?t=…): every request carries it, so no other site
 // open in the browser can read or write the project.
 import type { StudioDiagnostic } from "../studio/lib/studio/languageService";
 import type { StudioConfig } from "../studio/lib/studio/projectConfig";
 
 const script = new URL(import.meta.url);
-const base = script.origin + "/__flux";
+const base = script.origin + "/__duet";
 const token = script.searchParams.get("t") ?? "";
 
 export interface ProjectFile {
-  /** Inside the project: pages/home.flx. */
+  /** Inside the project: pages/home.duet. */
   path: string;
-  /** How the compilers name it: a page's id, component:Name, shared-shell, or "" for main.flx. */
+  /** How the compilers name it: a page's id, component:Name, shared-shell, or "" for main.duet. */
   documentId: string;
   source: string;
 }
@@ -49,11 +49,11 @@ export interface BuildProblem {
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(base + path, {
     ...init,
-    headers: { ...(init.headers ?? {}), "X-Flux-Token": token },
+    headers: { ...(init.headers ?? {}), "X-Duet-Token": token },
   });
   const text = await response.text();
   const body = text ? JSON.parse(text) : {};
-  if (!response.ok) throw new Error(body.error ?? `flux dev answered ${response.status}`);
+  if (!response.ok) throw new Error(body.error ?? `duet dev answered ${response.status}`);
   return body as T;
 }
 
@@ -84,7 +84,7 @@ export async function saveSource(documentId: string, source: string, before: str
 export async function uploadImage(file: File): Promise<{ url: string }> {
   return call<{ url: string }>("/upload", {
     method: "POST",
-    headers: { "Content-Type": file.type || "application/octet-stream", "X-Flux-Name": encodeURIComponent(file.name) },
+    headers: { "Content-Type": file.type || "application/octet-stream", "X-Duet-Name": encodeURIComponent(file.name) },
     body: file,
   });
 }
@@ -98,8 +98,8 @@ export function subscribe(onChange: () => void): () => void {
 
 // --- Claude ------------------------------------------------------------------------
 //
-// The person's own Claude Code, run by flux dev in the project's folder
-// (cmd/flux/claude.go): a message at a time, its reply streamed back here.
+// The person's own Claude Code, run by duet dev in the project's folder
+// (cmd/duet/claude.go): a message at a time, its reply streamed back here.
 
 export interface ClaudeStatus {
   claude: string | null;
@@ -111,7 +111,7 @@ export function claudeStatus(): Promise<ClaudeStatus> {
   return call<ClaudeStatus>("/claude/status");
 }
 
-/** Writes the session's instructions, the language's reference and Claude Code's settings into .flux/claude/. */
+/** Writes the session's instructions, the language's reference and Claude Code's settings into .duet/claude/. */
 export async function claudePrepare(context: string, reference: { path: string; content: string }[], settings: string): Promise<string> {
   const answer = await call<{ folder: string }>("/claude/prepare", {
     method: "POST",
@@ -153,7 +153,7 @@ export function claudeEvents(onEvent: (event: Record<string, unknown>) => void, 
   return () => events.close();
 }
 
-/** Saves the theme dialog's changes into flux.json: its theme, the project's name and description. */
+/** Saves the theme dialog's changes into duet.json: its theme, the project's name and description. */
 export async function saveConfig(theme: StudioConfig, name: string, description: string): Promise<void> {
   await call("/config", {
     method: "PUT",

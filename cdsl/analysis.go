@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
 // NamedExprs is an insertion-ordered name → expression map with JS Map
@@ -86,9 +86,9 @@ type Context struct {
 	// CustomTokens returns the project's own token names for a family.
 	CustomTokens func(family string) []string
 	// Data are a page's imports (its Data settings) by name, with their
-	// types: names its Flux may read (pagedata.ImportScope).
+	// types: names its Duet may read (pagedata.ImportScope).
 	Data map[string]string
-	// Lib is the project's lib.flx: its lets, in scope before the source's own.
+	// Lib is the project's lib.duet: its lets, in scope before the source's own.
 	Lib *Lib
 }
 
@@ -398,7 +398,7 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			imported[name] = true
 		}
 	}
-	// Where each import is (FLUX.md, Data states): imports.dish.loading, .error, .empty.
+	// Where each import is (DUET.md, Data states): imports.dish.loading, .error, .empty.
 	if len(imported) > 0 {
 		status := map[string]string{}
 		for name := range imported {
@@ -693,7 +693,7 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		}
 		if to, ok := Renamed[node.Name]; ok {
 			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "renamed", Severity: "warning", From: node.From, To: node.To,
-				Message: node.Name + " is " + to + " now: Studio renames it as the project opens, and flux migrate does."})
+				Message: node.Name + " is " + to + " now: Studio renames it as the project opens, and duet migrate does."})
 		} else if to, ok := Superseded[node.Name]; ok {
 			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "renamed", Severity: "warning", From: node.From, To: node.To,
 				Message: node.Name + " is " + to + " now: use " + to + " in new pages."})
@@ -876,7 +876,7 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 	// (any field, when that isn't known).
 	scope := base.clone()
 	result.LetTypes = map[string]string{}
-	// The project's shared lets (lib.flx): checked there, in scope here.
+	// The project's shared lets (lib.duet): checked there, in scope here.
 	if lib := ctx.Lib; lib != nil {
 		for _, name := range lib.Lets.Keys() {
 			t := lib.Types[name]

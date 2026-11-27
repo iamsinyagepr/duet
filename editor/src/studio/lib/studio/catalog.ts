@@ -11,7 +11,7 @@ import { kitSpecs, voiced, type KitSpec } from "./storeKitTemplates";
  * business's storefront start from (storeTemplateCatalog), and ready-made
  * components (buttons, text, cards, navigation, forms, commerce controls,
  * marketing sections) kept as the compilers' test corpus (componentCorpus):
- * the app doesn't offer them. Every source is ordinary Flux — interactive
+ * the app doesn't offer them. Every source is ordinary Duet — interactive
  * ones use states and actions — and each one is checked by the language
  * service, the Dart compiler and `flutter analyze` (all of it is part of the
  * Dart corpus), so a template works in the preview and in Flutter.
@@ -1433,7 +1433,7 @@ export const catalog: CatalogItem[] = [...storeTemplateCatalog, ...componentCorp
 /**
  * The storefront app every new storefront project starts from
  * (storefrontTemplate.ts): the kit's eleven pages in a plain look and plain
- * words, built from Flux's own widgets, each page importing what it reads.
+ * words, built from Duet's own widgets, each page importing what it reads.
  */
 export const storefrontStarter: StudioExample = (() => {
   const copy = voiced({

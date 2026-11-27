@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
 // Loading skeletons for lists of remote data — a port of upskaleapp's

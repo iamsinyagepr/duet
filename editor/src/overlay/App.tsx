@@ -1,4 +1,4 @@
-// flux dev's editor over the running site. Its one control is a round
+// duet dev's editor over the running site. Its one control is a round
 // button with Upskale's mark (Launcher): editing on or off, the page's tree,
 // the theme, and data lists to add.
 //
@@ -14,7 +14,7 @@
 // Column). Double-clicking a Text edits its words in place; while editing,
 // the page's text can't be selected.
 //
-// Every edit rewrites a .flx file through flux dev, which rebuilds, and the
+// Every edit rewrites a .duet file through duet dev, which rebuilds, and the
 // page updates in place.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CodeContextMenu } from "../studio/console/components/studio/code-context-menu/CodeContextMenu";
@@ -54,7 +54,7 @@ import { Tree, type TreeDocument } from "./Tree";
 import { createSaveQueue } from "./saveQueue";
 import { CodePanel } from "./CodePanel";
 import { Devices, DEVICE_FRAME } from "./Devices";
-import { useFluxClaude } from "./fluxClaude";
+import { useDuetClaude } from "./duetClaude";
 import { ClaudeFloat } from "../studio/console/components/studio/claude-float/ClaudeFloat";
 import { ClaudePanel } from "../studio/console/components/studio/claude-panel/ClaudePanel";
 
@@ -65,7 +65,7 @@ const IN_DEVICE = window.name === DEVICE_FRAME;
  * Where a choice is kept for the tab: the editor in a device keeps its own
  * (its selection, its undo history), but edits as the page's does.
  */
-const keyFor = (key: string) => (IN_DEVICE && key !== "editing" ? "flux-editor:device:" : "flux-editor:") + key;
+const keyFor = (key: string) => (IN_DEVICE && key !== "editing" ? "duet-editor:device:" : "duet-editor:") + key;
 const remembered = (key: string) => {
   try {
     return sessionStorage.getItem(keyFor(key));
@@ -140,7 +140,7 @@ export function App({ host }: { host: HTMLElement }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
-  // An edit saved, and the page not yet showing it (flux dev rebuilding,
+  // An edit saved, and the page not yet showing it (duet dev rebuilding,
   // Vite reloading): the selection's outline pulses until it does.
   const [pending, setPending] = useState(false);
   // "Updating…" only for an update that's taking a while: most land in a
@@ -182,9 +182,9 @@ export function App({ host }: { host: HTMLElement }) {
         setProject({ ...next, files });
         setError("");
       })
-      .catch((problem) => setError(problem instanceof Error ? problem.message : "flux dev isn't answering."));
+      .catch((problem) => setError(problem instanceof Error ? problem.message : "duet dev isn't answering."));
   }, []);
-  // Told of each rebuild on the one connection to flux dev (a pending edit
+  // Told of each rebuild on the one connection to duet dev (a pending edit
   // listens here: a connection of its own could open after the news).
   const rebuiltListeners = useRef(new Set<() => void>());
   useEffect(() => {
@@ -261,7 +261,7 @@ export function App({ host }: { host: HTMLElement }) {
         }
       }
       const shifted = source === edit.source ? edit : { source, selection: edit.selection };
-      // At once, here; the page follows when flux dev has rebuilt. (latest too,
+      // At once, here; the page follows when duet dev has rebuilt. (latest too,
       // so an edit made before the next render is made on this one.)
       const shown = { ...state, files: state.files.map((f) => (f.documentId === documentId ? { ...f, source } : f)) };
       latest.current = shown;
@@ -379,7 +379,7 @@ export function App({ host }: { host: HTMLElement }) {
     return () => cancelAnimationFrame(frame);
   }, [selection, pointed]);
 
-  // Pending ends when the page shows the edit: after flux dev says it has
+  // Pending ends when the page shows the edit: after duet dev says it has
   // rebuilt, the first change to the page (not the overlay) is Vite's
   // reload. A build that fails changes nothing (its error shows instead),
   // so it ends after a while regardless.
@@ -577,7 +577,7 @@ export function App({ host }: { host: HTMLElement }) {
       element.removeEventListener("blur", blur);
       const words = element.innerText.replace(/\n$/, "");
       element.removeAttribute("contenteditable");
-      delete element.dataset.fluxTextEditing;
+      delete element.dataset.duetTextEditing;
       // React's own text node back, with the words it had (typing changed
       // it in place); the new ones go in only once they're saved.
       const text = nodes.length === 1 && nodes[0].nodeType === Node.TEXT_NODE ? nodes[0] : undefined;
@@ -597,7 +597,7 @@ export function App({ host }: { host: HTMLElement }) {
       }
     };
     textEdit.current = { element, mark, original, nodes, finish };
-    element.dataset.fluxTextEditing = "";
+    element.dataset.duetTextEditing = "";
     element.setAttribute("contenteditable", "plaintext-only");
     element.addEventListener("keydown", keys);
     element.addEventListener("blur", blur);
@@ -883,7 +883,7 @@ export function App({ host }: { host: HTMLElement }) {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(
       "* { -webkit-user-select: none !important; user-select: none !important; }" +
-        " [data-flux-text-editing] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; outline: none; caret-color: currentColor; }",
+        " [data-duet-text-editing] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; outline: none; caret-color: currentColor; }",
     );
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     return () => {
@@ -1156,7 +1156,7 @@ export function App({ host }: { host: HTMLElement }) {
     const shown = page ? fileOf(page) : undefined;
     return shown ? `The page on screen is ${shown.path} (${location.pathname}).` : undefined;
   };
-  const claudeMode = useFluxClaude(project, lookingAt);
+  const claudeMode = useDuetClaude(project, lookingAt);
 
   // --- Data lists -------------------------------------------------------------------
   /** The page a data list goes on: the selection's, else the page on screen. */
@@ -1199,7 +1199,7 @@ export function App({ host }: { host: HTMLElement }) {
         list.client
           ? `${list.label} are the signed-in customer's: the page shows them once someone is signed in.`
           : store === "site.store" && list.entry(store).includes("site.store")
-            ? `${list.label} come from the site's store: set providers.upskale.store in flux.json to choose which.`
+            ? `${list.label} come from the site's store: set providers.upskale.store in duet.json to choose which.`
             : `${list.label} added, with their data imported.`,
       );
     } catch (problem) {
@@ -1223,7 +1223,7 @@ export function App({ host }: { host: HTMLElement }) {
     saveConfig(config, details.name, details.description)
       .then(() => {
         setThemeOpen(false);
-        setNotice("Theme saved to flux.json.");
+        setNotice("Theme saved to duet.json.");
         refresh();
       })
       .catch((problem) => fail(problem, "The theme couldn't be saved."));
@@ -1238,14 +1238,14 @@ export function App({ host }: { host: HTMLElement }) {
   // it; this one steps back until it's closed.
   if (devicesOpen)
     return (
-      <div className="studio-root flux-overlay">
+      <div className="studio-root duet-overlay">
         <Devices onClose={() => setDevicesOpen(false)} />
       </div>
     );
   return (
-    <div className="studio-root flux-overlay" data-editing={editing || undefined}>
+    <div className="studio-root duet-overlay" data-editing={editing || undefined}>
       {editing && !paused && !themeOpen && hover && !drag && (
-        <div className="flux-box is-hover" style={boxStyle(hover)}>
+        <div className="duet-box is-hover" style={boxStyle(hover)}>
           {hoverMark && !selection.some((mark) => sameMark(mark, hoverMark)) && <BoxLabel box={hover} text={markLabel(hoverMark)} />}
         </div>
       )}
@@ -1255,7 +1255,7 @@ export function App({ host }: { host: HTMLElement }) {
         shownBoxes.map(
           (box, index) =>
             box && (
-              <div key={index} className={"flux-box is-selected" + (multi ? " is-multi" : "") + (pending ? " is-pending" : "")} style={boxStyle(box)}>
+              <div key={index} className={"duet-box is-selected" + (multi ? " is-multi" : "") + (pending ? " is-pending" : "")} style={boxStyle(box)}>
                 {selection[index] && (
                   <BoxLabel
                     box={box}
@@ -1274,39 +1274,39 @@ export function App({ host }: { host: HTMLElement }) {
       {editing &&
         !paused &&
         !themeOpen &&
-        copyBoxes.map((box, index) => <div key={"copy" + index} className="flux-box is-selected is-copy" style={boxStyle(box)} />)}
-      {pointedBox && <div className="flux-box is-pointed" style={boxStyle(pointedBox)} />}
+        copyBoxes.map((box, index) => <div key={"copy" + index} className="duet-box is-selected is-copy" style={boxStyle(box)} />)}
+      {pointedBox && <div className="duet-box is-pointed" style={boxStyle(pointedBox)} />}
       {editing && !paused && fileDrop?.box && (
-        <div className={"flux-box is-file-drop" + (fileDrop.problem ? " is-refused" : "")} style={boxStyle(fileDrop.box)}>
-          <span className="flux-file-drop-label">{fileDrop.problem ? "Can't replace this one" : "Drop to replace this image"}</span>
+        <div className={"duet-box is-file-drop" + (fileDrop.problem ? " is-refused" : "")} style={boxStyle(fileDrop.box)}>
+          <span className="duet-file-drop-label">{fileDrop.problem ? "Can't replace this one" : "Drop to replace this image"}</span>
         </div>
       )}
       {editing && !paused && fileDrop && (fileDrop.problem || !fileDrop.box) && (
-        <p className="flux-notice flux-file-drop-hint" role="status">
+        <p className="duet-notice duet-file-drop-hint" role="status">
           {fileDrop.problem}
         </p>
       )}
       {editing && !paused && pending && slow && (
-        <span className="flux-updating" role="status" style={updatingStyle(shownBoxes.at(-1))}>
+        <span className="duet-updating" role="status" style={updatingStyle(shownBoxes.at(-1))}>
           Updating…
         </span>
       )}
-      {drag?.target && <div className={`flux-drop is-${drag.target.placement}${drag.target.horizontal ? " is-horizontal" : ""}`} style={dropStyle(drag.target)} />}
+      {drag?.target && <div className={`duet-drop is-${drag.target.placement}${drag.target.horizontal ? " is-horizontal" : ""}`} style={dropStyle(drag.target)} />}
       {drag && (
-        <div className="flux-drag-label" style={{ left: drag.x + 14, top: drag.y + 14 }}>
+        <div className="duet-drag-label" style={{ left: drag.x + 14, top: drag.y + 14 }}>
           {drag.target ? `${drag.target.placement === "inside" ? "Into" : drag.target.placement === "before" ? "Before" : "After"} this` : `Moving ${drag.label}`}
         </div>
       )}
 
       {paused && (
-        <div className="flux-stale" role="status">
+        <div className="duet-stale" role="status">
           <strong>
             {failing[0].path}
             {failing[0].line ? `:${failing[0].line}:${failing[0].column}` : ""}
           </strong>{" "}
           {failing[0].message}
-          {failing.length > 1 && <span className="flux-stale-more"> and {failing.length - 1} more</span>}
-          <span className="flux-stale-note">
+          {failing.length > 1 && <span className="duet-stale-more"> and {failing.length - 1} more</span>}
+          <span className="duet-stale-note">
             The page shows the last version that worked. Editing here picks up again once this is fixed.
           </span>
         </div>
@@ -1367,7 +1367,7 @@ export function App({ host }: { host: HTMLElement }) {
           pageSources={pageSources}
           templates={componentStarters.filter((template) => !template.blank)}
           onImportTemplate={() => {
-            throw new Error("Add components as files in components/: flux dev doesn't import Studio's library yet.");
+            throw new Error("Add components as files in components/: duet dev doesn't import Studio's library yet.");
           }}
           readOnly={false}
           onEdit={(edit) => {
@@ -1417,7 +1417,7 @@ export function App({ host }: { host: HTMLElement }) {
 
       {themeOpen && project && (
         <div
-          className="flux-modal"
+          className="duet-modal"
           role="dialog"
           aria-modal="true"
           aria-label="Theme and settings"
@@ -1426,14 +1426,14 @@ export function App({ host }: { host: HTMLElement }) {
             if (event.target === event.currentTarget) setThemeOpen(false);
           }}
         >
-          <div className="flux-modal-panel">
+          <div className="duet-modal-panel">
         <ConfigDialog
           config={project.config}
           theme="light"
           readOnly={false}
           details={{ name: project.name, description: project.description ?? "" }}
           facts={[
-            { label: "Settings file", value: "flux.json" },
+            { label: "Settings file", value: "duet.json" },
             { label: "Pages", value: String(project.pages.length) },
           ]}
           onApply={applyTheme}
@@ -1462,7 +1462,7 @@ export function App({ host }: { host: HTMLElement }) {
           <ClaudePanel
             mode={claudeMode}
             onClose={() => setClaudeOpen(false)}
-            intro="Ask Claude to change this project. It edits the files here, flux check runs after each edit, and the page rebuilds as it goes."
+            intro="Ask Claude to change this project. It edits the files here, duet check runs after each edit, and the page rebuilds as it goes."
             suggestions={["Add a contact page with a form", "Make the header sticky on scroll", "Explain how this page gets its data"]}
           />
         </ClaudeFloat>
@@ -1491,7 +1491,7 @@ export function App({ host }: { host: HTMLElement }) {
       />
 
       {notice && !error && (
-        <p className="flux-notice" role="status">
+        <p className="duet-notice" role="status">
           {notice}
           <button type="button" onClick={() => setNotice("")} aria-label="Dismiss">
             ×
@@ -1499,7 +1499,7 @@ export function App({ host }: { host: HTMLElement }) {
         </p>
       )}
       {error && (
-        <p className="flux-error" role="alert">
+        <p className="duet-error" role="alert">
           {error}
           <button type="button" onClick={() => setError("")} aria-label="Dismiss">
             ×
@@ -1621,16 +1621,16 @@ function BoxLabel({
   const inside = box.top < 22;
   const several = selected && copies > 1 && mark && onCopies;
   return (
-    <span className={"flux-box-label" + (selected ? " is-selected" : "") + (inside ? " is-inside" : "") + (several ? " has-copies" : "")}>
+    <span className={"duet-box-label" + (selected ? " is-selected" : "") + (inside ? " is-inside" : "") + (several ? " has-copies" : "")}>
       <span aria-hidden="true">{text}</span>
       {several && (
         <>
-          <span className="flux-box-copies" aria-hidden="true">
+          <span className="duet-box-copies" aria-hidden="true">
             {mark.all ? `all ${copies}` : `${(mark.instance ?? 0) + 1} of ${copies}`}
           </span>
           <button
             type="button"
-            className="flux-box-copies-toggle"
+            className="duet-box-copies-toggle"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();

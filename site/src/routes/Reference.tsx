@@ -36,7 +36,7 @@ export function Reference() {
     <>
       <h1>Widget reference</h1>
       <p className="intro">
-        Every widget, action and function Flux knows, with its parameters and their types. Required parameters are outlined. This
+        Every widget, action and function Duet knows, with its parameters and their types. Required parameters are outlined. This
         page is generated from the compiler's registry, so it's exactly what the checker accepts.
       </p>
       <label htmlFor="filter" className="skip">

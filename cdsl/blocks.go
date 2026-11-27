@@ -3,10 +3,10 @@ package cdsl
 import (
 	"strings"
 
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/js"
 )
 
-// The block form of a file (upskaleapp's FLUX.md and parser.ts): its
+// The block form of a file (upskaleapp's DUET.md and parser.ts): its
 // Page(...) or Component(...) call as a header, then blocks,
 //
 //	Page(name: "Dish", route: Route(...), seo: Seo(...))

@@ -86,7 +86,7 @@ const language = StreamLanguage.define<{
     closeBrackets: { brackets: ["(", "[", '"'] },
   },
 });
-/** Studio's code colours, for the Flux editor and the Dart view's. */
+/** Studio's code colours, for the Duet editor and the Dart view's. */
 export const highlighting = HighlightStyle.define([
   { tag: tags.typeName, class: "cdsl-constructor" },
   { tag: tags.propertyName, class: "cdsl-property" },
@@ -101,7 +101,7 @@ export const projectComponentRegistry = Facet.define<
   ReadonlyMap<string, ReferenceEntry>,
   ReadonlyMap<string, ReferenceEntry>
 >({ combine: (values) => values[0] ?? new Map() });
-/** The page being edited's imports, as names its Flux may read (pageData's importScope). */
+/** The page being edited's imports, as names its Duet may read (pageData's importScope). */
 export const pageDataScope = Facet.define<Record<string, string>, Record<string, string>>({
   combine: (values) => values[0] ?? {},
 });
@@ -217,13 +217,13 @@ export const cdslExtensions = [
 ];
 
 /**
- * Highlighting only, for a small Flux snippet (an expression on a property
+ * Highlighting only, for a small Duet snippet (an expression on a property
  * card): no linter or folding, which expect a whole component.
  */
 export const cdslSnippetExtensions = [language, syntaxHighlighting(highlighting)];
 
 /**
- * A Flux snippet as highlighted runs of text, the classes the editor gives
+ * A Duet snippet as highlighted runs of text, the classes the editor gives
  * them (cdsl-string, cdsl-binding…): drawn as plain spans, so a field can
  * show its code coloured without an editor (CodeField, until it's focused).
  */
@@ -241,7 +241,7 @@ export function highlightedRuns(code: string): { text: string; className: string
 
 /**
  * Completion for one expression (a property's value): the names it can read
- * there (bindings: state.count, product.name…), then Flux's functions and
+ * there (bindings: state.count, product.name…), then Duet's functions and
  * the theme's tokens, the project's own included. No widgets: an expression
  * is a value. Cheap: a prefix filter over lists made once per field.
  */

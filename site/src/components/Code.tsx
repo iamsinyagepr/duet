@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
 /**
- * Flux highlighted as the VS Code grammar does it (editors/vscode/syntaxes):
+ * Duet highlighted as the VS Code grammar does it (editors/vscode/syntaxes):
  * blocks, widgets, parameters, typed data, tokens, strings with ${…}.
  */
 const BLOCKS = new Set(["Page", "Component", "usingServer", "usingClient", "Options", "State", "Parts", "Build", "Variants"]);
@@ -14,7 +14,7 @@ const JSON_LEXER =
 const LUA_LEXER =
   /(--[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_.]*)(?=\s*\()|([A-Za-z_][A-Za-z0-9_]*)(?=\s*=)/g;
 const SHELL_LEXER =
-  /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(--?[A-Za-z][A-Za-z0-9-]*)|\b(npm|npx|flux|go|cd|node|pnpm|yarn)\b|\b(\d+(?:\.\d+)?)\b/g;
+  /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(--?[A-Za-z][A-Za-z0-9-]*)|\b(npm|npx|duet|go|cd|node|pnpm|yarn)\b|\b(\d+(?:\.\d+)?)\b/g;
 
 function string(text: string, key: number): ReactNode {
   // ${…} inside a string: the expression highlighted, the rest a string.
@@ -23,14 +23,14 @@ function string(text: string, key: number): ReactNode {
   let i = 0;
   for (const match of text.matchAll(/\$\{([^}]*)\}/g)) {
     if (match.index! > at) parts.push(<span key={i++} className="t-string">{text.slice(at, match.index)}</span>);
-    parts.push(<span key={i++} className="t-token">{"${"}</span>, ...flux(match[1], i++), <span key={i++} className="t-token">{"}"}</span>);
+    parts.push(<span key={i++} className="t-token">{"${"}</span>, ...duet(match[1], i++), <span key={i++} className="t-token">{"}"}</span>);
     at = match.index! + match[0].length;
   }
   if (at < text.length) parts.push(<span key={i++} className="t-string">{text.slice(at)}</span>);
   return <span key={key}>{parts}</span>;
 }
 
-function flux(source: string, base = 0): ReactNode[] {
+function duet(source: string, base = 0): ReactNode[] {
   const out: ReactNode[] = [];
   let at = 0;
   let k = base * 1000;
@@ -56,8 +56,8 @@ function flux(source: string, base = 0): ReactNode[] {
   return out;
 }
 
-export function highlightFlux(source: string): ReactNode[] {
-  return flux(source);
+export function highlightDuet(source: string): ReactNode[] {
+  return duet(source);
 }
 
 function json(source: string): ReactNode[] {
@@ -138,11 +138,11 @@ function shell(source: string): ReactNode[] {
 
 export function Code({
   children,
-  lang = "flux",
+  lang = "duet",
   title,
 }: {
   children: string;
-  lang?: "flux" | "sh" | "json" | "lua" | "tree" | "text";
+  lang?: "duet" | "sh" | "json" | "lua" | "tree" | "text";
   title?: string;
 }) {
   const source = children.replace(/^\n/, "").replace(/\n\s*$/, "");
@@ -159,8 +159,8 @@ export function Code({
     }
   };
   const body =
-    lang === "flux"
-      ? flux(source)
+    lang === "duet"
+      ? duet(source)
       : lang === "sh"
         ? shell(source)
         : lang === "json"

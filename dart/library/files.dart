@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../studio_runtime.dart';
 
-/// A file the visitor picks: Flux's FileInput(...). Its value is a record,
+/// A file the visitor picks: Duet's FileInput(...). Its value is a record,
 /// {name, type, size, data} (data: its bytes in base64), in its form's
 /// values and its state, as a Request sends it.
 class StudioFileInput extends StatefulWidget {

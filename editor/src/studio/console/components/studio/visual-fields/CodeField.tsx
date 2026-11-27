@@ -11,13 +11,13 @@ import type { FieldContext } from "../../../../components/studio/VisualFields";
 
 /**
  * A property whose value is code (state.count, formatMoney(price)…):
- * highlighted like the Flux editor, with completion of the names it can
- * read, Flux's functions and the theme's tokens.
+ * highlighted like the Duet editor, with completion of the names it can
+ * read, Duet's functions and the theme's tokens.
  *
  * At rest it draws its code as highlighted text, no editor: a form full of
  * them stays as light as plain text. Focused (a click, or Tab), the editor
  * takes its place. It commits on leaving it, Enter (unless a suggestion is
- * open, which Enter takes) or Ctrl/Cmd+Enter; a value that isn't Flux stays
+ * open, which Enter takes) or Ctrl/Cmd+Enter; a value that isn't Duet stays
  * in the field, with what's wrong, until it is. Escape puts it back.
  */
 export function CodeField({
@@ -46,7 +46,7 @@ export function CodeField({
   completeBinding.current = context.completeBinding;
   const runs = useMemo(() => highlightedRuns(value), [value]);
 
-  /** Commits the draft; false (and the editor kept open) when it isn't Flux. */
+  /** Commits the draft; false (and the editor kept open) when it isn't Duet. */
   const commit = (): boolean => {
     const text = draft.current.trim();
     if (text === value.trim()) {

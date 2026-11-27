@@ -96,7 +96,7 @@ export function analyzeSource(
    * source that doesn't declare its own: one with data: [...] uses that.
    */
   data: Record<string, string> = {},
-  /** The project's lib.flx: its lets, in scope here before the source's own. */
+  /** The project's lib.duet: its lets, in scope here before the source's own. */
   lib?: SharedLib,
 ): SourceAnalysis {
   const parsed = parseSource(source);
@@ -380,7 +380,7 @@ export function analyzeSource(
       [...result.states].map(([name, given]) => [name, given.type === "list" ? "json[]" : given.type === "record" ? "json" : "unknown"]),
     ),
   };
-  // Where each import is (FLUX.md, Data states): imports.dish.loading, .error, .empty.
+  // Where each import is (DUET.md, Data states): imports.dish.loading, .error, .empty.
   const importNames = Object.keys(data);
   if (importNames.length) baseScope.imports = Object.fromEntries(importNames.map((name) => [name, "ImportStatus"]));
   function visit(
@@ -627,7 +627,7 @@ export function analyzeSource(
         code: "renamed",
         severity: "warning",
         message: Object.hasOwn(RENAMED, node.name)
-          ? node.name + " is " + RENAMED[node.name] + " now: Studio renames it as the project opens, and flux migrate does."
+          ? node.name + " is " + RENAMED[node.name] + " now: Studio renames it as the project opens, and duet migrate does."
           : node.name + " is " + SUPERSEDED[node.name] + " now: use " + SUPERSEDED[node.name] + " in new pages.",
         from: node.from,
         to: node.to,
@@ -795,7 +795,7 @@ export function analyzeSource(
   // Let(...): each value in scope from the next one on, typed as it is
   // (any field, when that isn't known).
   const scope: BindingScope = { ...baseScope };
-  // The project's shared lets (lib.flx): checked there, in scope here.
+  // The project's shared lets (lib.duet): checked there, in scope here.
   for (const [name, value] of lib?.lets ?? []) {
     scope[name] = lib!.types.get(name) ?? "json";
     result.lets.set(name, value);
@@ -897,7 +897,7 @@ export const localLanguageService: StudioLanguageService = {
   },
 };
 
-/** A project's lib.flx: lets every page and component can read. */
+/** A project's lib.duet: lets every page and component can read. */
 export interface SharedLib {
   lets: Map<string, Expr>;
   types: Map<string, string>;
@@ -905,7 +905,7 @@ export interface SharedLib {
 }
 const LIB_HEADER = 'Page(name: "lib")\n';
 /**
- * A project's lib.flx (one or more Let(...) blocks), checked on its own: its
+ * A project's lib.duet (one or more Let(...) blocks), checked on its own: its
  * lets can read the built-ins and each other, not a page's data or state.
  */
 export function analyzeLib(source: string | undefined): SharedLib | undefined {

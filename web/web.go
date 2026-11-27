@@ -3,7 +3,7 @@
 // TanStack Query, that builds to static files.
 //
 // It is the web counterpart of the dart package (the Flutter app): the same
-// Flux sources, analysed the same way (cdsl), drawn by a React runtime
+// Duet sources, analysed the same way (cdsl), drawn by a React runtime
 // (runtime/, embedded) that follows the Flutter runtime's layout and the
 // Studio preview's look, and talking to the tenant API the same way
 // package:upskale_storefront does. Everything here is pure: no database,
@@ -17,12 +17,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/config"
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/pagedata"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/config"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/pagedata"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
 // Version is the web compiler's version.
@@ -46,7 +46,7 @@ type Input struct {
 	EntryPageID      string
 	ComponentSources *js.Object[string]
 	Config           *js.JSON
-	// LibSource is lib.flx: a Let(...) block every page and component can read.
+	// LibSource is lib.duet: a Let(...) block every page and component can read.
 	LibSource string
 	// Custom is the project's own widgets' React code (custom/<Name>.tsx), by
 	// name; Packages what they need, from npm.
@@ -62,15 +62,15 @@ type Input struct {
 	// Site is the business's website settings (repository.WebMeta, as JSON):
 	// its head, canonical address and structured data.
 	Site json.RawMessage
-	// Auth is the project's own sign-in (flux.json's providers.auth), in
+	// Auth is the project's own sign-in (duet.json's providers.auth), in
 	// place of the shop's; nil without one.
 	Auth *Account
 
 	// Marks wraps each widget in an element saying where it's written,
-	// <span data-flx="<document>:<from>:<to>" style="display: contents">,
-	// for flux dev's editor. Never in a build that ships.
+	// <span data-duet="<document>:<from>:<to>" style="display: contents">,
+	// for duet dev's editor. Never in a build that ships.
 	Marks bool
-	// OverlayURL is flux dev's editor script, added to every page. Empty: none.
+	// OverlayURL is duet dev's editor script, added to every page. Empty: none.
 	OverlayURL string
 }
 
@@ -309,8 +309,8 @@ func Compile(in Input) Result {
 	requests := collectRequests(definitions)
 	add("vite.config.ts", viteConfig(in.Pages, entry, secrets, len(requests) > 0, in.Auth != nil, in.Marks))
 	if in.Marks {
-		// flux dev's instant updates (hot.go): a dev build only.
-		add("flux-hot.mjs", fluxHotPlugin)
+		// duet dev's instant updates (hot.go): a dev build only.
+		add("duet-hot.mjs", duetHotPlugin)
 	}
 	add("public/manifest.json", manifest(name, in.Config, hasIcon(in.Site)))
 	robots, sitemap := robotsAndSitemap(in)
@@ -331,7 +331,7 @@ func Compile(in Input) Result {
 	add("src/router.tsx", routerTSX(in, entry))
 	root := rootTSX
 	if in.OverlayURL != "" {
-		// flux dev's editor, after the site's own scripts.
+		// duet dev's editor, after the site's own scripts.
 		root = strings.Replace(root, "        <Scripts />\n", "        <Scripts />\n        <script type=\"module\" src={"+q(in.OverlayURL)+"} />\n", 1)
 	}
 	add("src/routes/__root.tsx", root)
@@ -554,10 +554,10 @@ func bandCSS(cfg *js.JSON) string {
 	tablet, desktop := config.Breakpoints(cfg)
 	below := func(width float64) string { return js.NumberString(width-0.02) + "px" }
 	return "/* A widget drawn for each screen size until the page has loaded: only this size's shows. */\n" +
-		".flux-band {\n  display: contents;\n}\n" +
-		"@media (min-width: " + js.NumberString(tablet) + "px) {\n  .flux-band-mobile {\n    display: none;\n  }\n}\n" +
-		"@media (max-width: " + below(tablet) + "), (min-width: " + js.NumberString(desktop) + "px) {\n  .flux-band-tablet {\n    display: none;\n  }\n}\n" +
-		"@media (max-width: " + below(desktop) + ") {\n  .flux-band-desktop {\n    display: none;\n  }\n}\n"
+		".duet-band {\n  display: contents;\n}\n" +
+		"@media (min-width: " + js.NumberString(tablet) + "px) {\n  .duet-band-mobile {\n    display: none;\n  }\n}\n" +
+		"@media (max-width: " + below(tablet) + "), (min-width: " + js.NumberString(desktop) + "px) {\n  .duet-band-tablet {\n    display: none;\n  }\n}\n" +
+		"@media (max-width: " + below(desktop) + ") {\n  .duet-band-desktop {\n    display: none;\n  }\n}\n"
 }
 
 // scaffolded is whether a page draws its own Scaffold (directly, or as the

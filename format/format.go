@@ -1,4 +1,4 @@
-// Package format is flux fmt: a .flx file laid out one way.
+// Package format is duet fmt: a .duet file laid out one way.
 //
 // It works on tokens, not on the parsed tree, so comments stay where they
 // were written. Each bracket group (a call, a list, a record) is written on
@@ -21,8 +21,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 // Width is the line length a group is kept on one line within.
@@ -329,7 +329,7 @@ func broken(b *strings.Builder, g node, indent int) int {
 	return indent + 1
 }
 
-// Source formats a .flx file.
+// Source formats a .duet file.
 func Source(src string) (string, error) {
 	before := parseFile(src)
 	if len(before.Diagnostics) > 0 {
@@ -437,7 +437,7 @@ func same(a, b *cdsl.Expr) bool {
 		same(a.Target, b.Target) && same(a.IndexExpr, b.IndexExpr)
 }
 
-// libHeader lets lib.flx (a Let block with no Page or Component before it)
+// libHeader lets lib.duet (a Let block with no Page or Component before it)
 // parse as the compilers read it (cdsl.AnalyzeLib).
 const libHeader = "Page(name: \"lib\")\n"
 

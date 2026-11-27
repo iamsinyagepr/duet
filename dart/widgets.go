@@ -3,8 +3,8 @@ package dart
 import (
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/js"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/js"
 )
 
 // join is `[…].filter(Boolean).join(sep)` over already-evaluated parts.

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/pagedata"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/pagedata"
 )
 
 // importsTable is data.server.ts's IMPORTS, as data.

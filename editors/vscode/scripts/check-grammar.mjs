@@ -14,10 +14,10 @@ const json = (file) => {
   }
 };
 
-const grammar = json("syntaxes/flux.tmLanguage.json");
-json("snippets/flux.json");
+const grammar = json("syntaxes/duet.tmLanguage.json");
+json("snippets/duet.json");
 json("language-configuration.json");
-json("flux.schema.json");
+json("duet.schema.json");
 
 let patterns = 0;
 (function walk(node, at) {
@@ -36,7 +36,7 @@ let patterns = 0;
   for (const [key, value] of Object.entries(node)) walk(value, `${at}.${key}`);
 })(grammar, "grammar");
 
-// The scopes a .flx line should get, by sample.
+// The scopes a .duet line should get, by sample.
 const sample = 'stores<Store[]>(src: Tenant.stores(city: query.city))';
 const typed = new RegExp(grammar.repository["typed-entry"].match);
 if (!typed.test(sample)) {

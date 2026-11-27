@@ -2,7 +2,7 @@
 import type { ReferenceEntry } from "../../../../lib/studio/registry";
 
 /**
- * A Flux reference entry as the editor's info card shows it (editorHover.ts):
+ * A Duet reference entry as the editor's info card shows it (editorHover.ts):
  * its group, what it is, its parameters (each with its type and whether it's
  * required) and a usage snippet.
  */

@@ -1,7 +1,7 @@
 node_modules/
 dist/
-/flux
-/flux.exe
+/duet
+/duet.exe
 *.vsix
 release/
 release-*/

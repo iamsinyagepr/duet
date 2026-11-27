@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// An SVG picture from a web address: Flux's Svg(...). A quiet placeholder
+/// An SVG picture from a web address: Duet's Svg(...). A quiet placeholder
 /// while it loads.
 class StudioSvg extends StatelessWidget {
   const StudioSvg({super.key, required this.src, this.width, this.height, this.label = ''});

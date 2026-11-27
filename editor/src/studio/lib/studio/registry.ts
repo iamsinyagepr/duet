@@ -1,7 +1,7 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/registry.ts). Edit it there, then npm run sync.
 import { declaredResourceType, TENANT_RESOURCES, type TenantResource } from "./pageData";
 import { iconNames } from "./projectConfig";
-/** Flux's widgets, actions, functions and tokens: the checker, completions and the docs share this catalog. */
+/** Duet's widgets, actions, functions and tokens: the checker, completions and the docs share this catalog. */
 export interface ReferenceEntry {
   name: string;
   group: string;
@@ -111,21 +111,21 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "SavePreviewAddress",
     "Actions",
-    "The older name for SaveAddress: projects move to SaveAddress as they open (flux migrate).",
+    "The older name for SaveAddress: projects move to SaveAddress as they open (duet migrate).",
     "",
     "SavePreviewAddress()",
   ),
   entry(
     "ResetPreviewPassword",
     "Actions",
-    "The older name for ResetPassword: projects move to ResetPassword as they open (flux migrate).",
+    "The older name for ResetPassword: projects move to ResetPassword as they open (duet migrate).",
     "",
     "ResetPreviewPassword()",
   ),
   entry(
     "SignOutPreviewCustomer",
     "Actions",
-    "The older name for SignOut: projects move to SignOut as they open (flux migrate).",
+    "The older name for SignOut: projects move to SignOut as they open (duet migrate).",
     "",
     "SignOutPreviewCustomer()",
   ),
@@ -245,7 +245,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Component",
     "Structure",
-    "The single root of a .flx file. Declares the data scope, options, reusable parts and variants. defaultVariant selects a variant ID or a Responsive/conditional rule; otherwise the first variant is used. Component placements can override this with variant.",
+    "The single root of a .duet file. Declares the data scope, options, reusable parts and variants. defaultVariant selects a variant ID or a Responsive/conditional rule; otherwise the first variant is used. Component placements can override this with variant.",
     "dsl!: Number|id!: String|name!: String|kind!: Kind|description!: String|aiHints: String|options: List<Option>|data: List<Data>|states: List<State>|lets: List<Let>|parts: List<Part>|defaultVariant: String|variants!: List<Variant>",
     'Component(id: "studio/hello", name: "Hello", kind: Kind.section, description: "A welcome")\n\nBuild(\n  Text(child: "Hello world")\n)',
   ),
@@ -753,7 +753,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Responsive",
     "Values",
-    "A value by screen width: base, md from the tablet width (768px), lg from the desktop width (1024px), or flux.json's breakpoints. Missing steps inherit.",
+    "A value by screen width: base, md from the tablet width (768px), lg from the desktop width (1024px), or duet.json's breakpoints. Missing steps inherit.",
     "base!: Any|md: Any|lg: Any",
     "Responsive(base: 1, md: 2, lg: 3)",
   ),
@@ -851,7 +851,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Custom",
     "Composition",
-    "A widget of the project's own code: custom/<name>.tsx (a React component) on the website and custom/<name>.dart (a Flutter widget) in the apps, each given values (a record) and onEvent (which runs with what it sends as event). Their packages go in flux.json's packages. Studio's preview draws a placeholder.",
+    "A widget of the project's own code: custom/<name>.tsx (a React component) on the website and custom/<name>.dart (a Flutter widget) in the apps, each given values (a record) and onEvent (which runs with what it sends as event). Their packages go in duet.json's packages. Studio's preview draws a placeholder.",
     "name!: String|values: Any|onEvent: Action",
     'Custom(name: "Confetti", values: { count: 80 }, onEvent: ShowMessage(message: "Hooray"))',
   ),
@@ -1097,7 +1097,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Http",
     "Page",
-    "Data from another API: an https address with {placeholders}, each filled by a Param. secret names a website secret sent with the request (on the server only), in header (Authorization: Bearer when not set). auth: true sends it with the signed-in visitor's token (a project's own sign-in, flux.json's providers.auth), as Authorization: Bearer.",
+    "Data from another API: an https address with {placeholders}, each filled by a Param. secret names a website secret sent with the request (on the server only), in header (Authorization: Bearer when not set). auth: true sends it with the signed-in visitor's token (a project's own sign-in, duet.json's providers.auth), as Authorization: Bearer.",
     "url!: String|params: List<Param>|secret: String|header: String|auth: Bool",
     'usingServer(weather<Json>(src: Http(url: "https://api.example.com/w?city={city}", params: [Param(name: "city", value: query.city)])))',
   ),

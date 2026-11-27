@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { storage } from "../studio/platform";
 
 /** What an iframe of the Devices view is named: the overlay doesn't mount inside one. */
-export const DEVICE_FRAME = "flux-device";
+export const DEVICE_FRAME = "duet-device";
 
 type Kind = "phone" | "tablet" | "desktop";
 
@@ -63,9 +63,9 @@ function frameOf(kind: Kind, framed: boolean, rotated: boolean): { top: number; 
 /** A phone's or tablet's status bar: the time, the signal and the battery. */
 function StatusBar({ kind, height }: { kind: Kind; height: number }) {
   return (
-    <div className={"flux-device-status is-" + kind} style={{ height }} aria-hidden="true">
+    <div className={"duet-device-status is-" + kind} style={{ height }} aria-hidden="true">
       <span>9:41</span>
-      <span className="flux-device-status-icons">
+      <span className="duet-device-status-icons">
         <i className="is-signal" />
         <i className="is-wifi" />
         <i className="is-battery" />
@@ -142,19 +142,19 @@ export function Devices({ onClose }: { onClose: () => void }) {
 
 
   return (
-    <div className="flux-devices" role="dialog" aria-label="Devices">
-      <header className="flux-devices-bar">
+    <div className="duet-devices" role="dialog" aria-label="Devices">
+      <header className="duet-devices-bar">
         <strong>Devices</strong>
-        <div className="flux-devices-chips" role="radiogroup" aria-label="Device">
+        <div className="duet-devices-chips" role="radiogroup" aria-label="Device">
           {(["phone", "tablet", "desktop"] as const).map((kind) => (
-            <div key={kind} className="flux-devices-kind">
+            <div key={kind} className="duet-devices-kind">
               {DEVICES.filter((device) => device.kind === kind).map((device) => (
                 <button
                   key={device.id}
                   type="button"
                   role="radio"
                   aria-checked={chosen === device.id}
-                  className={"flux-devices-chip" + (chosen === device.id ? " is-on" : "")}
+                  className={"duet-devices-chip" + (chosen === device.id ? " is-on" : "")}
                   onClick={() => setChosen(device.id)}
                   title={`${device.width} × ${device.height}`}
                 >
@@ -164,14 +164,14 @@ export function Devices({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </div>
-        <span className="flux-devices-spacer" />
-        <label className="flux-devices-switch">
+        <span className="duet-devices-spacer" />
+        <label className="duet-devices-switch">
           <input type="checkbox" checked={framed} onChange={(event) => setFramed(event.target.checked)} /> Frames
         </label>
-        <label className="flux-devices-switch">
+        <label className="duet-devices-switch">
           <input type="checkbox" checked={rotated} onChange={(event) => setRotated(event.target.checked)} /> Landscape
         </label>
-        <select className="flux-devices-zoom" aria-label="Zoom" value={zoom} onChange={(event) => setZoom(event.target.value as (typeof ZOOMS)[number])}>
+        <select className="duet-devices-zoom" aria-label="Zoom" value={zoom} onChange={(event) => setZoom(event.target.value as (typeof ZOOMS)[number])}>
           {ZOOMS.map((value) => (
             <option key={value} value={value}>
               {value === "fit" ? "Fit" : `${Number(value) * 100}%`}
@@ -180,7 +180,7 @@ export function Devices({ onClose }: { onClose: () => void }) {
         </select>
         <button
           type="button"
-          className="flux-devices-button"
+          className="duet-devices-button"
           title="Show the page the editor is on now, from the top"
           onClick={() => {
             setAddress(location.pathname + location.search);
@@ -189,39 +189,39 @@ export function Devices({ onClose }: { onClose: () => void }) {
         >
           Reload
         </button>
-        <button type="button" className="flux-devices-close" aria-label="Close Devices (Esc)" title="Close (Esc)" onClick={onClose}>
+        <button type="button" className="duet-devices-close" aria-label="Close Devices (Esc)" title="Close (Esc)" onClick={onClose}>
           ×
         </button>
       </header>
-      <div className="flux-devices-stage" ref={stage}>
+      <div className="duet-devices-stage" ref={stage}>
         {shown.map((device) => {
           const frame = frameOf(device.kind, framed, rotated);
           const outerWidth = device.width + frame.side * 2;
           const outerHeight = device.height + frame.top + frame.bottom;
           return (
-            <figure key={device.id + (rotated ? "-l" : "")} className="flux-device">
+            <figure key={device.id + (rotated ? "-l" : "")} className="duet-device">
               <figcaption>
                 {device.name} <small>{device.width} × {device.height}</small>
               </figcaption>
-              <div className="flux-device-room" style={{ width: outerWidth * scale, height: outerHeight * scale }}>
+              <div className="duet-device-room" style={{ width: outerWidth * scale, height: outerHeight * scale }}>
                 <div
-                  className={"flux-device-frame" + (framed ? ` is-framed is-${device.kind}` : "")}
+                  className={"duet-device-frame" + (framed ? ` is-framed is-${device.kind}` : "")}
                   style={{ width: outerWidth, height: outerHeight, transform: `scale(${scale})` }}
                 >
                   {framed && device.kind === "desktop" && (
-                    <div className="flux-device-browser" aria-hidden="true">
-                      <span className="flux-device-dots">
+                    <div className="duet-device-browser" aria-hidden="true">
+                      <span className="duet-device-dots">
                         <i />
                         <i />
                         <i />
                       </span>
-                      <span className="flux-device-address">{address}</span>
+                      <span className="duet-device-address">{address}</span>
                     </div>
                   )}
                   {frame.status > 0 && (
-                    <div className="flux-device-screen-top" style={{ top: frame.top, left: frame.side, width: device.width }}>
+                    <div className="duet-device-screen-top" style={{ top: frame.top, left: frame.side, width: device.width }}>
                       <StatusBar kind={device.kind} height={frame.status} />
-                      {device.kind === "phone" && <span className="flux-device-island" aria-hidden="true" />}
+                      {device.kind === "phone" && <span className="duet-device-island" aria-hidden="true" />}
                     </div>
                   )}
                   <iframe

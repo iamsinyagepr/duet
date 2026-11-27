@@ -3,7 +3,7 @@ export interface FoldRange {
   from: number;
   to: number;
 }
-/** Match multiline Flux calls, lists and comments, including in incomplete files. */
+/** Match multiline Duet calls, lists and comments, including in incomplete files. */
 export function sourceFoldRanges(source: string): Map<number, FoldRange> {
   const ranges = new Map<number, FoldRange>();
   const brackets: { char: string; position: number }[] = [];

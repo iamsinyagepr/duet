@@ -9,7 +9,7 @@ const sourceRoot = resolve(siteRoot, "scripts", "studio-preview");
 const outputRoot = resolve(siteRoot, "public", "studio-preview");
 
 if (!existsSync(resolve(appRoot, "src", "console", "components", "studio", "template-preview", "TemplatePreview.tsx"))) {
-  throw new Error(`Studio source is missing at ${appRoot}; place upskaleapp beside flux to rebuild the preview bundle.`);
+  throw new Error(`Studio source is missing at ${appRoot}; place upskaleapp beside duet to rebuild the preview bundle.`);
 }
 
 const appRequire = createRequire(resolve(appRoot, "package.json"));

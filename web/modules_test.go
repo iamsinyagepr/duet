@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/pagedata"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/pagedata"
 )
 
 // modules.json is made from the runtime's sources as they are: after any

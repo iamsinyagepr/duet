@@ -1,24 +1,24 @@
-// Package flux compiles an Upskale Studio project to a Flutter project.
+// Package duet compiles an Upskale Studio project to a Flutter project.
 //
 // It is a port of upskaleapp's in-browser compiler (dartCompiler.ts,
 // dartFormat.ts, flutterProject.ts and the parts of the language service
 // they use), checked against golden cases exported from the TypeScript by
 // `node scripts/export-studio-compiler.mjs`. Everything here is pure: no
 // database, network or environment.
-package flux
+package duet
 
 import (
 	"encoding/json"
 	"path"
 	"regexp"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/config"
-	"github.com/iamsinyagepr/flux/dart"
-	"github.com/iamsinyagepr/flux/flutter"
-	"github.com/iamsinyagepr/flux/js"
-	"github.com/iamsinyagepr/flux/pagedata"
-	"github.com/iamsinyagepr/flux/web"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/config"
+	"github.com/iamsinyagepr/duet/dart"
+	"github.com/iamsinyagepr/duet/flutter"
+	"github.com/iamsinyagepr/duet/js"
+	"github.com/iamsinyagepr/duet/pagedata"
+	"github.com/iamsinyagepr/duet/web"
 )
 
 // Project is a Studio project as the editor stores it.
@@ -28,7 +28,7 @@ type Project struct {
 	Source      string      `json:"source"`
 	Pages       []dart.Page `json:"pages"`
 	ShellSource string      `json:"shellSource"`
-	// LibSource is lib.flx: a Let(...) block every page and component can read.
+	// LibSource is lib.duet: a Let(...) block every page and component can read.
 	LibSource string `json:"libSource,omitempty"`
 	// CustomWeb and CustomDart are the project's own widgets' code
 	// (custom/<Name>.tsx and .dart), by name; NPMPackages and PubPackages
@@ -54,7 +54,7 @@ type Project struct {
 	// SiteURL is the business's website, where an app fetches the page
 	// imports sent with a secret (the website's server holds the key).
 	SiteURL string `json:"siteUrl,omitempty"`
-	// Auth is the project's own sign-in (flux.json's providers.auth), in
+	// Auth is the project's own sign-in (duet.json's providers.auth), in
 	// place of the shop's.
 	Auth *flutter.Account `json:"auth,omitempty"`
 }
@@ -144,7 +144,7 @@ func Compile(project Project, apiURL string) Result {
 
 // CompileWeb turns a project's pages into a website: a Vite + React project
 // routed by TanStack Router (package web), the web counterpart of Compile.
-// A project converted to Dart has no Flux to compile, and a project without
+// A project converted to Dart has no Duet to compile, and a project without
 // pages nothing to route: ok is false for both, and its website is Flutter's.
 //
 // site is the business's website settings (its SEO, its address), as JSON.
@@ -155,9 +155,9 @@ func CompileWeb(project Project, apiURL string, site json.RawMessage) (result we
 // WebOptions are what a dev build of a website adds: never in one that ships.
 type WebOptions struct {
 	// Marks wraps each widget in an element saying where in the source it's
-	// written, for flux dev's editor (web.Input.Marks).
+	// written, for duet dev's editor (web.Input.Marks).
 	Marks bool
-	// OverlayURL is flux dev's editor script, added to every page.
+	// OverlayURL is duet dev's editor script, added to every page.
 	OverlayURL string
 }
 

@@ -9,12 +9,12 @@ import (
 	"sync"
 )
 
-// The emitter's output for each document, kept between compiles: flux dev
+// The emitter's output for each document, kept between compiles: duet dev
 // compiles the whole site on every edit, and an edit to one page leaves the
 // others as they were. A document's output depends on its own source and on
-// what every document shares (the components, lib.flx, the theme, the
+// what every document shares (the components, lib.duet, the theme, the
 // pages' paths and data, the build's options), so that's its key: an edit
-// to a component, the theme or lib.flx compiles everything again.
+// to a component, the theme or lib.duet compiles everything again.
 
 type emittedWarning struct {
 	message  string

@@ -1,6 +1,6 @@
-// Flux's functions over text, numbers, lists and dates, as the website runs
+// Duet's functions over text, numbers, lists and dates, as the website runs
 // them. Studio's preview has this same file (upskaleapp:
-// src/lib/studio/fluxFunctions.ts) and the Flutter runtime the same rules in
+// src/lib/studio/duetFunctions.ts) and the Flutter runtime the same rules in
 // Dart (studio_runtime.dart, studioLibraryFunction): change all three.
 //
 // Dates are ISO text: "2026-11-22" (a day, at local midnight) or
@@ -18,7 +18,7 @@ const num = (value: unknown): number => {
 
 const int = (value: unknown): number => Math.trunc(num(value));
 
-/** Flux's truth: anything but null, false, "" and 0. */
+/** Duet's truth: anything but null, false, "" and 0. */
 const truthy = (value: unknown) => value != null && value !== false && value !== "" && value !== 0;
 
 /**

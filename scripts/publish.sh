@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publishes a release's eight npm packages, in the order they depend on each
-# other: the six platform binaries, then @upskale/flux (which lists them),
-# then @upskale/create-flux (which uses it).
+# other: the six platform binaries, then @upskale/duet (which lists them),
+# then @upskale/create-duet (which uses it).
 #
 #   bash scripts/publish.sh 0.1.2            # publishes release-0.1.2/npm
 #   bash scripts/publish.sh 0.1.2 release    # or another folder: release/npm
@@ -18,14 +18,14 @@ cd "$(dirname "$0")/.." || exit 1
 npm_dir="$folder/npm"
 
 packages=(
-  flux-win32-x64
-  flux-win32-arm64
-  flux-darwin-x64
-  flux-darwin-arm64
-  flux-linux-x64
-  flux-linux-arm64
-  flux
-  create-flux
+  duet-win32-x64
+  duet-win32-arm64
+  duet-darwin-x64
+  duet-darwin-arm64
+  duet-linux-x64
+  duet-linux-arm64
+  duet
+  create-duet
 )
 
 if [ ! -d "$npm_dir" ]; then
@@ -73,4 +73,4 @@ for package in "${packages[@]}"; do
 done
 
 echo
-echo "All eight are published at $version. Check with:  npm view @upskale/flux version"
+echo "All eight are published at $version. Check with:  npm view @upskale/duet version"

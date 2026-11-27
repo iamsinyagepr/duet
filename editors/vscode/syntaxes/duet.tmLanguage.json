@@ -1,0 +1,99 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Duet",
+  "scopeName": "source.duet",
+  "patterns": [{ "include": "#comment" }, { "include": "#block" }, { "include": "#expression" }],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.double-slash.duet", "match": "//.*$" },
+        { "name": "comment.block.duet", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "block": {
+      "comment": "A file's header and its blocks: Page(...), usingServer(...), State(...), Build(...).",
+      "match": "^(Page|Component|usingServer|usingClient|Options|State|Parts|Build|Variants)(?=\\s*\\()",
+      "captures": { "1": { "name": "keyword.control.block.duet" } }
+    },
+    "expression": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#number" },
+        { "include": "#constant" },
+        { "include": "#typed-entry" },
+        { "include": "#parameter" },
+        { "include": "#call" },
+        { "include": "#token" },
+        { "include": "#binding" },
+        { "include": "#operator" }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.duet",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.duet", "match": "\\\\(?:[\"\\\\nrt$]|u[0-9A-Fa-f]{4})" },
+        {
+          "name": "meta.interpolation.duet",
+          "begin": "\\$\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.duet" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.duet" } },
+          "patterns": [{ "include": "#expression" }]
+        },
+        { "name": "variable.parameter.route.duet", "match": "\\$[A-Za-z_][A-Za-z0-9_]*" }
+      ]
+    },
+    "number": { "name": "constant.numeric.duet", "match": "\\b\\d+(?:\\.\\d+)?\\b" },
+    "constant": { "name": "constant.language.duet", "match": "\\b(?:true|false|null)\\b" },
+    "typed-entry": {
+      "comment": "dish<Product>(...), stores<Store[]>(...): a named, typed data entry.",
+      "match": "\\b([a-z][A-Za-z0-9_]*)\\s*(<)\\s*([A-Z][A-Za-z0-9_]*(?:<[A-Z][A-Za-z0-9_]*>)?(?:\\[\\])?)\\s*(>)",
+      "captures": {
+        "1": { "name": "variable.other.definition.duet" },
+        "2": { "name": "punctuation.definition.typeparameters.begin.duet" },
+        "3": { "name": "entity.name.type.duet" },
+        "4": { "name": "punctuation.definition.typeparameters.end.duet" }
+      }
+    },
+    "parameter": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(:)",
+      "captures": {
+        "1": { "name": "variable.parameter.duet" },
+        "2": { "name": "punctuation.separator.key-value.duet" }
+      }
+    },
+    "call": {
+      "patterns": [
+        {
+          "comment": "Tenant.product(...), Client.cart(), Schema.product(...): a data source or helper.",
+          "match": "\\b([A-Z][A-Za-z0-9_]*)(\\.)([a-z][A-Za-z0-9_]*)(?=\\s*\\()",
+          "captures": { "1": { "name": "entity.name.namespace.duet" }, "3": { "name": "entity.name.function.duet" } }
+        },
+        { "match": "\\b([A-Z][A-Za-z0-9_]*)(?=\\s*\\()", "captures": { "1": { "name": "entity.name.type.class.duet" } } },
+        { "match": "\\b([a-z][A-Za-z0-9_]*)(?=\\s*\\()", "captures": { "1": { "name": "entity.name.function.duet" } } }
+      ]
+    },
+    "token": {
+      "comment": "Space.md, Color.primary, FontWeight.bold: a design token.",
+      "match": "\\b([A-Z][A-Za-z0-9_]*)(\\.)([a-z][A-Za-z0-9_]*)\\b",
+      "captures": { "1": { "name": "support.type.token.duet" }, "3": { "name": "support.constant.token.duet" } }
+    },
+    "binding": {
+      "patterns": [
+        { "name": "variable.language.duet", "match": "\\b(?:state|options|route|query|site|event|input|viewport)\\b" },
+        { "name": "variable.other.duet", "match": "\\b[a-z_][A-Za-z0-9_]*\\b" }
+      ]
+    },
+    "operator": {
+      "patterns": [
+        { "name": "keyword.operator.comparison.duet", "match": "===?|!==?|<=|>=" },
+        { "name": "keyword.operator.logical.duet", "match": "&&|\\|\\||!|\\?\\?" },
+        { "name": "keyword.operator.ternary.duet", "match": "\\?" },
+        { "name": "keyword.operator.arithmetic.duet", "match": "[+\\-*/%]" }
+      ]
+    }
+  }
+}

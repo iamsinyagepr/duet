@@ -3,8 +3,8 @@ package eval
 import (
 	"strings"
 
-	"github.com/iamsinyagepr/flux/cdsl"
-	"github.com/iamsinyagepr/flux/registry"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/registry"
 )
 
 // Components are a project's components, by name, as Render reads them.
@@ -14,7 +14,7 @@ type Components map[string]*cdsl.Analysis
 // Badge's label… (the first of these a widget has).
 var texts = []string{"child", "label", "title", "message", "text", "placeholder", "helperText"}
 
-// Render is the words a widget tree shows, in order, as flux test reads
+// Render is the words a widget tree shows, in order, as duet test reads
 // them: each Text, label and message, with If, ForEach, parts, variants
 // and the project's components worked out (their options' defaults under
 // what they're given, their state's defaults and their lets).

@@ -1,10 +1,10 @@
-// Package cdsl parses and checks Upskale Flux — a
+// Package cdsl parses and checks Upskale Duet — a
 // port of upskaleapp's parser.ts, languageService.ts (analysis) and
 // dataBindings.ts (binding types). Positions are UTF-16 code units, as the
 // browser editor counts them.
 package cdsl
 
-import "github.com/iamsinyagepr/flux/js"
+import "github.com/iamsinyagepr/duet/js"
 
 // ExprKind is the kind of an expression node.
 type ExprKind uint8
@@ -66,7 +66,7 @@ func (a *Args) Keys() []string {
 // Len is the number of named arguments.
 func (a *Args) Len() int { return len(a.Keys()) }
 
-// Expr is a Flux expression node.
+// Expr is a Duet expression node.
 type Expr struct {
 	Kind     ExprKind
 	From, To int

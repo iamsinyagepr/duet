@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/iamsinyagepr/flux/cdsl"
+	"github.com/iamsinyagepr/duet/cdsl"
 )
 
 // Render works out what a tree shows: texts and labels, If, ForEach and a

@@ -1,65 +1,65 @@
 {
-  "name": "flux",
-  "displayName": "Flux",
-  "description": "The Flux language (.flx): highlighting, checks as you type, completion and hover, from the flux CLI's language server.",
+  "name": "duet",
+  "displayName": "Duet",
+  "description": "The Duet language (.duet): highlighting, checks as you type, completion and hover, from the duet CLI's language server.",
   "version": "0.1.0",
   "publisher": "upskale",
   "license": "MIT",
-  "homepage": "https://flux.upskalelabs.dev",
+  "homepage": "https://duet.upskalelabs.dev",
   "repository": {
     "type": "git",
-    "url": "https://github.com/iamsinyagepr/flux.git",
+    "url": "https://github.com/iamsinyagepr/duet.git",
     "directory": "editors/vscode"
   },
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": ["Programming Languages", "Linters", "Snippets"],
-  "keywords": ["flux", "flx", "ui", "flutter", "react"],
+  "keywords": ["duet", "duet", "ui", "flutter", "react"],
   "main": "./dist/extension.js",
-  "activationEvents": ["workspaceContains:**/flux.json"],
+  "activationEvents": ["workspaceContains:**/duet.json", "workspaceContains:**/flux.json"],
   "contributes": {
     "languages": [
       {
-        "id": "flux",
-        "aliases": ["Flux", "flux"],
-        "extensions": [".flx"],
+        "id": "duet",
+        "aliases": ["Duet", "duet"],
+        "extensions": [".duet", ".flx"],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "flux",
-        "scopeName": "source.flux",
-        "path": "./syntaxes/flux.tmLanguage.json"
+        "language": "duet",
+        "scopeName": "source.duet",
+        "path": "./syntaxes/duet.tmLanguage.json"
       }
     ],
     "snippets": [
       {
-        "language": "flux",
-        "path": "./snippets/flux.json"
+        "language": "duet",
+        "path": "./snippets/duet.json"
       }
     ],
     "jsonValidation": [
       {
-        "fileMatch": "flux.json",
-        "url": "./flux.schema.json"
+        "fileMatch": ["duet.json", "flux.json"],
+        "url": "./duet.schema.json"
       }
     ],
     "commands": [
-      { "command": "flux.restart", "title": "Restart the language server", "category": "Flux" },
-      { "command": "flux.check", "title": "Check the project", "category": "Flux" },
-      { "command": "flux.build", "title": "Build", "category": "Flux" },
-      { "command": "flux.dev", "title": "Run the dev server", "category": "Flux" },
-      { "command": "flux.migrate", "title": "Migrate from CDSL (.cdsl to .flx)", "category": "Flux" }
+      { "command": "duet.restart", "title": "Restart the language server", "category": "Duet" },
+      { "command": "duet.check", "title": "Check the project", "category": "Duet" },
+      { "command": "duet.build", "title": "Build", "category": "Duet" },
+      { "command": "duet.dev", "title": "Run the dev server", "category": "Duet" },
+      { "command": "duet.migrate", "title": "Migrate from Flux or CDSL (.flx and .cdsl to .duet)", "category": "Duet" }
     ],
     "configuration": {
-      "title": "Flux",
+      "title": "Duet",
       "properties": {
-        "flux.path": {
+        "duet.path": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The `flux` binary to run. Empty: the project's own (`node_modules/.bin/flux`), then the one this extension ships with, then `flux` on your PATH."
+          "markdownDescription": "The `duet` binary to run. Empty: the project's own (`node_modules/.bin/duet`), then the one this extension ships with, then `duet` on your PATH."
         }
       }
     }

@@ -36,9 +36,9 @@ export interface Driver {
   ref: string;
   /** BoolState, StringOption, EnumOption… */
   type: string;
-  /** The declaration's starting value, as Flux. */
+  /** The declaration's starting value, as Duet. */
   initial?: string;
-  /** EnumOption's values, as Flux. */
+  /** EnumOption's values, as Duet. */
   values?: string[];
 }
 

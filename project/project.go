@@ -1,11 +1,11 @@
-// Package project reads a Flux project from disk: flux.json and its .flx
+// Package project reads a Duet project from disk: duet.json and its .duet
 // sources, laid out as
 //
-//	flux.json
-//	pages/<id>.flx           an app's pages: the file name is the page's id
-//	components/<Name>.flx    the project's own components
-//	shell.flx                an app's shared shell (optional)
-//	main.flx                 a single-component project's one source
+//	duet.json
+//	pages/<id>.duet           an app's pages: the file name is the page's id
+//	components/<Name>.duet    the project's own components
+//	shell.duet                an app's shared shell (optional)
+//	main.duet                 a single-component project's one source
 //
 // and turns it into the Project the compilers take: the same JSON Upskale
 // Studio stores, so a project on disk builds exactly as it does there.
@@ -22,17 +22,71 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/iamsinyagepr/flux"
-	"github.com/iamsinyagepr/flux/pagedata"
+	"github.com/iamsinyagepr/duet"
+	"github.com/iamsinyagepr/duet/pagedata"
 )
 
 // ConfigFile is the project's settings file.
-const ConfigFile = "flux.json"
+const ConfigFile = "duet.json"
 
-// Ext is a Flux source's extension.
-const Ext = ".flx"
+// Ext is a Duet source's extension.
+const Ext = ".duet"
 
-// Config is flux.json.
+// Duet was called Flux, whose projects have a flux.json and .flx sources.
+// Both are still read, so a Flux project builds unchanged; `duet migrate`
+// renames them.
+const (
+	LegacyConfigFile = "flux.json"
+	LegacyExt        = ".flx"
+)
+
+// IsSource is whether a file name is a source's: .duet, or Flux's .flx.
+func IsSource(name string) bool {
+	return strings.HasSuffix(name, Ext) || strings.HasSuffix(name, LegacyExt)
+}
+
+// IsConfig is whether a file name is a project's settings: duet.json, or Flux's flux.json.
+func IsConfig(name string) bool { return name == ConfigFile || name == LegacyConfigFile }
+
+// ConfigIn is the settings file of the project in dir: duet.json, else a
+// Flux project's flux.json. Neither there: duet.json, the one to write.
+func ConfigIn(dir string) string {
+	path := filepath.Join(dir, ConfigFile)
+	if _, err := os.Stat(path); err != nil {
+		if legacy := filepath.Join(dir, LegacyConfigFile); exists(legacy) {
+			return legacy
+		}
+	}
+	return path
+}
+
+// SourceIn is the file the source called base has in dir (base is "shell",
+// "pages/home" and the like): base.duet, else a Flux project's base.flx.
+func SourceIn(dir, base string) string {
+	path := filepath.Join(dir, filepath.FromSlash(base)+Ext)
+	if _, err := os.Stat(path); err != nil {
+		if legacy := filepath.Join(dir, filepath.FromSlash(base)+LegacyExt); exists(legacy) {
+			return legacy
+		}
+	}
+	return path
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// relative is path as a File's Path: relative to dir, with forward slashes.
+func relative(dir, path string) string {
+	rel, err := filepath.Rel(dir, path)
+	if err != nil {
+		return filepath.ToSlash(path)
+	}
+	return filepath.ToSlash(rel)
+}
+
+// Config is duet.json.
 type Config struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
@@ -114,10 +168,10 @@ func (c Config) Store() string {
 
 // File is one source as it is on disk.
 type File struct {
-	// Path is relative to the project ("pages/home.flx"), with forward slashes.
+	// Path is relative to the project ("pages/home.duet"), with forward slashes.
 	Path string
 	// DocumentID is how the compilers name it: a page's id,
-	// "component:<Name>", "shared-shell", or "" for main.flx.
+	// "component:<Name>", "shared-shell", or "" for main.duet.
 	DocumentID string
 	Source     string
 }
@@ -126,7 +180,7 @@ type File struct {
 type Loaded struct {
 	Dir     string
 	Config  Config
-	Project flux.Project
+	Project duet.Project
 	Files   []File
 	// Problems are each page's route, data and SEO problems, by document.
 	Problems map[string][]pagedata.Problem
@@ -147,19 +201,20 @@ var (
 	componentName = regexp.MustCompile(`^[A-Z][A-Za-z0-9]{0,59}$`)
 )
 
-// Find walks up from dir to the nearest directory with a flux.json.
+// Find walks up from dir to the nearest directory with a duet.json (or a
+// Flux project's flux.json).
 func Find(dir string) (string, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err
 	}
 	for {
-		if _, err := os.Stat(filepath.Join(dir, ConfigFile)); err == nil {
+		if exists(filepath.Join(dir, ConfigFile)) || exists(filepath.Join(dir, LegacyConfigFile)) {
 			return dir, nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", errors.New("no " + ConfigFile + " here or in any folder above (flux new <name> starts a project)")
+			return "", errors.New("no " + ConfigFile + " here or in any folder above (duet new <name> starts a project)")
 		}
 		dir = parent
 	}
@@ -193,10 +248,17 @@ func sources(dir, sub string) ([]string, error) {
 		return nil, err
 	}
 	var names []string
+	seen := map[string]string{}
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), Ext) {
-			names = append(names, strings.TrimSuffix(e.Name(), Ext))
+		if e.IsDir() || !IsSource(e.Name()) {
+			continue
 		}
+		name := strings.TrimSuffix(strings.TrimSuffix(e.Name(), Ext), LegacyExt)
+		if other, ok := seen[name]; ok {
+			return nil, fmt.Errorf("%s/%s and %s/%s are the same source: keep the .duet one (duet migrate renames .flx)", sub, other, sub, e.Name())
+		}
+		seen[name] = e.Name()
+		names = append(names, name)
 	}
 	sort.Strings(names)
 	return names, nil
@@ -209,13 +271,15 @@ func Load(dir string) (*Loaded, error) { return LoadWith(dir, nil) }
 // those files on disk.
 func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	read := overlay.read
-	raw, err := os.ReadFile(filepath.Join(dir, ConfigFile))
+	configPath := ConfigIn(dir)
+	configName := filepath.Base(configPath) // what problems name: duet.json, or a Flux project's flux.json
+	raw, err := os.ReadFile(configPath)
 	if err != nil {
 		return nil, err
 	}
 	var config Config
 	if err := json.Unmarshal(raw, &config); err != nil {
-		return nil, fmt.Errorf("%s: %w", ConfigFile, err)
+		return nil, fmt.Errorf("%s: %w", configName, err)
 	}
 	if config.Name == "" {
 		config.Name = filepath.Base(dir)
@@ -240,19 +304,19 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	if len(config.Theme) > 0 {
 		theme, err := withDefaults(config.Theme)
 		if err != nil {
-			return nil, fmt.Errorf("%s: theme: %w", ConfigFile, err)
+			return nil, fmt.Errorf("%s: theme: %w", configName, err)
 		}
 		stored["config"] = theme
 	}
 	if store := config.Store(); store != "" {
 		stored["storeId"] = store
 	}
-	// flux.json says site.url; the website compiler reads Studio's name for
+	// duet.json says site.url; the website compiler reads Studio's name for
 	// it, site_url (its sitemap, robots.txt and canonical addresses).
 	if len(config.Site) > 0 {
 		var site map[string]any
 		if err := json.Unmarshal(config.Site, &site); err != nil {
-			return nil, fmt.Errorf("%s: site: is an object of settings", ConfigFile)
+			return nil, fmt.Errorf("%s: site: is an object of settings", configName)
 		}
 		if url, ok := site["url"].(string); ok && url != "" {
 			stored["siteUrl"] = url
@@ -273,7 +337,8 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 		if !pageID.MatchString(id) || id == "shared-shell" {
 			return nil, fmt.Errorf("pages/%s%s: a page's file name is its id: lowercase letters, digits and dashes, starting with a letter", id, Ext)
 		}
-		source, err := read(filepath.Join(dir, "pages", id+Ext))
+		file := SourceIn(dir, "pages/"+id)
+		source, err := read(file)
 		if err != nil {
 			return nil, err
 		}
@@ -289,7 +354,7 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 			}
 		}
 		pages = append(pages, p)
-		loaded.Files = append(loaded.Files, File{Path: "pages/" + id + Ext, DocumentID: id, Source: source})
+		loaded.Files = append(loaded.Files, File{Path: relative(dir, file), DocumentID: id, Source: source})
 		if len(fields.Problems) > 0 {
 			loaded.Problems[id] = fields.Problems
 		}
@@ -304,20 +369,22 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 		if !componentName.MatchString(name) {
 			return nil, fmt.Errorf("components/%s%s: a component's file name is its name: a capital letter, then letters and digits", name, Ext)
 		}
-		source, err := read(filepath.Join(dir, "components", name+Ext))
+		file := SourceIn(dir, "components/"+name)
+		source, err := read(file)
 		if err != nil {
 			return nil, err
 		}
 		components[name] = source
-		loaded.Files = append(loaded.Files, File{Path: "components/" + name + Ext, DocumentID: "component:" + name, Source: source})
+		loaded.Files = append(loaded.Files, File{Path: relative(dir, file), DocumentID: "component:" + name, Source: source})
 	}
 	if len(components) > 0 {
 		stored["componentSources"] = components
 	}
 
-	if source, err := read(filepath.Join(dir, "shell"+Ext)); err == nil {
+	shellFile := SourceIn(dir, "shell")
+	if source, err := read(shellFile); err == nil {
 		stored["shellSource"] = source
-		loaded.Files = append(loaded.Files, File{Path: "shell" + Ext, DocumentID: "shared-shell", Source: source})
+		loaded.Files = append(loaded.Files, File{Path: relative(dir, shellFile), DocumentID: "shared-shell", Source: source})
 	}
 	// custom/: the project's own widgets (Custom(name:)), a React component
 	// (<Name>.tsx) for the website and a Flutter widget (<Name>.dart) for the apps.
@@ -376,12 +443,14 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	if config.Providers.Auth != nil {
 		stored["auth"] = config.Providers.Auth
 	}
-	// lib.flx: a Let(...) block every page and component can read.
-	if source, err := read(filepath.Join(dir, "lib"+Ext)); err == nil {
+	// lib.duet: a Let(...) block every page and component can read.
+	libFile := SourceIn(dir, "lib")
+	if source, err := read(libFile); err == nil {
 		stored["libSource"] = source
-		loaded.Files = append(loaded.Files, File{Path: "lib" + Ext, DocumentID: "lib", Source: source})
+		loaded.Files = append(loaded.Files, File{Path: relative(dir, libFile), DocumentID: "lib", Source: source})
 	}
-	main, mainErr := read(filepath.Join(dir, "main"+Ext))
+	mainFile := SourceIn(dir, "main")
+	main, mainErr := read(mainFile)
 	switch {
 	case len(pages) > 0:
 		if mainErr == nil {
@@ -400,7 +469,7 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 		stored["entryPageId"] = entry
 	case mainErr == nil:
 		stored["source"] = main
-		loaded.Files = append(loaded.Files, File{Path: "main" + Ext, DocumentID: "", Source: main})
+		loaded.Files = append(loaded.Files, File{Path: relative(dir, mainFile), DocumentID: "", Source: main})
 	default:
 		return nil, errors.New("nothing to build: add pages/<id>" + Ext + " (an app or a website) or main" + Ext + " (one component)")
 	}
@@ -419,7 +488,7 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 const defaultTheme = `{"colors":{},"spacing":{},"radii":{},"fontSizes":{},"iconSizes":{},"iconLibrary":"material"}`
 
 // withDefaults is a theme with what it leaves out taken from Studio's
-// defaults, so flux.json says only what it changes. Token groups (colors,
+// defaults, so duet.json says only what it changes. Token groups (colors,
 // spacing…) merge key by key.
 func withDefaults(theme json.RawMessage) (map[string]any, error) {
 	var base, given map[string]any
@@ -490,7 +559,7 @@ func Offset(source string, line, character int) int {
 }
 
 // fieldsCache is each page source's fields (route, data, SEO), read once per
-// text: flux dev loads the project on every edit, most pages as they were.
+// text: duet dev loads the project on every edit, most pages as they were.
 // Read only, never changed: they're serialized as they are.
 var fieldsCache = struct {
 	sync.Mutex
