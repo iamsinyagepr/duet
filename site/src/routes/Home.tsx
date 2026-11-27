@@ -241,7 +241,7 @@ function StudioScreenshot() {
       aria-label="Upskale Studio interface showing a storefront preview beside its Duet source editor"
     >
       <div className="studio-mockup-topbar">
-        <div className="studio-mockup-brand"><span>F</span> Upskale Studio</div>
+        <div className="studio-mockup-brand"><span>D</span> Upskale Studio</div>
         <div className="studio-mockup-toplinks">
           <span>◆ &nbsp;Studio</span>
           <span>Usage</span>
@@ -380,7 +380,7 @@ export function Home() {
             </div>
             <div className="visual-editor-tools" aria-label="Duet live editor tools">
               <div>
-                <span className="visual-editor-mark">F</span>
+                <span className="visual-editor-mark">D</span>
                 <strong>Page editor</strong>
                 <small>Running locally</small>
               </div>

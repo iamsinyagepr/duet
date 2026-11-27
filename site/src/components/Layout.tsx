@@ -7,7 +7,7 @@ function Mark() {
   return (
     <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="var(--ink)" />
-      <path d="M10 23V9h12M10 16h8" fill="none" stroke="var(--accent-strong)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M10.5 9v14h4.5a7 7 0 0 0 0-14z" fill="none" stroke="var(--accent-strong)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
