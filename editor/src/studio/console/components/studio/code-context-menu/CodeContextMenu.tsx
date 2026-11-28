@@ -277,7 +277,7 @@ export function CodeContextMenu({
           icon: <MdDeleteOutline />,
           danger: true,
           disabled: readOnly || row.required,
-          title: row.required ? `${name} needs ${row.name}.` : undefined,
+          title: row.required ? `${name} needs ${row.name}: change its value instead, or replace the ${name}.` : undefined,
           onSelect: () => run(() => removeArgument(source, range, row.name)),
         };
         const hint = written.length > 22 ? written.slice(0, 21) + "…" : written;
@@ -362,8 +362,8 @@ export function CodeContextMenu({
   }
   const selected = request.to > request.from;
   items.push(
-    { section: "Edit", iconOnly: true, label: "Cut", icon: <MdContentCut />, hint: "Ctrl+X", disabled: readOnly || !selected, onSelect: request.actions.cut },
-    { iconOnly: true, label: "Copy", icon: <MdContentCopy />, hint: "Ctrl+C", disabled: !selected, onSelect: request.actions.copy },
+    { section: "Edit", iconOnly: true, label: "Cut", icon: <MdContentCut />, hint: "Ctrl+X", disabled: readOnly || !selected, title: !readOnly && !selected ? "Cut: select a widget or some code first." : undefined, onSelect: request.actions.cut },
+    { iconOnly: true, label: "Copy", icon: <MdContentCopy />, hint: "Ctrl+C", disabled: !selected, title: !selected ? "Copy: select a widget or some code first." : undefined, onSelect: request.actions.copy },
     { iconOnly: true, label: "Paste", icon: <MdContentPaste />, hint: "Ctrl+V", disabled: readOnly, onSelect: request.actions.paste },
     { iconOnly: true, label: "Select all", icon: <MdSelectAll />, hint: "Ctrl+A", onSelect: request.actions.selectAll },
   );
@@ -445,8 +445,8 @@ export function CodeContextMenu({
             ? (insideItems[0].children ?? [])
             : insideItems.length
               ? insideItems
-              : [{ label: "Nothing can go inside this", disabled: true }]
-          : items
+              : [{ label: "Nothing can go inside this", disabled: true, title: "This widget takes no children. Add next to it instead, or use Wrap with ▸ Column to give it some." }]
+          : explained(items, readOnly ? READ_ONLY : undefined)
       }
       // The menu closes before it runs the item: wait a tick to see whether
       // the item opened the picker.
@@ -460,3 +460,19 @@ export function CodeContextMenu({
 }
 
 export default CodeContextMenu;
+
+/** Why the code can't be changed from here: Studio on a phone shows it, but edits it on a bigger screen. */
+const READ_ONLY = "On a phone the code is read-only: open the project on a tablet or a computer to change it.";
+
+/**
+ * Every unavailable item says why, and how to make it available (its
+ * tooltip): one with no reason of its own gets the one that applies to the
+ * whole menu, its submenus' items too.
+ */
+function explained(items: MenuItem[], reason: string | undefined): MenuItem[] {
+  return items.map((item) => ({
+    ...item,
+    title: item.title ?? (item.disabled ? reason : undefined),
+    children: item.children && explained(item.children, reason),
+  }));
+}

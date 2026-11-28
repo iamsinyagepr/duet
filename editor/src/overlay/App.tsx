@@ -32,6 +32,7 @@ import {
   callLocations,
   cdslString,
   setArgument,
+  setArguments,
   definitionOf,
   deleteNode,
   deleteNodes,
@@ -97,6 +98,9 @@ interface Step {
 }
 const HISTORY_LIMIT = 100;
 
+/** The words a double-click edits in place: a Text's child, or a widget's label. */
+type WordsProperty = "child" | "label";
+
 /** A drag under way: the widget, and where it would go. */
 interface Drag {
   mark: Mark;
@@ -104,6 +108,20 @@ interface Drag {
   x: number;
   y: number;
   target?: { mark: Mark; placement: DropPlacement; box: Box; horizontal: boolean };
+}
+
+/**
+ * A Positioned widget being dragged to a new place: where it was (its box's
+ * edges in its Stack, as drawn), where the pointer went down, and how far
+ * it has gone since.
+ */
+interface Nudging {
+  mark: Mark;
+  element: HTMLElement;
+  pointer: { x: number; y: number };
+  from: { left: number; top: number; right: number; bottom: number };
+  dx: number;
+  dy: number;
 }
 
 export function App({ host }: { host: HTMLElement }) {
@@ -135,6 +153,8 @@ export function App({ host }: { host: HTMLElement }) {
   const [pointed, setPointed] = useState<Mark>();
   const [pointedBox, setPointedBox] = useState<Box>();
   const [drag, setDrag] = useState<Drag>();
+  // A Positioned widget being dragged into place: what its label says.
+  const [nudge, setNudge] = useState<{ x: number; y: number; text: string }>();
   // An image file dragged over the page: the Image it would replace, or why it can't.
   const [fileDrop, setFileDrop] = useState<{ box?: Box; problem?: string }>();
   const [error, setError] = useState("");
@@ -505,13 +525,20 @@ export function App({ host }: { host: HTMLElement }) {
     return !!outer && outer.contains(element);
   }
 
-  /** The Text a double-click is on: the widget under the pointer, or one level out. */
-  function textAt(target: EventTarget | null): { element: HTMLElement; mark: Mark } | undefined {
+  /**
+   * The words a double-click is on: a Text's (its child), or a widget's label
+   * (a Switch's, a Button's, a Checkbox's...). The widget under the pointer,
+   * or one level out.
+   */
+  function wordsAt(target: EventTarget | null): { element: HTMLElement; mark: Mark; property: WordsProperty } | undefined {
     let element = markedElementAt(target);
     for (let level = 0; element && level < 2; level++, element = parentMarked(element)) {
       const mark = markOf(element);
       const source = mark && latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
-      if (mark && source !== undefined && locateCall(source, mark)?.node.name === "Text") return { element, mark };
+      const node = mark && source !== undefined ? locateCall(source, mark)?.node : undefined;
+      if (!mark || !node) continue;
+      if (node.name === "Text") return { element, mark, property: "child" };
+      if (node.args.label) return { element, mark, property: "label" };
     }
     return undefined;
   }
@@ -536,37 +563,103 @@ export function App({ host }: { host: HTMLElement }) {
       });
   }
 
-  // --- Editing a Text in place ----------------------------------------------------
-  // Double-clicking a Text written as plain words makes its paragraph
-  // editable where it is: Enter (or clicking away) saves, Esc puts it back,
-  // Shift+Enter is a new line. React's own text node goes back in when it's
-  // done, holding the new words, so the page shows them at once and the
-  // rebuild's update to that node matches.
-  const textEdit = useRef<{ element: HTMLElement; mark: Mark; original: string; nodes: ChildNode[]; finish(save: boolean): void }>();
+  // --- Editing words in place ----------------------------------------------------
+  // Double-clicking a Text, or a widget's label (a Switch's, a Button's...),
+  // written as plain words makes them editable where they are: Enter (or
+  // clicking away) saves, Esc puts them back, Shift+Enter is a new line (a
+  // Text's). React's own text node goes back in when it's done, holding the
+  // new words, so the page shows them at once and the rebuild's update to
+  // that node matches.
+  const textEdit = useRef<{ element: HTMLElement; mark: Mark; finish(save: boolean): void }>();
 
-  function editText(widget: HTMLElement, mark: Mark) {
+  /**
+   * The text node in widget that shows words, and is the widget's own (not
+   * a widget inside it): the one under the pointer first. A label is drawn
+   * differently by each widget (in a span, beside an icon, before a ▾), so
+   * it's found by its words, not by where it sits.
+   */
+  function wordsNode(widget: HTMLElement, words: string, target: EventTarget | null): Text | undefined {
+    const ours = (node: Node): node is Text =>
+      node.nodeType === Node.TEXT_NODE && node.nodeValue?.trim() === words.trim() && markedElementAt(node) === widget;
+    if (target instanceof Node) {
+      for (const node of target.nodeType === Node.TEXT_NODE ? [target] : [...target.childNodes]) if (ours(node)) return node;
+    }
+    const walker = document.createTreeWalker(widget, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (ours(node)) return node;
+    return undefined;
+  }
+
+  function editWords(widget: HTMLElement, mark: Mark, property: WordsProperty, target: EventTarget | null) {
     const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
     const node = source !== undefined ? locateCall(source, mark)?.node : undefined;
-    if (!node || node.name !== "Text" || card || textEdit.current || !confirmed(mark)) return;
-    const child = node.args.child;
-    if (child && !(child.type === "literal" && typeof child.value === "string" && !child.segments?.some((part) => typeof part !== "string")))
-      return setNotice(`This text comes from ${source!.slice(child.from, child.to)}: change that, or its child property, instead.`);
-    const element = widget.querySelector<HTMLElement>(".studio-text");
-    if (!element) return;
+    if (!node || card || textEdit.current || !confirmed(mark)) return;
+    const what = property === "child" ? "text" : "label";
+    const value = node.args[property];
+    if (!value) return;
+    if (!(value.type === "literal" && typeof value.value === "string" && !value.segments?.some((part) => typeof part !== "string")))
+      return setNotice(`This ${what} comes from ${source!.slice(value.from, value.to)}: change that, or its ${property} property, instead.`);
+
+    // What's made editable, and how the page gets its own nodes back: a
+    // Text's paragraph as it is; a label's words wrapped, for now, in a span
+    // of their own, so the icon or the switch beside them stays as it was.
+    let element: HTMLElement;
+    // rewrite sets the page's words: new ones, or (null) those it had.
+    // restore puts its nodes back where they were, with those words.
+    let rewrite: (words: string | null) => void;
+    let restore: (words: string | null) => void;
+    if (property === "child") {
+      const paragraph = widget.querySelector<HTMLElement>(".studio-text");
+      if (!paragraph) return;
+      element = paragraph;
+      const nodes = [...paragraph.childNodes];
+      const text = nodes.length === 1 && nodes[0].nodeType === Node.TEXT_NODE ? nodes[0] : undefined;
+      const written = text?.nodeValue ?? "";
+      rewrite = (words) => {
+        if (text) text.nodeValue = words ?? written;
+      };
+      restore = (words) => {
+        rewrite(words);
+        paragraph.replaceChildren(...nodes);
+      };
+    } else {
+      const text = wordsNode(widget, value.value as string, target);
+      if (!text?.parentNode) return setNotice(`This ${what} isn't shown as written here: change it in its ${property} property instead.`);
+      const parent = text.parentNode;
+      const wrapper = document.createElement("span");
+      parent.insertBefore(wrapper, text);
+      wrapper.appendChild(text);
+      element = wrapper;
+      const written = text.nodeValue ?? "";
+      const [, before, , after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(written) ?? ["", "", "", ""];
+      rewrite = (words) => {
+        text.nodeValue = words === null ? written : before + words + after;
+      };
+      restore = (words) => {
+        rewrite(words);
+        parent.insertBefore(text, wrapper);
+        wrapper.remove();
+      };
+    }
+
     setMenu(undefined);
     setProperties(undefined);
     setSelected(mark);
-    const original = element.textContent ?? "";
-    const nodes = [...element.childNodes];
+    const original = element.innerText.replace(/\n$/, "").trim();
     const keys = (event: KeyboardEvent) => {
-      if (event.key === "Enter" && !event.shiftKey) {
+      if (event.key === "Enter" && (!event.shiftKey || property === "label")) {
         event.preventDefault();
         finish(true);
       } else if (event.key === "Escape") {
         event.preventDefault();
         finish(false);
       }
-      // The page's shortcuts aren't for these keys.
+      // The page's shortcuts (and a button's Enter or Space) aren't for these keys.
+      event.stopPropagation();
+    };
+    // A click while typing places the caret: it doesn't press the button,
+    // flip the switch or follow the link the words are in.
+    const hold = (event: Event) => {
+      event.preventDefault();
       event.stopPropagation();
     };
     const blur = () => finish(true);
@@ -574,32 +667,33 @@ export function App({ host }: { host: HTMLElement }) {
       if (textEdit.current?.element !== element) return;
       textEdit.current = undefined;
       element.removeEventListener("keydown", keys);
+      element.removeEventListener("keyup", keys);
+      element.removeEventListener("click", hold);
       element.removeEventListener("blur", blur);
-      const words = element.innerText.replace(/\n$/, "");
+      const words = element.innerText.replace(/\n$/, "").trim();
       element.removeAttribute("contenteditable");
       delete element.dataset.duetTextEditing;
-      // React's own text node back, with the words it had (typing changed
-      // it in place); the new ones go in only once they're saved.
-      const text = nodes.length === 1 && nodes[0].nodeType === Node.TEXT_NODE ? nodes[0] : undefined;
-      if (text) text.nodeValue = original;
-      element.replaceChildren(...nodes);
       window.getSelection()?.removeAllRanges();
+      // The page's own nodes back, with the words they had (typing changed
+      // them in place); the new ones go in only once they're saved.
+      restore(save && words !== original && words ? words : null);
       if (!save || words === original) return;
-      if (!words.trim()) return setNotice("A text can't be empty: delete the widget instead.");
-      if (text) text.nodeValue = words;
+      if (!words) return setNotice(property === "child" ? "A text can't be empty: delete the widget instead." : "A label can't be empty: remove it in the widget's properties instead.");
       const now = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
       if (now === undefined) return;
       try {
-        apply(mark.documentId, setArgument(now, mark, "child", cdslString(words)));
+        apply(mark.documentId, setArgument(now, mark, property, cdslString(words)));
       } catch (problem) {
-        if (text) text.nodeValue = original;
-        fail(problem, "That text couldn't be saved.");
+        rewrite(null);
+        fail(problem, `That ${what} couldn't be saved.`);
       }
     };
-    textEdit.current = { element, mark, original, nodes, finish };
+    textEdit.current = { element, mark, finish };
     element.dataset.duetTextEditing = "";
     element.setAttribute("contenteditable", "plaintext-only");
     element.addEventListener("keydown", keys);
+    element.addEventListener("keyup", keys);
+    element.addEventListener("click", hold);
     element.addEventListener("blur", blur);
     element.focus();
     const range = document.createRange();
@@ -635,6 +729,111 @@ export function App({ host }: { host: HTMLElement }) {
   const swallowClick = useRef(false);
   const dragRef = useRef<Drag | undefined>(undefined);
   dragRef.current = drag;
+  const nudging = useRef<Nudging | undefined>(undefined);
+
+  // --- Dragging a Positioned widget into place ------------------------------------
+  // A Positioned widget (or the widget it places) moves where it's dragged,
+  // not before or after another: it follows the pointer, and on release its
+  // left and top (or right and bottom, whichever it's written with) are
+  // written to its source. One the Stack placed by its alignment gets a left
+  // and a top where it was put. Esc puts it back.
+
+  /**
+   * The Positioned a widget moves as: the one whose child it is. A Positioned
+   * isn't marked on the page (it draws only a box around its child), so it's
+   * found in the source, and its box as the .studio-positioned around the
+   * child.
+   */
+  function positionedFor(mark: Mark): { mark: Mark; element: HTMLElement } | undefined {
+    const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+    const root = source !== undefined ? parseSource(source).root : undefined;
+    if (!root) return undefined;
+    const positioned = callLocations(root)
+      .map(({ node }) => node)
+      .find((node) => node.name === "Positioned" && node.args.child?.from === mark.from && node.args.child?.to === mark.to);
+    const element = positioned && elementFor(mark)?.closest<HTMLElement>(".studio-positioned");
+    return positioned && element?.offsetParent ? { mark: { documentId: mark.documentId, from: positioned.from, to: positioned.to }, element } : undefined;
+  }
+
+  function startNudge(mark: Mark, element: HTMLElement, x: number, y: number): Nudging {
+    const stack = element.offsetParent as HTMLElement;
+    const box = element.getBoundingClientRect();
+    const around = stack.getBoundingClientRect();
+    const inner = { left: around.left + stack.clientLeft, top: around.top + stack.clientTop };
+    return {
+      mark,
+      element,
+      pointer: { x, y },
+      from: {
+        left: box.left - inner.left,
+        top: box.top - inner.top,
+        right: inner.left + stack.clientWidth - box.right,
+        bottom: inner.top + stack.clientHeight - box.bottom,
+      },
+      dx: 0,
+      dy: 0,
+    };
+  }
+
+  /**
+   * What a Positioned dragged by (dx, dy) writes: each side it's written
+   * with moved by as much (left and right both, for one stretched between
+   * them), else a left and a top where it was put. A side worked out by an
+   * expression isn't moved, and says so.
+   */
+  function placementOf(n: Nudging): { entries: [string, string][]; problems: string[] } {
+    const source = latest.current?.files.find((f) => f.documentId === n.mark.documentId)?.source;
+    const node = source !== undefined ? locateCall(source, n.mark)?.node : undefined;
+    if (!node || source === undefined) return { entries: [], problems: ["It isn't in its file any more: select it again."] };
+    const entries: [string, string][] = [];
+    const problems: string[] = [];
+    const whole = (value: number) => String(Math.round(value));
+    const axis = (start: "left" | "top", end: "right" | "bottom", by: number) => {
+      if (Math.round(by) === 0) return;
+      const values = [start, end].map((key) => {
+        const arg = node.args[key];
+        if (!arg) return null;
+        // A number as written: 12, or -12 (a minus before one).
+        if (arg.type === "literal" && typeof arg.value === "number") return arg.value;
+        if (arg.type === "unary" && arg.op === "-" && arg.child.type === "literal" && typeof arg.child.value === "number") return -arg.child.value;
+        return undefined;
+      });
+      const [a, b] = values;
+      if (a === undefined || b === undefined) {
+        const key = a === undefined ? start : end;
+        problems.push(`its ${key} is ${source.slice(node.args[key].from, node.args[key].to)}, worked out: change that in its properties`);
+        return;
+      }
+      if (a !== null) entries.push([start, whole(a + by)]);
+      if (b !== null) entries.push([end, whole(b - by)]);
+      if (a === null && b === null) entries.push([start, whole(n.from[start] + by)]);
+    };
+    axis("left", "right", n.dx);
+    axis("top", "bottom", n.dy);
+    return { entries, problems };
+  }
+
+  function placeNudged(n: Nudging) {
+    const { entries, problems } = placementOf(n);
+    if (problems.length) setNotice(`This Positioned didn't move all the way: ${problems.join("; ")}.`);
+    if (!entries.length) return;
+    const source = latest.current?.files.find((f) => f.documentId === n.mark.documentId)?.source;
+    if (source === undefined) return;
+    try {
+      apply(n.mark.documentId, setArguments(source, n.mark, entries));
+    } catch (problem) {
+      fail(problem, "It couldn't be moved there.");
+    }
+  }
+
+  function cancelNudge() {
+    const n = nudging.current;
+    if (!n) return;
+    nudging.current = undefined;
+    pressed.current = undefined;
+    n.element.style.translate = "";
+    setNudge(undefined);
+  }
 
   /** Where a widget dragged over `element` would go: before, after or inside it. */
   function dropAt(element: HTMLElement, x: number, y: number, dragged: Mark): Drag["target"] {
@@ -706,8 +905,22 @@ export function App({ host }: { host: HTMLElement }) {
       const start = pressed.current;
       if (!start) return;
       const current = dragRef.current;
-      if (!current && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
+      if (!current && !nudging.current && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
       event.preventDefault();
+      if (!current && !nudging.current) {
+        const positioned = positionedFor(start.mark);
+        if (positioned) nudging.current = startNudge(positioned.mark, positioned.element, start.x, start.y);
+      }
+      const n = nudging.current;
+      if (n) {
+        n.dx = event.clientX - n.pointer.x;
+        n.dy = event.clientY - n.pointer.y;
+        // Drawn where it's going while it's dragged; written when it's let go.
+        n.element.style.translate = `${n.dx}px ${n.dy}px`;
+        const shown = (start: "left" | "top", by: number) => Math.round(n.from[start] + by);
+        setNudge({ x: event.clientX, y: event.clientY, text: `left ${shown("left", n.dx)} · top ${shown("top", n.dy)}` });
+        return;
+      }
       const source = latest.current?.files.find((f) => f.documentId === start.mark.documentId)?.source;
       const label = (source !== undefined && locateCall(source, start.mark)?.node.name) || "widget";
       const under = document.elementsFromPoint(event.clientX, event.clientY).find((el) => !host.contains(el) && el !== host);
@@ -721,6 +934,13 @@ export function App({ host }: { host: HTMLElement }) {
       });
     };
     const onUp = () => {
+      const n = nudging.current;
+      if (n) {
+        cancelNudge();
+        swallowClick.current = true;
+        placeNudged(n);
+        return;
+      }
       const current = dragRef.current;
       pressed.current = undefined;
       if (!current) return;
@@ -775,6 +995,13 @@ export function App({ host }: { host: HTMLElement }) {
       menuFor(mark, event.clientX, event.clientY, event.ctrlKey || event.metaKey);
     };
     const onKey = (event: KeyboardEvent) => {
+      // Esc while dragging a Positioned into place: it goes back where it was.
+      if (event.key === "Escape" && nudging.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelNudge();
+        return;
+      }
       // The text being edited has its keys (Enter, Esc) to itself.
       if (textEdit.current) return;
       const path = event.composedPath();
@@ -846,14 +1073,14 @@ export function App({ host }: { host: HTMLElement }) {
       if (target.problem) return setNotice(target.problem);
       dropImage(target.mark, file);
     };
-    // Double-clicking a Text edits its words where they are.
+    // Double-clicking a Text, or a widget's label, edits its words where they are.
     const onDouble = (event: MouseEvent) => {
       if (!active() || ours(event) || inTextEdit(event) || card) return;
-      const text = textAt(event.target);
-      if (!text) return;
+      const words = wordsAt(event.target);
+      if (!words) return;
       event.preventDefault();
       event.stopPropagation();
-      editText(text.element, text.mark);
+      editWords(words.element, words.mark, words.property, event.target);
     };
     window.addEventListener("dblclick", onDouble, true);
     window.addEventListener("dragover", onDragOver, true);
@@ -876,14 +1103,18 @@ export function App({ host }: { host: HTMLElement }) {
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Editing, the page's text can't be selected (a click or a drag picks a
-  // widget, not words), but for a Text being edited in place.
+  // widget, not words), but for words being edited in place: their caret and
+  // their selection in Duet's colour (the editor's own accent, read from its
+  // tokens on the host), so it's clear they're the editor's, not the page's.
   const failingNow = (project?.failing.length ?? 0) > 0;
   useEffect(() => {
     if (!editing || failingNow) return;
+    const accent = getComputedStyle(host).getPropertyValue("--color-accent").trim() || "currentColor";
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(
       "* { -webkit-user-select: none !important; user-select: none !important; }" +
-        " [data-duet-text-editing] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; outline: none; caret-color: currentColor; }",
+        ` [data-duet-text-editing] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; outline: none; caret-color: ${accent}; }` +
+        ` [data-duet-text-editing]::selection, [data-duet-text-editing] *::selection { background: color-mix(in srgb, ${accent} 35%, transparent); color: inherit; }`,
     );
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     return () => {
@@ -987,7 +1218,8 @@ export function App({ host }: { host: HTMLElement }) {
   function propertyItems(mark: Mark, at?: { x: number; y: number }): MenuItem[] {
     const source = sources[mark.documentId];
     const node = source !== undefined ? locateCall(source, mark)?.node : undefined;
-    if (!node || source === undefined) return [{ label: "This widget isn't in its file any more", disabled: true }];
+    if (!node || source === undefined)
+      return [{ label: "This widget isn't in its file any more", disabled: true, title: "It was deleted or moved since it was selected: select it again on the page." }];
     const { rows, available } = propertyRows(source, node, definitionOf(node, contextFor(mark.documentId)));
     const set = rows.filter((row) => Object.hasOwn(node.args, row.name));
     const written = (name: string) => {
@@ -1008,7 +1240,7 @@ export function App({ host }: { host: HTMLElement }) {
         onSelect: () => openCard(mark, item.name, true, at),
       })),
     );
-    if (!items.length) items.push({ section: node.name, label: "It takes no properties", disabled: true });
+    if (!items.length) items.push({ section: node.name, label: "It takes no properties", disabled: true, title: `A ${node.name} has nothing to set: what it shows comes from where it is.` });
     return items;
   }
 
@@ -1292,6 +1524,11 @@ export function App({ host }: { host: HTMLElement }) {
         </span>
       )}
       {drag?.target && <div className={`duet-drop is-${drag.target.placement}${drag.target.horizontal ? " is-horizontal" : ""}`} style={dropStyle(drag.target)} />}
+      {nudge && (
+        <div className="duet-drag-label" style={{ left: nudge.x + 14, top: nudge.y + 14 }}>
+          {nudge.text}
+        </div>
+      )}
       {drag && (
         <div className="duet-drag-label" style={{ left: drag.x + 14, top: drag.y + 14 }}>
           {drag.target ? `${drag.target.placement === "inside" ? "Into" : drag.target.placement === "before" ? "Before" : "After"} this` : `Moving ${drag.label}`}

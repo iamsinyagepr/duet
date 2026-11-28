@@ -5,7 +5,10 @@ import type { MenuItem } from "../../../../components/studio/StudioContextMenu";
 import { SubMenu } from "./SubMenu";
 
 /** Every item button of this level (not a submenu's), icon rows included. */
-const ITEMS = ":scope > div > button:not(:disabled), :scope > div > .studio-context-menu-icons > button:not(:disabled)";
+// Unavailable items are aria-disabled (not disabled, which would hide their
+// tooltip saying why): the arrow keys pass them by all the same.
+const ITEMS =
+  ":scope > div > button:not([aria-disabled='true']), :scope > div > .studio-context-menu-icons > button:not([aria-disabled='true'])";
 /** How many icon-only items run from `index`. */
 function run(items: MenuItem[], index: number) {
   let count = 0;
@@ -113,12 +116,13 @@ export function MenuLevel({
                     type="button"
                     role="menuitem"
                     data-index={index + offset}
-                    disabled={one.disabled}
+                    aria-disabled={one.disabled || undefined}
                     aria-label={one.label}
                     title={one.title ?? (one.hint ? `${one.label} (${one.hint})` : one.label)}
                     className={one.danger ? "is-danger" : undefined}
                     onMouseEnter={() => open && setOpen(undefined)}
                     onClick={() => {
+                      if (one.disabled) return;
                       onCloseAll();
                       one.onSelect?.();
                     }}
@@ -140,7 +144,7 @@ export function MenuLevel({
             type="button"
             role="menuitem"
             data-index={index}
-            disabled={item.disabled}
+            aria-disabled={item.disabled || undefined}
             title={item.title}
             aria-haspopup={item.children ? "menu" : undefined}
             aria-expanded={item.children ? open?.index === index : undefined}
@@ -152,6 +156,7 @@ export function MenuLevel({
             }}
             onFocus={() => setActive(index)}
             onClick={(event) => {
+              if (item.disabled) return;
               if (item.children) return openAt(index, event.currentTarget);
               onCloseAll();
               item.onSelect?.();

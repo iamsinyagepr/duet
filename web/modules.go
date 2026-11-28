@@ -236,7 +236,13 @@ func (idx *runtimeIndex) runtimeReferences(content string, into map[string]bool)
 // reference and everything those depend on, each file only what it has of
 // them, with only the imports they use; and the stylesheet's rules for the
 // classes drawn.
-func runtimeFor(generated []File) []File {
+//
+// allStyles (duet dev's builds) keeps every rule instead: then studio.css is
+// the same file from one save to the next, whatever widgets a page starts or
+// stops using. The site's root imports it with ?url, and Vite's server-side
+// module runner can't hot-update a ?url stylesheet: it parses the new CSS as
+// JavaScript and every page answers 500 until the server restarts.
+func runtimeFor(generated []File, allStyles bool) []File {
 	idx := runtimeModules()
 	wanted := map[string]bool{}
 	classes := map[string]bool{}
@@ -252,6 +258,15 @@ func runtimeFor(generated []File) []File {
 	for _, m := range idx.Modules {
 		if m.Always {
 			wanted[m.ID] = true
+		}
+	}
+	if allStyles {
+		for _, rule := range idx.CSS.Rules {
+			for _, selector := range rule.Selectors {
+				for _, c := range selector {
+					classes[c] = true
+				}
+			}
 		}
 	}
 	// Everything they depend on.
@@ -295,7 +310,7 @@ func runtimeFor(generated []File) []File {
 		}
 		out = append(out, File{Path: file.Path, Content: file.Header + importLines(file.Imports, used) + "\n" + strings.Join(units, "\n\n") + "\n"})
 	}
-	if css := stylesheet(idx, classes); css != "" {
+	if css := stylesheet(idx, classes, allStyles); css != "" {
 		out = append(out, File{Path: idx.CSS.Path, Content: css})
 	}
 	return out
@@ -373,11 +388,12 @@ func importLines(imports []runtimeImport, used map[string]bool) string {
 
 // stylesheet is studio.css with only the rules for classes the site draws
 // (a rule without studio classes, :root or body, always), and the
-// animations those rules name.
-func stylesheet(idx *runtimeIndex, classes map[string]bool) string {
+// animations those rules name. A rule for duet dev's marks ([data-duet]) is
+// a dev build's (dev) only: a site that ships has no marks.
+func stylesheet(idx *runtimeIndex, classes map[string]bool, dev bool) string {
 	var kept []cssRule
 	for _, rule := range idx.CSS.Rules {
-		if rule.Keyframes != "" {
+		if rule.Keyframes != "" || (!dev && strings.Contains(rule.Code, "data-duet")) {
 			continue
 		}
 		for _, selector := range rule.Selectors {

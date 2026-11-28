@@ -179,6 +179,16 @@ p {
   grid-area: 1 / 1;
 }
 
+/* Under duet dev each widget is wrapped in a mark (<span data-duet
+   style="display: contents">), one or two deep (a component's, then its
+   root's), so the rule above meets the marks, not the widgets: these see
+   through them, so a Stack draws the same in the editor as on the site.
+   Only a dev build keeps a rule naming data-duet (modules.go). */
+.studio-stack > :where([data-duet]) > :not(.studio-positioned, [data-duet]),
+.studio-stack > :where([data-duet]) > :where([data-duet]) > :not(.studio-positioned, [data-duet]) {
+  grid-area: 1 / 1;
+}
+
 .studio-layers {
   position: relative;
 }
@@ -213,6 +223,12 @@ p {
 .studio-wrap > .studio-tap,
 .studio-stack > .studio-tap,
 .studio-positioned > .studio-tap {
+  width: auto;
+}
+
+/* The same, through duet dev's marks (see .studio-stack's). */
+:is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > .studio-tap,
+:is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > :where([data-duet]) > .studio-tap {
   width: auto;
 }
 

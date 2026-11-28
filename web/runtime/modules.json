@@ -8,7 +8,7 @@
   "src/studio/storefront.ts": "aea299b4601c033470fd2de611a0e47f5517b423ce0799e90337af5cd6c6ac0a",
   "src/studio/visitor.ts": "e9eeb9f23d6a93392a161b84f9187856415ac8e4d406495a3f1c5fde1fe5d3fe",
   "src/studio/widgets.tsx": "917826d32703af2b269871e7b5afd6c7f1e04c26f90d191bda665609ae355b21",
-  "src/studio/studio.css": "e8e3255b3987af753006978bd5616289cdc27a352876e5dad9b2615aa5850972"
+  "src/studio/studio.css": "70ebd77b0153b9da91a9320cd43e352b58941c6905646ef317f922805b1fed59"
  },
  "files": [
   {
@@ -5875,6 +5875,23 @@
     "keyframes": ""
    },
    {
+    "code": ".studio-stack > :where([data-duet]) > :not(.studio-positioned, [data-duet]),\n.studio-stack > :where([data-duet]) > :where([data-duet]) > :not(.studio-positioned, [data-duet]) {\n  grid-area: 1 / 1;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-positioned",
+      "studio-stack"
+     ],
+     [],
+     [
+      "studio-positioned",
+      "studio-stack"
+     ],
+     []
+    ],
+    "keyframes": ""
+   },
+   {
     "code": ".studio-layers {\n  position: relative;\n}",
     "wrap": "",
     "selectors": [
@@ -5929,6 +5946,39 @@
      [
       "studio-stack",
       "studio-tap"
+     ],
+     [
+      "studio-positioned",
+      "studio-tap"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ":is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > .studio-tap,\n:is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > :where([data-duet]) > .studio-tap {\n  width: auto;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-flex"
+     ],
+     [
+      "studio-wrap"
+     ],
+     [
+      "studio-stack"
+     ],
+     [
+      "studio-positioned",
+      "studio-tap"
+     ],
+     [
+      "studio-flex"
+     ],
+     [
+      "studio-wrap"
+     ],
+     [
+      "studio-stack"
      ],
      [
       "studio-positioned",

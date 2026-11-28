@@ -365,8 +365,8 @@ func Compile(in Input) Result {
 		// The start page at "/" too: its route, at the root.
 		add("src/routes/"+homeRouteFile, routes[homeRouteFile])
 	}
-	// Only the runtime those files use.
-	out = append(out, runtimeFor(out)...)
+	// Only the runtime those files use (a dev build: with every style rule).
+	out = append(out, runtimeFor(out, in.Marks)...)
 	// The project's own widgets (custom/), as they are.
 	for name, source := range in.Custom {
 		out = append(out, File{Path: "src/custom/" + name + ".tsx", Content: source})
