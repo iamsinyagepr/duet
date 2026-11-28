@@ -123,6 +123,8 @@ interface Nudging {
   from: { left: number; top: number; right: number; bottom: number };
   dx: number;
   dy: number;
+  /** Its preview's name. */
+  id: string;
 }
 
 /**
@@ -158,8 +160,12 @@ interface Resizing {
   from: { width: number; height: number };
   width: number;
   height: number;
-  style: { width: string; height: string; maxWidth: string; maxHeight: string; flex: string };
+  /** Its preview's name. */
+  id: string;
 }
+
+/** The attribute an element being moved or resized carries, for the editor's preview rule. */
+const PREVIEW = "data-duet-preview";
 
 /** A number as written (12, or -12), null when it isn't written, undefined when it's worked out. */
 function writtenNumber(arg: { type: string; value?: unknown; op?: string; child?: { type: string; value?: unknown } } | undefined): number | null | undefined {
@@ -458,7 +464,10 @@ export function App({ host }: { host: HTMLElement }) {
     const rebuilt = () => {
       if (observer) return;
       observer = new MutationObserver((mutations) => {
-        if (mutations.some((mutation) => !host.contains(mutation.target) && mutation.target !== host)) done();
+        if (mutations.some((mutation) => !host.contains(mutation.target) && mutation.target !== host)) {
+          settle();
+          done();
+        }
       });
       observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
     };
@@ -471,6 +480,11 @@ export function App({ host }: { host: HTMLElement }) {
       clearTimeout(fallback);
     };
   }, [pending, host]);
+
+  // Saved and shown, failed, or given up on: no preview outlives it.
+  useEffect(() => {
+    if (!pending) settle();
+  }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Not until the project has loaded (nothing to check a widget against),
   // nor while the latest build failed (the page isn't what's on disk).
@@ -776,6 +790,47 @@ export function App({ host }: { host: HTMLElement }) {
   dragRef.current = drag;
   const nudging = useRef<Nudging | undefined>(undefined);
   const resizing = useRef<Resizing | undefined>(undefined);
+
+  // --- Previews that last until the page shows the edit -----------------------------
+  // A move or a resize is drawn by a rule of the editor's own (translate, or
+  // width and height, !important) on the element, not by its inline style,
+  // which is React's to write. Let go, the rule stays until the page shows
+  // the saved edit, and goes as it does (before it's painted): nothing jumps
+  // back to where it was in between. A save that fails, or a rebuild that
+  // never comes, ends it too.
+  const previewSheet = useRef<CSSStyleSheet | undefined>(undefined);
+  const previews = useRef(new Map<string, { element: HTMLElement; css: string }>());
+  const settling = useRef(new Set<() => void>());
+  const previewCount = useRef(0);
+  useEffect(() => {
+    const sheet = new CSSStyleSheet();
+    previewSheet.current = sheet;
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    return () => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+      previewSheet.current = undefined;
+    };
+  }, []);
+
+  /** Draws (css) or ends (null) the preview called id on element. */
+  function preview(id: string, element: HTMLElement, css: string | null) {
+    if (css === null) {
+      if (element.getAttribute(PREVIEW) === id) element.removeAttribute(PREVIEW);
+      previews.current.delete(id);
+    } else {
+      element.setAttribute(PREVIEW, id);
+      previews.current.set(id, { element, css });
+    }
+    previewSheet.current?.replaceSync([...previews.current].map(([key, p]) => `[${PREVIEW}="${key}"] { ${p.css} }`).join("\n"));
+  }
+
+  /** Runs end once the page shows the edit just saved (or the save is over without it). */
+  const untilShown = (end: () => void) => settling.current.add(end);
+  const settle = () => {
+    const ends = [...settling.current];
+    settling.current.clear();
+    ends.forEach((end) => end());
+  };
   const [resizingNow, setResizingNow] = useState(false);
 
   // --- Resizing any widget by its handles -----------------------------------------
@@ -878,30 +933,24 @@ export function App({ host }: { host: HTMLElement }) {
       from: { width: box.width, height: box.height },
       width: box.width,
       height: box.height,
-      style: {
-        width: element.style.width,
-        height: element.style.height,
-        maxWidth: element.style.maxWidth,
-        maxHeight: element.style.maxHeight,
-        flex: element.style.flex,
-      },
+      id: "size-" + ++previewCount.current,
     };
     setResizingNow(true);
+    document.documentElement.setAttribute("data-duet-resizing", edges.x && edges.y ? "xy" : edges.x ? "x" : "y");
     const move = (moved: PointerEvent) => {
       const r = resizing.current;
       if (!r) return;
       moved.preventDefault();
+      let css = "";
       if (r.edges.x) {
         r.width = Math.max(4, r.from.width + moved.clientX - r.pointer.x);
-        r.element.style.width = `${r.width}px`;
-        r.element.style.maxWidth = "none";
-        r.element.style.flex = "none";
+        css += `width: ${r.width}px !important; max-width: none !important; flex: none !important;`;
       }
       if (r.edges.y) {
         r.height = Math.max(4, r.from.height + moved.clientY - r.pointer.y);
-        r.element.style.height = `${r.height}px`;
-        r.element.style.maxHeight = "none";
+        css += ` height: ${r.height}px !important; max-height: none !important;`;
       }
+      preview(r.id, r.element, css);
       const shown = [r.edges.x ? Math.round(r.width) : "auto", r.edges.y ? Math.round(r.height) : "auto"].join(" × ");
       setNudge({ x: moved.clientX, y: moved.clientY, text: shown + (r.sizer.kind === "wrap" ? " · in a SizedBox" : "") });
     };
@@ -914,8 +963,11 @@ export function App({ host }: { host: HTMLElement }) {
       resizing.current = undefined;
       setResizingNow(false);
       setNudge(undefined);
-      Object.assign(r.element.style, r.style);
-      if (save) writeSize(r);
+      document.documentElement.removeAttribute("data-duet-resizing");
+      // Saved: drawn at its new size until the page has it. Else, back now.
+      const end = () => preview(r.id, r.element, null);
+      if (save && writeSize(r)) untilShown(end);
+      else end();
     };
     const up = () => finish(true);
     const key = (pressed: KeyboardEvent) => {
@@ -929,18 +981,18 @@ export function App({ host }: { host: HTMLElement }) {
     window.addEventListener("keydown", key, true);
   }
 
-  /** A resize, written: the sides that moved. */
-  function writeSize(r: Resizing) {
+  /** A resize, written: the sides that moved. Whether anything was. */
+  function writeSize(r: Resizing): boolean {
     const wanted: [string, number][] = [];
     if (r.edges.x && r.sizer.width && Math.round(r.width) !== Math.round(r.from.width)) wanted.push(["width", Math.round(r.width)]);
     if (r.edges.y && r.sizer.height && Math.round(r.height) !== Math.round(r.from.height)) wanted.push(["height", Math.round(r.height)]);
-    writeSizes({ mark: r.mark, sizer: r.sizer }, wanted);
+    return writeSizes({ mark: r.mark, sizer: r.sizer }, wanted);
   }
 
   /** A size, written where its sizer says (the widget, the box around it, or a new SizedBox), as one change. */
-  function writeSizes(r: { mark: Mark; sizer: Sizer }, wanted: [string, number][]) {
+  function writeSizes(r: { mark: Mark; sizer: Sizer }, wanted: [string, number][]): boolean {
     const source = latest.current?.files.find((f) => f.documentId === r.mark.documentId)?.source;
-    if (source === undefined || !wanted.length) return;
+    if (source === undefined || !wanted.length) return false;
     try {
       if (r.sizer.kind === "wrap") {
         const wrapped = wrapNode(source, r.mark, "SizedBox");
@@ -950,7 +1002,7 @@ export function App({ host }: { host: HTMLElement }) {
         const sized = setArguments(wrapped.source, box, wanted.map(([key, value]) => [key, String(value)]));
         apply(r.mark.documentId, sized);
         setNotice(`Sized in a new SizedBox (${wanted.map(([key, value]) => `${key} ${value}`).join(", ")}): it takes no width or height of its own.`);
-        return;
+        return true;
       }
       const node = locateCall(source, r.sizer.mark)?.node;
       if (!node) throw new Error("Select it again and retry.");
@@ -962,9 +1014,12 @@ export function App({ host }: { host: HTMLElement }) {
         else entries.push([key, String(value)]);
       }
       if (skipped.length) setNotice(`Not resized all the way: ${skipped.join("; ")}. Change that in its properties.`);
-      if (entries.length) apply(r.mark.documentId, setArguments(source, r.sizer.mark, entries));
+      if (!entries.length) return false;
+      apply(r.mark.documentId, setArguments(source, r.sizer.mark, entries));
+      return true;
     } catch (problem) {
       fail(problem, "It couldn't be resized.");
+      return false;
     }
   }
 
@@ -1009,6 +1064,7 @@ export function App({ host }: { host: HTMLElement }) {
       },
       dx: 0,
       dy: 0,
+      id: "move-" + ++previewCount.current,
     };
   }
 
@@ -1050,16 +1106,19 @@ export function App({ host }: { host: HTMLElement }) {
     return { entries, problems };
   }
 
-  function placeNudged(n: Nudging) {
+  /** A move, written. Whether anything was. */
+  function placeNudged(n: Nudging): boolean {
     const { entries, problems } = placementOf(n);
     if (problems.length) setNotice(`This Positioned didn't move all the way: ${problems.join("; ")}.`);
-    if (!entries.length) return;
+    if (!entries.length) return false;
     const source = latest.current?.files.find((f) => f.documentId === n.mark.documentId)?.source;
-    if (source === undefined) return;
+    if (source === undefined) return false;
     try {
       apply(n.mark.documentId, setArguments(source, n.mark, entries));
+      return true;
     } catch (problem) {
       fail(problem, "It couldn't be moved there.");
+      return false;
     }
   }
 
@@ -1068,8 +1127,9 @@ export function App({ host }: { host: HTMLElement }) {
     if (!n) return;
     nudging.current = undefined;
     pressed.current = undefined;
-    n.element.style.translate = "";
+    preview(n.id, n.element, null);
     setNudge(undefined);
+    document.documentElement.removeAttribute("data-duet-grabbing");
   }
 
   /** Where a widget dragged over `element` would go: before, after or inside it. */
@@ -1121,6 +1181,7 @@ export function App({ host }: { host: HTMLElement }) {
     const ours = (event: Event) => event.composedPath().includes(host);
     const active = () => editing && !pausedNow();
     const onMove = (event: MouseEvent) => {
+      document.documentElement.toggleAttribute("data-duet-grab", (event.ctrlKey || event.metaKey) && active() && !ours(event));
       if (!active() || ours(event)) {
         setHoverMark(undefined);
         return setHover(undefined);
@@ -1132,11 +1193,13 @@ export function App({ host }: { host: HTMLElement }) {
     const onDown = (event: PointerEvent) => {
       pressed.current = undefined;
       if (inTextEdit(event)) return;
-      if (!active() || ours(event) || card || event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+      // Ctrl (Cmd on a Mac) + drag moves a widget, selected or not: a plain
+      // press only ever selects, so selecting never moves anything by accident.
+      // Ctrl + a click that doesn't move still adds to the selection.
+      if (!active() || ours(event) || card || event.button !== 0 || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
       const element = markedElementAt(event.target);
       const mark = element && markOf(element);
-      // Only a widget already selected drags: a click on another selects it.
-      if (mark && selection.some((item) => same(item, mark))) pressed.current = { mark, x: event.clientX, y: event.clientY };
+      if (mark && confirmed(mark)) pressed.current = { mark, x: event.clientX, y: event.clientY };
     };
     const onPointerMove = (event: PointerEvent) => {
       const start = pressed.current;
@@ -1145,6 +1208,9 @@ export function App({ host }: { host: HTMLElement }) {
       if (!current && !nudging.current && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
       event.preventDefault();
       if (!current && !nudging.current) {
+        // A drag has started: it's of this widget, selected now if it wasn't.
+        if (!selection.some((item) => same(item, start.mark))) select(start.mark, false);
+        document.documentElement.setAttribute("data-duet-grabbing", "");
         const positioned = positionedFor(start.mark);
         if (positioned) nudging.current = startNudge(positioned.mark, positioned.element, start.x, start.y);
       }
@@ -1153,7 +1219,7 @@ export function App({ host }: { host: HTMLElement }) {
         n.dx = event.clientX - n.pointer.x;
         n.dy = event.clientY - n.pointer.y;
         // Drawn where it's going while it's dragged; written when it's let go.
-        n.element.style.translate = `${n.dx}px ${n.dy}px`;
+        preview(n.id, n.element, `translate: ${n.dx}px ${n.dy}px !important;`);
         const shown = (start: "left" | "top", by: number) => Math.round(n.from[start] + by);
         setNudge({ x: event.clientX, y: event.clientY, text: `left ${shown("left", n.dx)} · top ${shown("top", n.dy)}` });
         return;
@@ -1171,11 +1237,17 @@ export function App({ host }: { host: HTMLElement }) {
       });
     };
     const onUp = () => {
+      document.documentElement.removeAttribute("data-duet-grabbing");
       const n = nudging.current;
       if (n) {
-        cancelNudge();
+        nudging.current = undefined;
+        pressed.current = undefined;
+        setNudge(undefined);
         swallowClick.current = true;
-        placeNudged(n);
+        // Saved: drawn where it was put until the page has it. Else, back now.
+        const end = () => preview(n.id, n.element, null);
+        if (placeNudged(n)) untilShown(end);
+        else end();
         return;
       }
       const current = dragRef.current;
@@ -1231,6 +1303,11 @@ export function App({ host }: { host: HTMLElement }) {
       // Ctrl (Cmd on a Mac) + right-click: just its properties.
       menuFor(mark, event.clientX, event.clientY, event.ctrlKey || event.metaKey);
     };
+    // Ctrl (or Cmd) held, or let go: the page shows whether a drag would move what's under the pointer.
+    const onModifier = (event: KeyboardEvent) => {
+      if (event.key === "Control" || event.key === "Meta") document.documentElement.toggleAttribute("data-duet-grab", event.type === "keydown" && active());
+    };
+    const offModifier = () => document.documentElement.removeAttribute("data-duet-grab");
     const onKey = (event: KeyboardEvent) => {
       // Esc while dragging a Positioned into place: it goes back where it was.
       if (event.key === "Escape" && nudging.current) {
@@ -1329,6 +1406,9 @@ export function App({ host }: { host: HTMLElement }) {
       openSizeBox(mark, event.clientX, event.clientY);
     };
     window.addEventListener("dblclick", onDouble, true);
+    window.addEventListener("keydown", onModifier, true);
+    window.addEventListener("keyup", onModifier, true);
+    window.addEventListener("blur", offModifier);
     window.addEventListener("dragover", onDragOver, true);
     window.addEventListener("dragleave", onDragLeave, true);
     window.addEventListener("drop", onDrop, true);
@@ -1341,6 +1421,12 @@ export function App({ host }: { host: HTMLElement }) {
       window.removeEventListener("click", onClick, true);
       window.removeEventListener("contextmenu", onMenu, true);
       window.removeEventListener("dblclick", onDouble, true);
+      window.removeEventListener("keydown", onModifier, true);
+      window.removeEventListener("keyup", onModifier, true);
+      // Not cleared here: these listeners are renewed as the editor's state
+      // changes (a hover is enough), and Ctrl may still be held. Its keyup or
+      // the window losing focus clears it; the rule is only there while editing.
+      window.removeEventListener("blur", offModifier);
       window.removeEventListener("dragover", onDragOver, true);
       window.removeEventListener("dragleave", onDragLeave, true);
       window.removeEventListener("drop", onDrop, true);
@@ -1360,7 +1446,13 @@ export function App({ host }: { host: HTMLElement }) {
     sheet.replaceSync(
       "* { -webkit-user-select: none !important; user-select: none !important; }" +
         ` [data-duet-text-editing] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; outline: none; caret-color: ${accent}; }` +
-        ` [data-duet-text-editing]::selection, [data-duet-text-editing] *::selection { background: color-mix(in srgb, ${accent} 35%, transparent); color: inherit; }`,
+        ` [data-duet-text-editing]::selection, [data-duet-text-editing] *::selection { background: color-mix(in srgb, ${accent} 35%, transparent); color: inherit; }` +
+        // Ctrl (or Cmd) held: what's under the pointer can be dragged; dragging, it's held; resizing, the handle's way.
+        " html[data-duet-grab]:not([data-duet-grabbing]) [data-duet], html[data-duet-grab]:not([data-duet-grabbing]) [data-duet] * { cursor: grab !important; }" +
+        " html[data-duet-grabbing], html[data-duet-grabbing] * { cursor: grabbing !important; }" +
+        ' html[data-duet-resizing="x"], html[data-duet-resizing="x"] * { cursor: ew-resize !important; }' +
+        ' html[data-duet-resizing="y"], html[data-duet-resizing="y"] * { cursor: ns-resize !important; }' +
+        ' html[data-duet-resizing="xy"], html[data-duet-resizing="xy"] * { cursor: nwse-resize !important; }',
     );
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     return () => {
