@@ -40,6 +40,7 @@ import {
   locateCall,
   moveNodesInto,
   widgetSlots,
+  wrapNode,
   wrapNodes,
   type MultiWrapper,
   type SourceEdit,
@@ -122,6 +123,50 @@ interface Nudging {
   from: { left: number; top: number; right: number; bottom: number };
   dx: number;
   dy: number;
+}
+
+/**
+ * Where a widget's size is written: its own width and height, the SizedBox
+ * or Positioned it's the child of, or (wrap) a SizedBox put around it when
+ * it's let go. width and height say which it can have.
+ */
+interface Sizer {
+  kind: "self" | "parent" | "wrap";
+  mark: Mark;
+  width: boolean;
+  height: boolean;
+}
+
+/** The size box's widget, where it opened, and its width and height as written (blank when they aren't). */
+interface SizeBoxState {
+  mark: Mark;
+  sizer: Sizer;
+  x: number;
+  y: number;
+  width: string;
+  height: string;
+  drawn: { width: number; height: number };
+}
+
+/** A widget being resized by a handle: its size as drawn when it started, and now. */
+interface Resizing {
+  mark: Mark;
+  sizer: Sizer;
+  element: HTMLElement;
+  edges: { x: boolean; y: boolean };
+  pointer: { x: number; y: number };
+  from: { width: number; height: number };
+  width: number;
+  height: number;
+  style: { width: string; height: string; maxWidth: string; maxHeight: string; flex: string };
+}
+
+/** A number as written (12, or -12), null when it isn't written, undefined when it's worked out. */
+function writtenNumber(arg: { type: string; value?: unknown; op?: string; child?: { type: string; value?: unknown } } | undefined): number | null | undefined {
+  if (!arg) return null;
+  if (arg.type === "literal" && typeof arg.value === "number") return arg.value;
+  if (arg.type === "unary" && arg.op === "-" && arg.child?.type === "literal" && typeof arg.child.value === "number") return -arg.child.value;
+  return undefined;
 }
 
 export function App({ host }: { host: HTMLElement }) {
@@ -730,6 +775,198 @@ export function App({ host }: { host: HTMLElement }) {
   const dragRef = useRef<Drag | undefined>(undefined);
   dragRef.current = drag;
   const nudging = useRef<Nudging | undefined>(undefined);
+  const resizing = useRef<Resizing | undefined>(undefined);
+  const [resizingNow, setResizingNow] = useState(false);
+
+  // --- Resizing any widget by its handles -----------------------------------------
+  // The selected widget has handles on its right edge, bottom edge and corner.
+  // Dragging one resizes it on the page as it goes, its size shown; let go,
+  // its width and height are written where they belong (sizerFor) as one
+  // change. Esc puts it back. A size written as an expression isn't
+  // overwritten: it says so.
+
+  /** Where the widget at mark's size is written, or undefined when it can't be. */
+  function sizerFor(mark: Mark): Sizer | undefined {
+    const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+    const root = source !== undefined ? parseSource(source).root : undefined;
+    const node = source !== undefined ? locateCall(source, mark)?.node : undefined;
+    if (!root || !node || source === undefined) return undefined;
+    const context = contextFor(mark.documentId);
+    const takes = (call: typeof node) => {
+      const { rows, available } = propertyRows(source, call, definitionOf(call, context));
+      const names = new Set([...rows, ...available].map((row) => row.name));
+      return { width: names.has("width"), height: names.has("height") };
+    };
+    const own = takes(node);
+    if (own.width || own.height) return { kind: "self", mark, ...own };
+    const holder = callLocations(root)
+      .map(({ node: call }) => call)
+      .find((call) => (call.name === "SizedBox" || call.name === "Positioned") && call.args.child?.from === mark.from && call.args.child?.to === mark.to);
+    if (holder) return { kind: "parent", mark: { documentId: mark.documentId, from: holder.from, to: holder.to }, width: true, height: true };
+    // The page's or component's own outermost widget can't be wrapped.
+    const wrappable = callLocations(root).some(({ node: call }) => call !== node && call.from <= mark.from && mark.to <= call.to);
+    return wrappable ? { kind: "wrap", mark, width: true, height: true } : undefined;
+  }
+
+  // The selected widget's sizer, worked out when the selection or the sources change (not every frame).
+  const sizer = useMemo(
+    () => (selection.length === 1 && primary ? sizerFor(primary) : undefined),
+    [selection, sources], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  // A size typed in: double-clicking a resize handle, or a widget with no
+  // words to edit, opens a box with its width and height (as written, else
+  // blank with its drawn size as the hint); Enter writes them, Esc or a
+  // click away closes it. A field left empty, or as it was, isn't written.
+  const [sizeBox, setSizeBox] = useState<SizeBoxState>();
+
+  function openSizeBox(mark: Mark, x: number, y: number) {
+    const found = sizerFor(mark);
+    const outer = elementFor(mark);
+    const box = outer && boxOf(outer);
+    if (!found || !box) return;
+    const source = latest.current?.files.find((f) => f.documentId === found.mark.documentId)?.source;
+    const node = found.kind === "wrap" || source === undefined ? undefined : locateCall(source, found.mark)?.node;
+    const written = (key: "width" | "height") => {
+      const value = node ? writtenNumber(node.args[key] as Parameters<typeof writtenNumber>[0]) : null;
+      return typeof value === "number" ? String(value) : "";
+    };
+    setMenu(undefined);
+    setProperties(undefined);
+    setSelected(mark);
+    setSizeBox({ mark, sizer: found, x, y, width: written("width"), height: written("height"), drawn: { width: Math.round(box.width), height: Math.round(box.height) } });
+  }
+
+  function applySizeBox(values: { width: string; height: string }) {
+    const box = sizeBox;
+    setSizeBox(undefined);
+    if (!box) return;
+    const wanted: [string, number][] = [];
+    for (const key of ["width", "height"] as const) {
+      const text = values[key].trim();
+      if (!text || !box.sizer[key] || text === box[key]) continue;
+      const value = Number(text);
+      if (!Number.isFinite(value) || value < 0) return setNotice(`${key === "width" ? "Width" : "Height"} is a number of pixels, 0 or more: \u201c${text}\u201d isn't one.`);
+      wanted.push([key, Math.round(value)]);
+    }
+    writeSizes(box, wanted);
+  }
+
+  /** The element a widget draws (past duet dev's display: contents marks). */
+  function drawnElement(mark: Mark): HTMLElement | undefined {
+    let element: Element | null | undefined = elementFor(mark);
+    while (element && element.getAttribute(ATTRIBUTE) !== null) element = element.firstElementChild;
+    return element instanceof HTMLElement ? element : undefined;
+  }
+
+  function startResize(event: React.PointerEvent, edges: { x: boolean; y: boolean }) {
+    if (event.button !== 0 || !primary || !sizer) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const outer = elementFor(primary);
+    const element = drawnElement(primary);
+    const box = outer && boxOf(outer);
+    if (!element || !box) return;
+    setMenu(undefined);
+    setProperties(undefined);
+    resizing.current = {
+      mark: primary,
+      sizer,
+      element,
+      edges,
+      pointer: { x: event.clientX, y: event.clientY },
+      from: { width: box.width, height: box.height },
+      width: box.width,
+      height: box.height,
+      style: {
+        width: element.style.width,
+        height: element.style.height,
+        maxWidth: element.style.maxWidth,
+        maxHeight: element.style.maxHeight,
+        flex: element.style.flex,
+      },
+    };
+    setResizingNow(true);
+    const move = (moved: PointerEvent) => {
+      const r = resizing.current;
+      if (!r) return;
+      moved.preventDefault();
+      if (r.edges.x) {
+        r.width = Math.max(4, r.from.width + moved.clientX - r.pointer.x);
+        r.element.style.width = `${r.width}px`;
+        r.element.style.maxWidth = "none";
+        r.element.style.flex = "none";
+      }
+      if (r.edges.y) {
+        r.height = Math.max(4, r.from.height + moved.clientY - r.pointer.y);
+        r.element.style.height = `${r.height}px`;
+        r.element.style.maxHeight = "none";
+      }
+      const shown = [r.edges.x ? Math.round(r.width) : "auto", r.edges.y ? Math.round(r.height) : "auto"].join(" × ");
+      setNudge({ x: moved.clientX, y: moved.clientY, text: shown + (r.sizer.kind === "wrap" ? " · in a SizedBox" : "") });
+    };
+    const finish = (save: boolean) => {
+      const r = resizing.current;
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("keydown", key, true);
+      if (!r) return;
+      resizing.current = undefined;
+      setResizingNow(false);
+      setNudge(undefined);
+      Object.assign(r.element.style, r.style);
+      if (save) writeSize(r);
+    };
+    const up = () => finish(true);
+    const key = (pressed: KeyboardEvent) => {
+      if (pressed.key !== "Escape") return;
+      pressed.preventDefault();
+      pressed.stopPropagation();
+      finish(false);
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("keydown", key, true);
+  }
+
+  /** A resize, written: the sides that moved. */
+  function writeSize(r: Resizing) {
+    const wanted: [string, number][] = [];
+    if (r.edges.x && r.sizer.width && Math.round(r.width) !== Math.round(r.from.width)) wanted.push(["width", Math.round(r.width)]);
+    if (r.edges.y && r.sizer.height && Math.round(r.height) !== Math.round(r.from.height)) wanted.push(["height", Math.round(r.height)]);
+    writeSizes({ mark: r.mark, sizer: r.sizer }, wanted);
+  }
+
+  /** A size, written where its sizer says (the widget, the box around it, or a new SizedBox), as one change. */
+  function writeSizes(r: { mark: Mark; sizer: Sizer }, wanted: [string, number][]) {
+    const source = latest.current?.files.find((f) => f.documentId === r.mark.documentId)?.source;
+    if (source === undefined || !wanted.length) return;
+    try {
+      if (r.sizer.kind === "wrap") {
+        const wrapped = wrapNode(source, r.mark, "SizedBox");
+        const root = parseSource(wrapped.source).root;
+        const box = root && callLocations(root).find(({ node }) => node.name === "SizedBox" && node.from === r.mark.from)?.node;
+        if (!box) throw new Error("The SizedBox around it couldn't be found: try again.");
+        const sized = setArguments(wrapped.source, box, wanted.map(([key, value]) => [key, String(value)]));
+        apply(r.mark.documentId, sized);
+        setNotice(`Sized in a new SizedBox (${wanted.map(([key, value]) => `${key} ${value}`).join(", ")}): it takes no width or height of its own.`);
+        return;
+      }
+      const node = locateCall(source, r.sizer.mark)?.node;
+      if (!node) throw new Error("Select it again and retry.");
+      const entries: [string, string][] = [];
+      const skipped: string[] = [];
+      for (const [key, value] of wanted) {
+        if (writtenNumber(node.args[key] as Parameters<typeof writtenNumber>[0]) === undefined)
+          skipped.push(`its ${key} is ${source.slice(node.args[key].from, node.args[key].to)}, worked out`);
+        else entries.push([key, String(value)]);
+      }
+      if (skipped.length) setNotice(`Not resized all the way: ${skipped.join("; ")}. Change that in its properties.`);
+      if (entries.length) apply(r.mark.documentId, setArguments(source, r.sizer.mark, entries));
+    } catch (problem) {
+      fail(problem, "It couldn't be resized.");
+    }
+  }
 
   // --- Dragging a Positioned widget into place ------------------------------------
   // A Positioned widget (or the widget it places) moves where it's dragged,
@@ -1073,14 +1310,23 @@ export function App({ host }: { host: HTMLElement }) {
       if (target.problem) return setNotice(target.problem);
       dropImage(target.mark, file);
     };
-    // Double-clicking a Text, or a widget's label, edits its words where they are.
+    // Double-clicking a Text, or a widget's label, edits its words where they
+    // are; any other widget opens its size to type.
     const onDouble = (event: MouseEvent) => {
       if (!active() || ours(event) || inTextEdit(event) || card) return;
       const words = wordsAt(event.target);
-      if (!words) return;
+      if (words) {
+        event.preventDefault();
+        event.stopPropagation();
+        editWords(words.element, words.mark, words.property, event.target);
+        return;
+      }
+      const element = markedElementAt(event.target);
+      const mark = element && markOf(element);
+      if (!mark || !confirmed(mark) || !sizerFor(mark)) return;
       event.preventDefault();
       event.stopPropagation();
-      editWords(words.element, words.mark, words.property, event.target);
+      openSizeBox(mark, event.clientX, event.clientY);
     };
     window.addEventListener("dblclick", onDouble, true);
     window.addEventListener("dragover", onDragOver, true);
@@ -1488,6 +1734,14 @@ export function App({ host }: { host: HTMLElement }) {
           (box, index) =>
             box && (
               <div key={index} className={"duet-box is-selected" + (multi ? " is-multi" : "") + (pending ? " is-pending" : "")} style={boxStyle(box)}>
+                {!multi && index === 0 && sizer && !drag && !nudge?.text.startsWith("left") && (
+                  <ResizeHandles
+                    sizer={sizer}
+                    active={resizingNow}
+                    onStart={startResize}
+                    onType={(event) => primary && openSizeBox(primary, event.clientX, event.clientY)}
+                  />
+                )}
                 {selection[index] && (
                   <BoxLabel
                     box={box}
@@ -1524,6 +1778,9 @@ export function App({ host }: { host: HTMLElement }) {
         </span>
       )}
       {drag?.target && <div className={`duet-drop is-${drag.target.placement}${drag.target.horizontal ? " is-horizontal" : ""}`} style={dropStyle(drag.target)} />}
+      {sizeBox && (
+        <SizeBox key={sizeBox.mark.documentId + ":" + sizeBox.mark.from} box={sizeBox} onApply={applySizeBox} onClose={() => setSizeBox(undefined)} />
+      )}
       {nudge && (
         <div className="duet-drag-label" style={{ left: nudge.x + 14, top: nudge.y + 14 }}>
           {nudge.text}
@@ -1891,3 +2148,92 @@ function dropStyle(target: NonNullable<Drag["target"]>) {
   return { left: box.left, width: box.width, top: (placement === "before" ? box.top : box.top + box.height) - 2, height: 4 };
 }
 
+/**
+ * The selected widget's resize handles: its right edge (width), its bottom
+ * edge (height) and its corner (both), each only when it can be sized that
+ * way. Each says, as its tooltip, what it sets and where.
+ */
+function ResizeHandles({
+  sizer,
+  active,
+  onStart,
+  onType,
+}: {
+  sizer: Sizer;
+  active: boolean;
+  onStart: (event: React.PointerEvent, edges: { x: boolean; y: boolean }) => void;
+  onType: (event: React.MouseEvent) => void;
+}) {
+  const where =
+    (sizer.kind === "wrap" ? " (it takes no size of its own: it goes in a SizedBox)" : sizer.kind === "parent" ? " (on the SizedBox or Positioned around it)" : "") +
+    ". Double-click to type it.";
+  return (
+    <span className={"duet-resize-handles" + (active ? " is-active" : "")} onDoubleClick={onType}>
+      {sizer.width && <span className="duet-resize is-x" title={"Drag to set its width" + where} onPointerDown={(event) => onStart(event, { x: true, y: false })} />}
+      {sizer.height && <span className="duet-resize is-y" title={"Drag to set its height" + where} onPointerDown={(event) => onStart(event, { x: false, y: true })} />}
+      {sizer.width && sizer.height && (
+        <span className="duet-resize is-xy" title={"Drag to set its width and height" + where} onPointerDown={(event) => onStart(event, { x: true, y: true })} />
+      )}
+    </span>
+  );
+}
+
+/**
+ * Typing a widget's size: its width and height in pixels. Enter applies,
+ * Esc or a click away closes it.
+ */
+function SizeBox({ box, onApply, onClose }: { box: SizeBoxState; onApply: (values: { width: string; height: string }) => void; onClose: () => void }) {
+  const [width, setWidth] = useState(box.width);
+  const [height, setHeight] = useState(box.height);
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+    first.current?.select();
+  }, []);
+  const where = box.sizer.kind === "wrap" ? "It takes no size of its own: it goes in a new SizedBox. " : box.sizer.kind === "parent" ? "Set on the SizedBox or Positioned around it. " : "";
+  const left = Math.max(8, Math.min(box.x + 12, window.innerWidth - 220));
+  const top = Math.max(8, Math.min(box.y + 12, window.innerHeight - 150));
+  return (
+    <form
+      className="duet-size-box"
+      style={{ left, top }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onApply({ width, height });
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose();
+      }}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          onApply({ width, height });
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+    >
+      {box.sizer.width && (
+        <label>
+          <span>Width</span>
+          <input ref={first} inputMode="decimal" value={width} placeholder={String(box.drawn.width)} onChange={(event) => setWidth(event.target.value)} />
+        </label>
+      )}
+      {box.sizer.height && (
+        <label>
+          <span>Height</span>
+          <input
+            ref={box.sizer.width ? undefined : first}
+            inputMode="decimal"
+            value={height}
+            placeholder={String(box.drawn.height)}
+            onChange={(event) => setHeight(event.target.value)}
+          />
+        </label>
+      )}
+      <small>{where}Enter to apply, Esc to close.</small>
+    </form>
+  );
+}

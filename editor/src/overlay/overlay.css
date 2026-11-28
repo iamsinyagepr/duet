@@ -623,3 +623,86 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The selected widget's resize handles: on its outline's right edge, bottom
+   edge and corner. The outline lets the pointer through; they take it. */
+.duet-resize {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-accent);
+  border-radius: 3px;
+  background: var(--color-surface);
+  pointer-events: auto;
+  touch-action: none;
+}
+.duet-resize:hover,
+.duet-resize-handles.is-active .duet-resize {
+  background: var(--color-accent);
+}
+.duet-resize.is-x {
+  top: 50%;
+  right: -6px;
+  translate: 0 -50%;
+  cursor: ew-resize;
+}
+.duet-resize.is-y {
+  bottom: -6px;
+  left: 50%;
+  translate: -50% 0;
+  cursor: ns-resize;
+}
+.duet-resize.is-xy {
+  right: -6px;
+  bottom: -6px;
+  cursor: nwse-resize;
+}
+
+/* Typing a size: a small card at the pointer. */
+.duet-size-box {
+  position: fixed;
+  z-index: 2147483002;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 210px;
+  padding: 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 12px 32px -12px color-mix(in srgb, #000 45%, transparent);
+  pointer-events: auto;
+  font-size: 12px;
+}
+.duet-size-box label {
+  display: grid;
+  gap: 4px;
+}
+.duet-size-box label span {
+  color: var(--color-steel);
+  font-size: 11px;
+}
+.duet-size-box input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 6px;
+  background: var(--color-canvas);
+  color: inherit;
+  font: inherit;
+  caret-color: var(--color-accent);
+}
+.duet-size-box input:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+.duet-size-box small {
+  grid-column: 1 / -1;
+  color: var(--color-steel);
+  font-size: 11px;
+  line-height: 1.4;
+}
