@@ -5,8 +5,8 @@
 // Editing, hovering a widget outlines it and clicking selects it; Shift +
 // click selects several, which can be wrapped together, moved into another
 // widget or deleted (MultiBar). Ctrl (Cmd) is for moving, never selecting:
-// Ctrl+drag moves a widget before, after or into another (a Positioned's,
-// into place), and a Ctrl+click selects nothing. A selected widget's handles
+// Ctrl+drag, pressed anywhere, moves the selected widget before, after or
+// into another (a Positioned's, into place), and a Ctrl+click selects nothing. A selected widget's handles
 // resize it. Alt+click selects the selected widget's parent. Right-clicking opens Studio's context menu: on the
 // selected widget or inside it, the selected widget's; on another widget,
 // that one's, selected first. Ctrl+right-click, its properties; a property
@@ -1002,7 +1002,7 @@ export function App({ host }: { host: HTMLElement }) {
         const box = root && callLocations(root).find(({ node }) => node.name === "SizedBox" && node.from === r.mark.from)?.node;
         if (!box) throw new Error("The SizedBox around it couldn't be found: try again.");
         const sized = setArguments(wrapped.source, box, wanted.map(([key, value]) => [key, String(value)]));
-        apply(r.mark.documentId, sized);
+        apply(r.mark.documentId, sized, childOf(r.mark.documentId, sized));
         setNotice(`Sized in a new SizedBox (${wanted.map(([key, value]) => `${key} ${value}`).join(", ")}): it takes no width or height of its own.`);
         return true;
       }
@@ -1017,7 +1017,9 @@ export function App({ host }: { host: HTMLElement }) {
       }
       if (skipped.length) setNotice(`Not resized all the way: ${skipped.join("; ")}. Change that in its properties.`);
       if (!entries.length) return false;
-      apply(r.mark.documentId, setArguments(source, r.sizer.mark, entries));
+      const edit = setArguments(source, r.sizer.mark, entries);
+      // Resized by the box around it: it stays selected, not the box.
+      apply(r.mark.documentId, edit, r.sizer.kind === "parent" ? childOf(r.mark.documentId, edit) : undefined);
       return true;
     } catch (problem) {
       fail(problem, "It couldn't be resized.");
@@ -1108,6 +1110,18 @@ export function App({ host }: { host: HTMLElement }) {
     return { entries, problems };
   }
 
+  /**
+   * After an edit to the box around a widget (a Positioned moved, a SizedBox
+   * or Positioned resized, or a SizedBox put around it), the widget inside
+   * it: what was selected, and stays selected, rather than the box.
+   */
+  function childOf(documentId: string, edit: SourceEdit): Mark[] | undefined {
+    const root = parseSource(edit.source).root;
+    const box = root && callLocations(root).find(({ node }) => node.from === edit.selection.from)?.node;
+    const child = box?.args.child;
+    return child ? [{ documentId, from: child.from, to: child.to }] : undefined;
+  }
+
   /** A move, written. Whether anything was. */
   function placeNudged(n: Nudging): boolean {
     const { entries, problems } = placementOf(n);
@@ -1116,7 +1130,8 @@ export function App({ host }: { host: HTMLElement }) {
     const source = latest.current?.files.find((f) => f.documentId === n.mark.documentId)?.source;
     if (source === undefined) return false;
     try {
-      apply(n.mark.documentId, setArguments(source, n.mark, entries));
+      const edit = setArguments(source, n.mark, entries);
+      apply(n.mark.documentId, edit, childOf(n.mark.documentId, edit));
       return true;
     } catch (problem) {
       fail(problem, "It couldn't be moved there.");
@@ -1183,7 +1198,8 @@ export function App({ host }: { host: HTMLElement }) {
     const ours = (event: Event) => event.composedPath().includes(host);
     const active = () => editing && !pausedNow();
     const onMove = (event: MouseEvent) => {
-      document.documentElement.toggleAttribute("data-duet-grab", (event.ctrlKey || event.metaKey) && active() && !ours(event));
+      // Ctrl (or Cmd) held with a widget selected: anywhere on the page, a drag would move it.
+      document.documentElement.toggleAttribute("data-duet-grab", (event.ctrlKey || event.metaKey) && active() && !ours(event) && !!primary);
       if (!active() || ours(event)) {
         setHoverMark(undefined);
         return setHover(undefined);
@@ -1195,13 +1211,13 @@ export function App({ host }: { host: HTMLElement }) {
     const onDown = (event: PointerEvent) => {
       pressed.current = undefined;
       if (inTextEdit(event)) return;
-      // Ctrl (Cmd on a Mac) + drag moves a widget, selected or not, without
-      // selecting it: a plain press only ever selects (Shift, several), so
-      // selecting never moves anything by accident, and moving never selects.
+      // Ctrl (Cmd on a Mac) + drag moves what's selected (the last selected,
+      // of several), wherever the press is: a plain press only ever selects
+      // (Shift, several), so selecting never moves anything by accident, and
+      // moving never changes what's selected.
       if (!active() || ours(event) || card || event.button !== 0 || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
-      const element = markedElementAt(event.target);
-      const mark = element && markOf(element);
-      if (mark && confirmed(mark)) pressed.current = { mark, x: event.clientX, y: event.clientY };
+      if (!primary) return setNotice("Select a widget first, then Ctrl+drag to move it.");
+      if (confirmed(primary)) pressed.current = { mark: primary, x: event.clientX, y: event.clientY };
     };
     const onPointerMove = (event: PointerEvent) => {
       const start = pressed.current;
@@ -1210,7 +1226,7 @@ export function App({ host }: { host: HTMLElement }) {
       if (!current && !nudging.current && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
       event.preventDefault();
       if (!current && !nudging.current) {
-        // A drag has started (of the widget pressed, which Ctrl doesn't select).
+        // A drag has started: of the selected widget, wherever it was pressed.
         document.documentElement.setAttribute("data-duet-grabbing", "");
         const positioned = positionedFor(start.mark);
         if (positioned) nudging.current = startNudge(positioned.mark, positioned.element, start.x, start.y);
@@ -1308,7 +1324,7 @@ export function App({ host }: { host: HTMLElement }) {
     };
     // Ctrl (or Cmd) held, or let go: the page shows whether a drag would move what's under the pointer.
     const onModifier = (event: KeyboardEvent) => {
-      if (event.key === "Control" || event.key === "Meta") document.documentElement.toggleAttribute("data-duet-grab", event.type === "keydown" && active());
+      if (event.key === "Control" || event.key === "Meta") document.documentElement.toggleAttribute("data-duet-grab", event.type === "keydown" && active() && !!primary);
     };
     const offModifier = () => document.documentElement.removeAttribute("data-duet-grab");
     const onKey = (event: KeyboardEvent) => {
@@ -1451,7 +1467,7 @@ export function App({ host }: { host: HTMLElement }) {
         ` [data-duet-text-editing] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; outline: none; caret-color: ${accent}; }` +
         ` [data-duet-text-editing]::selection, [data-duet-text-editing] *::selection { background: color-mix(in srgb, ${accent} 35%, transparent); color: inherit; }` +
         // Ctrl (or Cmd) held: what's under the pointer can be dragged; dragging, it's held; resizing, the handle's way.
-        " html[data-duet-grab]:not([data-duet-grabbing]) [data-duet], html[data-duet-grab]:not([data-duet-grabbing]) [data-duet] * { cursor: grab !important; }" +
+        " html[data-duet-grab]:not([data-duet-grabbing]), html[data-duet-grab]:not([data-duet-grabbing]) * { cursor: grab !important; }" +
         " html[data-duet-grabbing], html[data-duet-grabbing] * { cursor: grabbing !important; }" +
         ' html[data-duet-resizing="x"], html[data-duet-resizing="x"] * { cursor: ew-resize !important; }' +
         ' html[data-duet-resizing="y"], html[data-duet-resizing="y"] * { cursor: ns-resize !important; }' +
