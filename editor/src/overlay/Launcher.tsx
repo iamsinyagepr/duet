@@ -152,7 +152,7 @@ export function Launcher({
             </div>
           )}
           <p className="duet-launcher-hint">
-            Shift+click selects several · double-click a text to edit it · Ctrl+Z / Ctrl+Shift+Z: undo / redo · Alt+click: its parent · right-click: its menu (Ctrl: its properties) · drag a selected widget to move it
+            Shift+click selects several · Ctrl+drag moves a widget · drag a handle to resize, double-click it to type the size · double-click a text or label to edit it · Ctrl+Z / Ctrl+Shift+Z: undo / redo · Alt+click: its parent · right-click: its menu (Ctrl: its properties)
           </p>
         </div>
       )}

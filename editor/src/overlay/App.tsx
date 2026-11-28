@@ -2,17 +2,19 @@
 // button with Upskale's mark (Launcher): editing on or off, the page's tree,
 // the theme, and data lists to add.
 //
-// Editing, hovering a widget outlines it and clicking selects it; Shift
-// (or Ctrl) + click selects several, which can be wrapped together, moved
-// into another widget or deleted (MultiBar). A selected widget can be
-// dragged before, after or into another. Alt+click selects the selected
-// widget's parent. Right-clicking opens Studio's context menu: on the
+// Editing, hovering a widget outlines it and clicking selects it; Shift +
+// click selects several, which can be wrapped together, moved into another
+// widget or deleted (MultiBar). Ctrl (Cmd) is for moving, never selecting:
+// Ctrl+drag moves a widget before, after or into another (a Positioned's,
+// into place), and a Ctrl+click selects nothing. A selected widget's handles
+// resize it. Alt+click selects the selected widget's parent. Right-clicking opens Studio's context menu: on the
 // selected widget or inside it, the selected widget's; on another widget,
 // that one's, selected first. Ctrl+right-click, its properties; a property
 // opens on its own card (PropertyCard), saved with Done. The tree's rows
 // have the same menu, for widgets the pointer can't reach (an empty Box or
-// Column). Double-clicking a Text edits its words in place; while editing,
-// the page's text can't be selected.
+// Column). Double-clicking a Text or a label edits its words in place, any
+// other widget opens its size to type; while editing, the page's text can't
+// be selected.
 //
 // Every edit rewrites a .duet file through duet dev, which rebuilds, and the
 // page updates in place.
@@ -1193,9 +1195,9 @@ export function App({ host }: { host: HTMLElement }) {
     const onDown = (event: PointerEvent) => {
       pressed.current = undefined;
       if (inTextEdit(event)) return;
-      // Ctrl (Cmd on a Mac) + drag moves a widget, selected or not: a plain
-      // press only ever selects, so selecting never moves anything by accident.
-      // Ctrl + a click that doesn't move still adds to the selection.
+      // Ctrl (Cmd on a Mac) + drag moves a widget, selected or not, without
+      // selecting it: a plain press only ever selects (Shift, several), so
+      // selecting never moves anything by accident, and moving never selects.
       if (!active() || ours(event) || card || event.button !== 0 || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
       const element = markedElementAt(event.target);
       const mark = element && markOf(element);
@@ -1208,8 +1210,7 @@ export function App({ host }: { host: HTMLElement }) {
       if (!current && !nudging.current && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
       event.preventDefault();
       if (!current && !nudging.current) {
-        // A drag has started: it's of this widget, selected now if it wasn't.
-        if (!selection.some((item) => same(item, start.mark))) select(start.mark, false);
+        // A drag has started (of the widget pressed, which Ctrl doesn't select).
         document.documentElement.setAttribute("data-duet-grabbing", "");
         const positioned = positionedFor(start.mark);
         if (positioned) nudging.current = startNudge(positioned.mark, positioned.element, start.x, start.y);
@@ -1282,7 +1283,9 @@ export function App({ host }: { host: HTMLElement }) {
       // Alt+click with nothing selected: the widget the click is in.
       const target = event.altKey ? parentMarked(element) ?? element : element;
       const mark = markOf(target);
-      if (mark) select(mark, event.shiftKey || event.ctrlKey || event.metaKey);
+      // Ctrl (Cmd) is for moving: a Ctrl+click selects nothing. Shift adds to the selection.
+      if (event.ctrlKey || event.metaKey) return;
+      if (mark) select(mark, event.shiftKey);
     };
     const onMenu = (event: MouseEvent) => {
       // In the text being edited: the browser's own menu (paste, spelling).
