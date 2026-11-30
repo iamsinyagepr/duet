@@ -1,0 +1,25 @@
+Component(
+  dsl: 1,
+  id: "studio/responsive-layout",
+  name: "Responsive layout",
+  kind: Kind.section,
+  description: "Adjust content and grid columns to the available preview width.",
+  variants: [Variant(id: "default", label: "Default", build:
+    Column(gap: Space.md, padding: Space.md, children: [
+      Text(child: isMobile() ? "Mobile layout" : isTablet() ? "Tablet layout" : "Desktop layout", role: TextRole.heading),
+      If(condition: isMobile(), then: Text(child: "Use a compact menu on small screens.")),
+      If(condition: isTablet(), then: Text(child: "Show a little more detail on a tablet.")),
+      If(condition: isDesktop(), then: Text(child: "There is room for a sidebar on desktop.")),
+      Grid(cols: isMobile() ? 1 : isTablet() ? 2 : 4, gap: Space.sm, children: [
+        Box(background: Color.surface, padding: Space.md, child: Text(child: "Bookings")),
+        Box(background: Color.surface, padding: Space.md, child: Text(child: "Products")),
+        Box(background: Color.surface, padding: Space.md, child: Text(child: "Customers")),
+        Box(background: Color.surface, padding: Space.md, child: Text(child: "Reports")),
+      ]),
+      // Responsive uses the same widths: base for mobile, md for tablet, lg for desktop.
+      Grid(cols: Responsive(base: 1, md: 2, lg: 4), gap: Space.sm, children: [
+        Text(child: "Overview"), Text(child: "Activity"), Text(child: "Messages"), Text(child: "Settings"),
+      ]),
+    ])
+  )],
+)

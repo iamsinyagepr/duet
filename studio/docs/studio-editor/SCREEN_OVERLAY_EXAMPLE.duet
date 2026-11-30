@@ -1,0 +1,28 @@
+// Scaffold defines the screen size; the surrounding Stack has no preview padding.
+Component(
+  dsl: 1, id: "studio/screen-overlays", name: "Screen overlays", kind: Kind.section,
+  description: "Place overlays above the app bar, body and bottom navigation.",
+  states: [StringState(name: "action", default: "No action yet")],
+  variants: [Variant(id: "default", label: "Default", build:
+    Stack(children: [
+      Scaffold(
+        appBar: Box(height: 64, background: Color.surface, child:
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(child: "App bar"), Button(label: "Header action", onTap: SetState(state: "action", value: "Header action")),
+          ])),
+        body: ScrollView(label: "Page content", child: Column(gap: Space.md, padding: Space.md, children: [
+          Text(child: state.action),
+          ForEach(items: options.products, as: "item", child: Box(height: 240, child: Text(child: item.name))),
+        ])),
+        bottomNavigationBar: Box(height: 64, background: Color.surface, child:
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(child: "Navigation"), Button(label: "Footer action", onTap: SetState(state: "action", value: "Footer action")),
+          ])),
+      ),
+      Positioned(top: 8, right: 8, width: 120, height: 40,
+        child: Button(label: "Header overlay", fullWidth: true, onTap: SetState(state: "action", value: "Header overlay tapped"))),
+      Positioned(bottom: 8, right: 8, width: 120, height: 40,
+        child: Button(label: "Footer overlay", fullWidth: true, onTap: SetState(state: "action", value: "Footer overlay tapped"))),
+    ])
+  )], options: [DataOption(name: "products", type: Product, list: true, required: true)],
+)

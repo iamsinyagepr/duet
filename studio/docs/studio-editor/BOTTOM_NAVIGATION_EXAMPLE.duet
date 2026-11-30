@@ -1,0 +1,40 @@
+// Replace the Menu page source in a Storefront app project with this example.
+Component(
+  dsl: 1, id: "custom/menu-page", name: "Menu page", kind: Kind.section,
+  description: "Scrollable menu with navigation pinned to the bottom of the device.",
+  variants: [Variant(id: "default", label: "Default", build:
+    Scaffold(
+      appBar: Box(padding: Space.md, background: Color.surface,
+        child: Text(child: store.name, role: TextRole.heading, size: FontSize.xl)),
+      body: ScrollView(label: "Menu products", child:
+        Column(gap: Space.sm, padding: Space.md, children: [
+          Text(child: "What are you craving?", role: TextRole.heading),
+          Text(child: "Fresh favourites, made for you.", color: Color.textMuted),
+        ])),
+      bottomNavigationBar: Box(background: Color.surface, padding: Space.sm,
+        child: Row(children: [
+          Expanded(child: Box(padding: Space.sm, ariaLabel: "Menu", onTap: Navigate(to: Route.menu),
+            child: Column(align: Align.center, gap: Space.xs, children: [
+              Icon(name: Icons.menu, color: isCurrentRoute(Route.menu) ? Color.primary : Color.textMuted),
+              Text(child: "Menu", size: FontSize.xs, color: isCurrentRoute(Route.menu) ? Color.primary : Color.textMuted),
+            ]))),
+          Expanded(child: Box(padding: Space.sm, ariaLabel: "Orders", onTap: Navigate(to: Route.orders),
+            child: Column(align: Align.center, gap: Space.xs, children: [
+              Icon(name: Icons.orders),
+              Text(child: "Orders", size: FontSize.xs),
+            ]))),
+          Expanded(child: Box(padding: Space.sm, ariaLabel: "Cart", onTap: Navigate(to: Route.cart),
+            child: Column(align: Align.center, gap: Space.xs, children: [
+              Icon(name: Icons.cart),
+              Text(child: "Cart", size: FontSize.xs),
+            ]))),
+          Expanded(child: Box(padding: Space.sm, ariaLabel: "Account", onTap: Navigate(to: Route.account),
+            child: Column(align: Align.center, gap: Space.xs, children: [
+              Icon(name: Icons.user),
+              Text(child: "Account", size: FontSize.xs),
+            ]))),
+        ])
+      ),
+    )
+  )], data: [Data(name: "store", from: Client.store(), fetch: "client", type: Store)],
+)

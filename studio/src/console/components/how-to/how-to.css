@@ -1,0 +1,106 @@
+/* The how-to guides (HowToButton, TourPlayer): over everything, blocking nothing. */
+
+.how-to { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
+
+/* The window dims around the control; the control stays clear (and clickable). */
+.how-to-spotlight {
+  position: fixed; border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 9999px color-mix(in srgb, var(--color-canvas-deep) 58%, transparent);
+  transition: left .45s cubic-bezier(.45, .05, .2, 1), top .45s cubic-bezier(.45, .05, .2, 1),
+    width .45s cubic-bezier(.45, .05, .2, 1), height .45s cubic-bezier(.45, .05, .2, 1);
+}
+.how-to-dim { position: fixed; inset: 0; background: color-mix(in srgb, var(--color-canvas-deep) 40%, transparent); }
+
+.how-to-cursor {
+  position: fixed; width: 0; height: 0;
+  transition: left .95s cubic-bezier(.45, .05, .2, 1), top .95s cubic-bezier(.45, .05, .2, 1);
+}
+.how-to-cursor svg {
+  position: absolute; left: -5px; top: -3px; fill: var(--color-on-ink); stroke: var(--color-ink); stroke-width: 1.4;
+  stroke-linejoin: round; filter: drop-shadow(0 2px 5px rgb(0 0 0 / .45));
+}
+.how-to-pulse {
+  position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%;
+  border: 2px solid var(--color-accent); animation: how-to-pulse 1.6s ease-out infinite;
+}
+@keyframes how-to-pulse { 0% { transform: scale(.35); opacity: 1; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
+
+.how-to-card {
+  position: fixed; width: 320px; max-width: calc(100vw - 32px); pointer-events: auto;
+  padding: 16px; border-radius: 14px; border: 1px solid var(--color-hairline);
+  background: var(--color-surface); color: var(--color-ink);
+  box-shadow: 0 18px 48px rgb(0 0 0 / .32);
+  transition: left .45s ease, top .45s ease;
+}
+.how-to-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.how-to-card-head > span { font-family: var(--font-mono); font-size: .6875rem; letter-spacing: .06em; color: var(--color-steel); }
+.how-to-close {
+  width: 28px; height: 28px; border-radius: 8px; border: 0; background: none; color: var(--color-steel);
+  font-size: 1.25rem; line-height: 1; cursor: pointer;
+}
+.how-to-close:hover { background: var(--color-canvas); color: var(--color-ink); }
+.how-to-card h2 { margin-top: 8px; font-size: 1rem; font-weight: 600; }
+.how-to-card p { margin-top: 4px; font-size: .8125rem; line-height: 1.6; color: var(--color-steel); }
+.how-to-card p.how-to-missing { color: var(--color-ink); }
+.how-to-progress { display: flex; gap: 4px; margin-top: 14px; }
+.how-to-progress span { height: 3px; flex: 1; border-radius: 2px; background: var(--color-hairline); }
+.how-to-progress span.is-done { background: color-mix(in srgb, var(--color-accent) 45%, var(--color-hairline)); }
+.how-to-progress span.is-current { background: var(--color-accent); }
+.how-to-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; }
+.how-to-actions button { border-radius: 999px; padding: 7px 14px; font-size: .8125rem; font-weight: 500; cursor: pointer; }
+.how-to-quiet { border: 1px solid var(--color-hairline); background: none; color: var(--color-ink); }
+.how-to-quiet:disabled { opacity: .4; cursor: default; }
+.how-to-primary { border: 0; background: var(--color-ink); color: var(--color-on-ink); }
+.how-to-primary:disabled { opacity: .5; cursor: default; }
+.how-to :focus-visible, .how-to-menu :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* The title bar's search (AppSearch). */
+.app-search {
+  display: flex; align-items: center; gap: 6px; width: clamp(200px, 28vw, 340px); height: 28px;
+  padding: 0 6px 0 9px; border-radius: 8px; border: 1px solid var(--color-hairline);
+  background: var(--color-canvas); color: var(--color-steel); cursor: text;
+}
+.app-search:focus-within { border-color: var(--color-steel); color: var(--color-ink); }
+.app-search > svg { flex-shrink: 0; width: 16px; height: 16px; }
+.app-search input {
+  flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--color-ink); font-size: .8125rem;
+}
+.app-search input::-webkit-search-cancel-button { display: none; }
+.app-search kbd {
+  flex-shrink: 0; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--color-hairline);
+  font-family: var(--font-mono); font-size: .625rem; color: var(--color-steel);
+}
+.app-search:focus-within kbd { display: none; }
+.app-search-row { display: flex; align-items: center; gap: 8px; }
+.app-search-row > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--color-steel); }
+.how-to-menu button.is-active { background: var(--color-canvas); }
+.how-to-menu button > span:not(.app-search-row) { padding-left: 24px; }
+
+.how-to-search {
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--color-hairline);
+  background: var(--color-canvas); color: var(--color-ink); font-size: .8125rem; outline: none;
+}
+.how-to-search:focus { border-color: var(--color-steel); }
+.how-to-menu-list { max-height: min(60vh, 520px); overflow-y: auto; margin-top: 6px; }
+.how-to-menu h3 {
+  padding: 10px 10px 4px; font-family: var(--font-mono); font-size: .625rem; font-weight: 500;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--color-steel);
+}
+.how-to-empty { padding: 12px 10px; font-size: .8125rem; color: var(--color-steel); }
+.how-to-menu {
+  position: fixed; z-index: 2147483000; width: 320px; padding: 6px; border-radius: 12px;
+  border: 1px solid var(--color-hairline); background: var(--color-surface); color: var(--color-ink);
+  box-shadow: 0 14px 36px rgb(0 0 0 / .28);
+}
+.how-to-menu button {
+  display: grid; gap: 2px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px;
+  background: none; color: inherit; text-align: left; cursor: pointer;
+}
+.how-to-menu button:hover { background: var(--color-canvas); }
+.how-to-menu strong { font-size: .8125rem; font-weight: 600; }
+.how-to-menu span { font-size: .75rem; color: var(--color-steel); }
+
+@media (prefers-reduced-motion: reduce) {
+  .how-to-spotlight, .how-to-cursor, .how-to-card { transition: none; }
+  .how-to-pulse { animation: none; opacity: .8; }
+}

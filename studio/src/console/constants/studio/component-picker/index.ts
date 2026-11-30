@@ -1,0 +1,60 @@
+import type { IconType } from "react-icons";
+import { MdTextFields, MdSmartButton, MdImage, MdStarOutline, MdCropSquare, MdViewAgenda, MdViewColumn, MdLayers, MdSpaceBar, MdHorizontalRule, MdInput, MdCallSplit } from "react-icons/md";
+
+/** The widgets most pages are made of: one click from the top of the picker. */
+export const BASIC_WIDGETS: [string, IconType][] = [
+  ["Text", MdTextFields],
+  ["Button", MdSmartButton],
+  ["Image", MdImage],
+  ["Icon", MdStarOutline],
+  ["Box", MdCropSquare],
+  ["Column", MdViewAgenda],
+  ["Row", MdViewColumn],
+  ["Stack", MdLayers],
+  ["Spacer", MdSpaceBar],
+  ["Divider", MdHorizontalRule],
+  ["TextField", MdInput],
+  ["If", MdCallSplit],
+];
+
+/**
+ * The code editor's "Add" submenu: the layout basics, inserted straight away.
+ * Everything else (more widgets, this project's components, templates) is
+ * behind "From Library…", the full picker.
+ */
+export const CODE_MENU_BASICS = [
+  "Text",
+  "Button",
+  "Image",
+  "Icon",
+  "Box",
+  "Column",
+  "Row",
+  "Stack",
+  "Positioned",
+  "Expanded",
+  "Spacer",
+  "Divider",
+] as const;
+
+/**
+ * The Add submenu's Logic: a condition and a loop, each a working start
+ * that shows on the page at once. For each repeats over three sample
+ * values until it's given a list the page reads (products, stores…).
+ */
+export const CODE_MENU_LOGIC = [
+  {
+    name: "If",
+    label: "If",
+    hint: "show when…",
+    title: "Shows what's inside only while a condition holds, else optionally something else.",
+    snippet: 'If(condition: true, then: Text(child: "Shown when the condition holds"))',
+  },
+  {
+    name: "ForEach",
+    label: "For each",
+    hint: "repeat for a list",
+    title: "Repeats a widget for each item of a list, with an empty state when there's none.",
+    snippet: 'ForEach(items: ["First", "Second", "Third"], as: "item", child: Text(child: item), empty: Text(child: "Nothing here yet"))',
+  },
+] as const;

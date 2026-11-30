@@ -1,0 +1,29 @@
+// Positioned must be a direct Stack child. Put conditional content inside it.
+Component(
+  dsl: 1,
+  id: "studio/dropdown-overlay",
+  name: "Dropdown overlay",
+  kind: Kind.section,
+  description: "A page-level menu button controls a dropdown above the page.",
+  states: [BoolState(name: "menuOpen", default: false)],
+  variants: [Variant(id: "default", label: "Default", build:
+    Stack(children: [
+      Scaffold(
+        appBar: Box(height: 64, background: Color.surface, child:
+          Button(label: "Menu", onTap: Toggle(state: "menuOpen"))
+        ),
+        body: Text(child: "Page content"),
+      ),
+      Positioned(top: 64, right: 8, width: 220,
+        child: If(condition: state.menuOpen, then:
+          Box(background: Color.surface, padding: Space.md, child:
+            Column(gap: Space.md, children: [
+              Text(child: "Your menu options"),
+              Button(label: "Close menu", onTap: SetState(state: "menuOpen", value: false)),
+            ])
+          )
+        )
+      ),
+    ])
+  )],
+)

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/studio-icon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="%color-canvas:dark%" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="%color-canvas-site:light%" media="(prefers-color-scheme: light)" />
+    <title>Duet Studio</title>
+    <meta name="description" content="Duet Studio: build websites and Flutter apps visually from Duet source, in folders you own." />
+    <!--
+      The theme before the first paint, inline so a dark room never sees a
+      white flash. The key matches src/lib/theme.ts.
+    -->
+    <script>
+      try {
+        var choice = localStorage.getItem('upskale.theme');
+        document.documentElement.dataset.theme =
+          choice === 'light' || choice === 'dark' ? choice : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } catch (e) {}
+      // A detached window (its preview, its output panel) opens straight on its content, see-through.
+      if (/\/studio-(preview|panel)\//.test(location.pathname)) document.documentElement.classList.add('bare-window');
+      var fonts = document.createElement('link');
+      fonts.rel = 'stylesheet';
+      fonts.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';
+      document.head.appendChild(fonts);
+    </script>
+    <style>
+      html { background: %color-canvas-site:light%; color-scheme: light; }
+      html[data-theme='dark'] { background: %color-canvas:dark%; color-scheme: dark; }
+      html.bare-window, html.bare-window body { background: transparent; }
+      html, body { overscroll-behavior: none; }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

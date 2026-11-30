@@ -1,0 +1,109 @@
+/*
+ * Loading (console/components/skeleton): one animation everywhere something
+ * hasn't arrived, in place of the skeletons that used to stand in for it.
+ *
+ * Drawn like a Lottie: three balls in the public site's yellow
+ * (--color-offset) bounce in a wave — squashing as they land, stretching as
+ * they leave, rising slower than they fall — over shadows that shrink and
+ * fade as they go up. Pure CSS, so nothing to load before the loader. Still
+ * for reduced motion: three balls at rest.
+ */
+
+.loader {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 46px;
+}
+
+.loader-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 14px;
+  height: 46px;
+}
+
+.loader-ball {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-offset);
+  /* A touch of the ink it's always paired with, so it holds on a white page. */
+  box-shadow:
+    inset 0 -2.5px 0 color-mix(in srgb, var(--color-on-offset) 16%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--color-on-offset) 10%, transparent);
+  transform-origin: 50% 100%;
+  animation: loader-bounce 1.1s infinite;
+  animation-delay: calc(var(--i, 0) * 0.14s);
+}
+
+.loader-shadow {
+  width: 14px;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  animation: loader-shadow 1.1s infinite;
+  animation-delay: calc(var(--i, 0) * 0.14s);
+}
+
+.loader.is-small { height: 30px; gap: 6px; }
+.loader.is-small .loader-slot { width: 9px; height: 30px; }
+.loader.is-small .loader-ball { width: 9px; height: 9px; }
+.loader.is-small .loader-shadow { width: 9px; height: 3px; margin-top: 3px; }
+
+/* Each leg its own easing: off the ground fast and slowing to the top, then
+   gathering speed on the way down — the arc a thrown thing takes. */
+@keyframes loader-bounce {
+  0% {
+    transform: translateY(0) scale(1.22, 0.74);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  10% {
+    transform: translateY(-4px) scale(0.86, 1.16);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  48% {
+    transform: translateY(-26px) scale(1, 1);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+  }
+  86% {
+    transform: translateY(-2px) scale(0.9, 1.12);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translateY(0) scale(1.22, 0.74);
+  }
+}
+
+.loader.is-small .loader-ball { animation-name: loader-bounce-small; }
+@keyframes loader-bounce-small {
+  0% { transform: translateY(0) scale(1.22, 0.74); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  10% { transform: translateY(-3px) scale(0.86, 1.16); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  48% { transform: translateY(-16px) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  86% { transform: translateY(-1px) scale(0.9, 1.12); animation-timing-function: ease-out; }
+  100% { transform: translateY(0) scale(1.22, 0.74); }
+}
+
+@keyframes loader-shadow {
+  0%, 100% { transform: scaleX(1.15); opacity: 1; }
+  48% { transform: scaleX(0.45); opacity: 0.35; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+}
+
+/* Where a whole area is waiting: the loader in its middle, with room. */
+.loading-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  padding: 2rem 0;
+}
+.loading-area.is-small { min-height: 0; padding: 0.75rem 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-ball,
+  .loader-shadow { animation: none; }
+}
