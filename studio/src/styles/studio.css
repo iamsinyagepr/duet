@@ -722,7 +722,8 @@
 }
 
 .studio-field input,
-.studio-field textarea {
+.studio-field textarea,
+.studio-input {
     width: 100%;
     padding: 11px 13px;
     font-weight: 400;

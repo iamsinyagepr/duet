@@ -13,6 +13,7 @@ import { Route as StudioRouteImport } from './routes/_studio'
 import { Route as StudioIndexRouteImport } from './routes/_studio.index'
 import { Route as StudioDocsRouteImport } from './routes/_studio.docs'
 import { Route as StudioNewRouteImport } from './routes/_studio.new'
+import { Route as StudioSettingsRouteImport } from './routes/_studio.settings'
 import { Route as StudioPanelProjectIdRouteImport } from './routes/studio-panel.$projectId'
 import { Route as StudioPreviewProjectIdRouteImport } from './routes/studio-preview.$projectId'
 import { Route as StudioProjectsProjectIdRouteImport } from './routes/_studio.projects.$projectId'
@@ -36,6 +37,11 @@ const StudioNewRoute = StudioNewRouteImport.update({
   path: '/new',
   getParentRoute: () => StudioRoute,
 } as any)
+const StudioSettingsRoute = StudioSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => StudioRoute,
+} as any)
 const StudioPanelProjectIdRoute = StudioPanelProjectIdRouteImport.update({
   id: '/studio-panel/$projectId',
   path: '/studio-panel/$projectId',
@@ -56,6 +62,7 @@ export interface FileRoutesByFullPath {
   '/': typeof StudioIndexRoute
   '/docs': typeof StudioDocsRoute
   '/new': typeof StudioNewRoute
+  '/settings': typeof StudioSettingsRoute
   '/studio-panel/$projectId': typeof StudioPanelProjectIdRoute
   '/studio-preview/$projectId': typeof StudioPreviewProjectIdRoute
   '/projects/$projectId': typeof StudioProjectsProjectIdRoute
@@ -63,6 +70,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/docs': typeof StudioDocsRoute
   '/new': typeof StudioNewRoute
+  '/settings': typeof StudioSettingsRoute
   '/studio-panel/$projectId': typeof StudioPanelProjectIdRoute
   '/studio-preview/$projectId': typeof StudioPreviewProjectIdRoute
   '/': typeof StudioIndexRoute
@@ -73,6 +81,7 @@ export interface FileRoutesById {
   '/_studio': typeof StudioRouteWithChildren
   '/_studio/docs': typeof StudioDocsRoute
   '/_studio/new': typeof StudioNewRoute
+  '/_studio/settings': typeof StudioSettingsRoute
   '/studio-panel/$projectId': typeof StudioPanelProjectIdRoute
   '/studio-preview/$projectId': typeof StudioPreviewProjectIdRoute
   '/_studio/': typeof StudioIndexRoute
@@ -84,6 +93,7 @@ export interface FileRouteTypes {
     | '/'
     | '/docs'
     | '/new'
+    | '/settings'
     | '/studio-panel/$projectId'
     | '/studio-preview/$projectId'
     | '/projects/$projectId'
@@ -91,6 +101,7 @@ export interface FileRouteTypes {
   to:
     | '/docs'
     | '/new'
+    | '/settings'
     | '/studio-panel/$projectId'
     | '/studio-preview/$projectId'
     | '/'
@@ -100,6 +111,7 @@ export interface FileRouteTypes {
     | '/_studio'
     | '/_studio/docs'
     | '/_studio/new'
+    | '/_studio/settings'
     | '/studio-panel/$projectId'
     | '/studio-preview/$projectId'
     | '/_studio/'
@@ -142,6 +154,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioNewRouteImport
       parentRoute: typeof StudioRoute
     }
+    '/_studio/settings': {
+      id: '/_studio/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof StudioSettingsRouteImport
+      parentRoute: typeof StudioRoute
+    }
     '/studio-panel/$projectId': {
       id: '/studio-panel/$projectId'
       path: '/studio-panel/$projectId'
@@ -169,6 +188,7 @@ declare module '@tanstack/react-router' {
 interface StudioRouteChildren {
   StudioDocsRoute: typeof StudioDocsRoute
   StudioNewRoute: typeof StudioNewRoute
+  StudioSettingsRoute: typeof StudioSettingsRoute
   StudioIndexRoute: typeof StudioIndexRoute
   StudioProjectsProjectIdRoute: typeof StudioProjectsProjectIdRoute
 }
@@ -176,6 +196,7 @@ interface StudioRouteChildren {
 const StudioRouteChildren: StudioRouteChildren = {
   StudioDocsRoute: StudioDocsRoute,
   StudioNewRoute: StudioNewRoute,
+  StudioSettingsRoute: StudioSettingsRoute,
   StudioIndexRoute: StudioIndexRoute,
   StudioProjectsProjectIdRoute: StudioProjectsProjectIdRoute,
 }

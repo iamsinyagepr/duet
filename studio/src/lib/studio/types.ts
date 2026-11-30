@@ -2,6 +2,7 @@ import type { DuetMessages } from "./duetMessages";
 import type { PageDataImport, PageSearchParam, PageSeo } from "./pageData";
 import type { StudioConfig } from "./projectConfig";
 import type { PageTransition } from "./pageTransitions";
+import type { GitHubLink } from "./github";
 export const MAX_SOURCE_BYTES = 65_536;
 export const STUDIO_SCHEMA_VERSION = 1;
 export type ProjectType = "component" | "template";
@@ -117,6 +118,12 @@ export interface StudioProject extends StudioAppFiles {
    * Absent: kept only in Studio's own store on this device.
    */
   folder?: { id: string; name: string };
+  /**
+   * Where the project is pushed on GitHub from a browser (github.ts), with
+   * the person's own token: its repository, branch and folder there, and
+   * what each file was when it last synced.
+   */
+  github?: GitHubLink;
 }
 export interface StudioSnapshot {
   schemaVersion: 1;

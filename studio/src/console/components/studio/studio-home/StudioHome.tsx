@@ -3,7 +3,8 @@ import { usePageMenu } from "../../../functions/page-menu/index";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { HubSkeleton } from "../../../../components/studio/StudioSkeletons";
 import { useState, useMemo } from "react";
-import { MdOutlineFileUpload, MdAdd, MdArrowForward, MdSearch, MdOutlineEdit, MdOutlineContentCopy, MdOutlineFileDownload, MdDeleteOutline, MdOutlineFolderOpen, MdOutlineDriveFolderUpload, MdOutlineFolder } from "react-icons/md";
+import { MdOutlineFileUpload, MdAdd, MdArrowForward, MdSearch, MdOutlineEdit, MdOutlineContentCopy, MdOutlineFileDownload, MdDeleteOutline, MdOutlineFolderOpen, MdOutlineDriveFolderUpload, MdOutlineFolder, MdOutlineSettings, MdOutlineCommit } from "react-icons/md";
+import { SourceControlDialog } from "../source-control/SourceControlDialog";
 import { getExample } from "../../../../lib/studio/exampleSources";
 import { PROJECT_FILE_EXTENSION, projectFileName, projectFileOf } from "../../../../lib/studio/projectFile";
 import type { StudioProject } from "../../../../lib/studio/types";
@@ -37,6 +38,8 @@ export function StudioHome() {
     type: "rename" | "delete";
     project: StudioProject;
   } | null>(null);
+  /** The project whose source control is open. */
+  const [source, setSource] = useState<StudioProject | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -117,6 +120,9 @@ export function StudioHome() {
           <Link to="/new" className="studio-primary">
             <MdAdd />
             New project
+          </Link>
+          <Link to="/settings" className="studio-icon-button" aria-label="Settings" title="Settings">
+            <MdOutlineSettings />
           </Link>
         </div>
       </div>
@@ -317,6 +323,17 @@ export function StudioHome() {
                         <MdOutlineDriveFolderUpload />
                       </button>
                     )}
+                    {project.language !== "dart" && (
+                      <button
+                        type="button"
+                        className="studio-icon-button"
+                        aria-label={`Source control for ${project.name}`}
+                        title={platform().git && project.folder ? "Commit, push and pull with your git" : "Commit and push to your GitHub"}
+                        onClick={() => setSource(project)}
+                      >
+                        <MdOutlineCommit />
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="studio-icon-button"
@@ -369,6 +386,12 @@ export function StudioHome() {
             ? "Try another search or project type."
             : "Start from a template, or open a Duet project's folder. Everything stays on your computer."}
         </StudioEmpty>
+      )}
+      {source && (
+        <SourceControlDialog
+          project={studio.projects.find((p) => p.id === source.id) ?? source}
+          onClose={() => setSource(null)}
+        />
       )}
       {action && (
         <StudioDialog
