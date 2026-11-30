@@ -14,7 +14,7 @@ const JSON_LEXER =
 const LUA_LEXER =
   /(--[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_.]*)(?=\s*\()|([A-Za-z_][A-Za-z0-9_]*)(?=\s*=)/g;
 const SHELL_LEXER =
-  /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(--?[A-Za-z][A-Za-z0-9-]*)|\b(npm|npx|duet|go|cd|node|pnpm|yarn)\b|\b(\d+(?:\.\d+)?)\b/g;
+  /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(?<![\w@/.-])(--?[A-Za-z][A-Za-z0-9-]*)|(?<![\w@/.-])(npm|npx|duet|go|cd|node|pnpm|yarn)\b|\b(\d+(?:\.\d+)?)\b/g;
 
 function string(text: string, key: number): ReactNode {
   // ${…} inside a string: the expression highlighted, the rest a string.

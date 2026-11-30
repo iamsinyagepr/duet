@@ -4,6 +4,7 @@ import { Home } from "./routes/Home";
 import { Reference } from "./routes/Reference";
 import { Templates } from "./routes/Templates";
 import { HOME, pageFor, type Page } from "./pages";
+import { url } from "./base";
 
 const NOT_FOUND: Page = { path: "/404", title: "Not found | Duet", description: "There's no page at this address." };
 
@@ -31,7 +32,7 @@ export function App({ path }: { path: string }) {
         <h1>Not found</h1>
         <p className="intro">There's no page at this address.</p>
         <p>
-          <a href="/docs">Go to the docs</a>
+          <a href={url("/docs")}>Go to the docs</a>
         </p>
       </div>
     );

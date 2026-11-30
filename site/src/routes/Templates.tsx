@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import catalog from "../../../cmd/duet/templates/catalog.json";
 import { Icon } from "../components/Icon";
+import { url } from "../base";
 
 type Template = {
   id: string;
@@ -102,9 +103,9 @@ export function Templates() {
             <iframe
               ref={frame}
               className="template-preview-frame"
-              src={`/studio-preview/index.html?template=${encodeURIComponent(frameTemplate || selected.id)}`}
+              src={url(`/studio-preview/index.html?template=${encodeURIComponent(frameTemplate || selected.id)}`)}
               onLoad={() => showInFrame(frame.current, selected.id)}
-              title={`Interactive Studio preview: ${selected.title}`}
+              title={`Interactive live preview: ${selected.title}`}
               loading="eager"
             />
             <aside className="template-info" aria-label={`About ${selected.title}`}>
@@ -157,7 +158,7 @@ export function Templates() {
         ) : (
           <section className="template-detail template-empty-detail" aria-live="polite">
             <h2>No templates found</h2>
-            <p>Try a different search to see the Studio preview.</p>
+            <p>Try a different search to see the live preview.</p>
           </section>
         )}
       </div>

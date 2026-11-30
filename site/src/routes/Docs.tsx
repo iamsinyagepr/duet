@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Code } from "../components/Code";
 import { GITHUB } from "../pages";
+import { url } from "../base";
 
 function Intro() {
   return (
@@ -33,7 +34,7 @@ Build(
           <strong>Apps</strong> in Flutter, for Android, iOS and the desktop, from the same pages.
         </li>
         <li>
-          <strong>Storefronts</strong> on an Upskale business's API, through the <a href="/docs/providers">Upskale provider</a>.
+          <strong>Storefronts</strong> on an Upskale business's API, through the <a href={url("/docs/providers")}>Upskale provider</a>.
         </li>
       </ul>
       <h2>What it isn't</h2>
@@ -51,7 +52,7 @@ my-app/
   components/Header.duet  a component of the project's own
   shell.duet              what every page is drawn inside (optional)`}</Code>
       <p>
-        Next: <a href="/docs/getting-started">install the CLI and start one</a>.
+        Next: <a href={url("/docs/getting-started")}>install the CLI and start one</a>.
       </p>
     </>
   );
@@ -665,7 +666,7 @@ If(condition: state.open, then: Text(child: "Open"), else: Text(child: "Closed")
         <code>padStart</code>…), numbers (<code>formatNumber</code>, <code>percent</code>, <code>round</code>…), lists (
         <code>map</code>, <code>filter</code>, <code>sort</code>, <code>sum</code>, <code>groupBy</code>, <code>unique</code>…) and
         dates (<code>now</code>, <code>today</code>, <code>formatDate</code>, <code>addDays</code>, <code>daysBetween</code>,{" "}
-        <code>timeAgo</code>). Dates are ISO text. The <a href="/docs/reference">reference</a> has each, with an example.
+        <code>timeAgo</code>). Dates are ISO text. The <a href={url("/docs/reference")}>reference</a> has each, with an example.
       </p>
       <Code>{`
 Text(child: formatDate(order.created_at, "EEE d MMM, HH:mm"))
@@ -675,7 +676,7 @@ ForEach(items: sort(products, "price_cents", true), as: "product", child: Text(c
       <p>
         What a tap does is an action: <code>Navigate(to:)</code>, <code>SetState(state:, value:)</code>, <code>Toggle(state:)</code>,{" "}
         <code>ShowMessage(message:)</code>, <code>ScrollTo(id:)</code>, <code>SubmitForm(form:)</code> and more. Run several with{" "}
-        <code>Actions(actions: [...])</code>. The <a href="/docs/reference">reference</a> lists them all.
+        <code>Actions(actions: [...])</code>. The <a href={url("/docs/reference")}>reference</a> lists them all.
       </p>
       <p>
         Beyond the page: <code>OpenUrl(url:)</code> (a web page, <code>mailto:</code>, <code>tel:</code>),{" "}
@@ -734,7 +735,7 @@ function Cli() {
         </tbody>
       </table>
       <p>
-        Browse the <a href="/templates">storefront template gallery</a>. For example,{" "}
+        Browse the <a href={url("/templates")}>storefront template gallery</a>. For example,{" "}
         <code>duet new my-bakery --template maison-crumb</code> creates the Maison Crumb project. Storefront
         templates start on sample data; set <code>providers.upskale.api</code> in <code>duet.json</code> to connect a
         business.

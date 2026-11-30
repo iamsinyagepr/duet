@@ -10,7 +10,7 @@ export interface DocPage extends Page {
   group: string;
 }
 
-export const SITE = "https://duet.upskalelabs.dev";
+export const SITE = "https://iamsinyagepr.github.io/duet";
 export const GITHUB = "https://github.com/iamsinyagepr/duet";
 
 export const HOME: Page = {

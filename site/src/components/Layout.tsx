@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { QuickSearch } from "./QuickSearch";
 import { Icon } from "./Icon";
 import { DOCS, GITHUB, type Page } from "../pages";
+import { url } from "../base";
 
 function Mark() {
   return (
@@ -50,9 +51,14 @@ function ThemeToggle() {
     }
   };
   return (
-    <button type="button" onClick={choose} aria-label={`Theme: ${theme}. Switch to ${next[theme]}`} title={`Theme: ${theme}`}>
+    <button
+      type="button"
+      className="nav-icon"
+      onClick={choose}
+      aria-label={`Theme: ${theme}. Switch to ${next[theme]}`}
+      title={`Theme: ${theme === "system" ? "auto" : theme}`}
+    >
       <Icon name={theme === "dark" ? "moon" : theme === "light" ? "sun" : "monitor"} />
-      {theme === "dark" ? "Dark" : theme === "light" ? "Light" : "Auto"}
     </button>
   );
 }
@@ -259,24 +265,23 @@ export function Layout({ page, children }: { page: Page; children: ReactNode }) 
       </a>
       <header className="top">
         <div className="wrap">
-          <a className="brand" href="/" aria-label="Duet home">
+          <a className="brand" href={url("/")} aria-label="Duet home">
             <Mark />
             Duet
           </a>
           <nav className="nav" aria-label="Site">
             <QuickSearch />
-            <a href="/templates" aria-current={page.path === "/templates" ? "page" : undefined}>
+            <a href={url("/templates")} aria-current={page.path === "/templates" ? "page" : undefined}>
               Templates
             </a>
-            <a href="/docs" aria-current={inDocs ? "page" : undefined}>
+            <a href={url("/docs")} aria-current={inDocs ? "page" : undefined}>
               Docs
             </a>
-            <a className="wide" href="/docs/reference" aria-current={page.path === "/docs/reference" ? "page" : undefined}>
+            <a className="wide" href={url("/docs/reference")} aria-current={page.path === "/docs/reference" ? "page" : undefined}>
               Reference
             </a>
-            <a className="github-link" href={GITHUB}>
+            <a className="nav-icon" href={GITHUB} aria-label="Duet on GitHub" title="GitHub">
               <Icon name="github" />
-              GitHub
             </a>
             <ThemeToggle />
           </nav>
@@ -287,15 +292,15 @@ export function Layout({ page, children }: { page: Page; children: ReactNode }) 
         <div className="wrap">
           <span>Duet is open source, under the MIT license. Made by Upskale Labs.</span>
           <nav aria-label="Footer">
-            <a href="/docs">Docs</a>
-            <a href="/templates">Templates</a>
-            <a href="/docs/cli">CLI</a>
-            <a href="/docs/editors">VS Code</a>
+            <a href={url("/docs")}>Docs</a>
+            <a href={url("/templates")}>Templates</a>
+            <a href={url("/docs/cli")}>CLI</a>
+            <a href={url("/docs/editors")}>VS Code</a>
             <a href={GITHUB}>
               <Icon name="github" />
               GitHub
             </a>
-            <a href="https://upskalelabs.dev/products/studio">Upskale Studio</a>
+            <a href="https://github.com/iamsinyagepr/foreman">Foreman</a>
           </nav>
         </div>
       </footer>
@@ -318,7 +323,7 @@ export function DocsShell({ page, children }: { page: Page; children: ReactNode 
             <ul>
               {DOCS.filter((d) => d.group === group).map((d) => (
                 <li key={d.path}>
-                  <a href={d.path} aria-current={d.path === page.path ? "page" : undefined}>
+                  <a href={url(d.path)} aria-current={d.path === page.path ? "page" : undefined}>
                     {d.nav}
                   </a>
                 </li>
@@ -332,13 +337,13 @@ export function DocsShell({ page, children }: { page: Page; children: ReactNode 
         {children}
         <nav className="pager" aria-label="Previous and next">
           {prev && (
-            <a href={prev.path}>
+            <a href={url(prev.path)}>
               <small>Previous</small>
               {prev.nav}
             </a>
           )}
           {next && (
-            <a className="next" href={next.path}>
+            <a className="next" href={url(next.path)}>
               <small>Next</small>
               {next.nav}
             </a>

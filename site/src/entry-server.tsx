@@ -3,7 +3,8 @@ import { renderToString } from "react-dom/server";
 import { App } from "./App";
 import { PAGES, SITE, type Page } from "./pages";
 
-export { PAGES };
+export { PAGES, SITE };
+export { BASE } from "./base";
 
 export function render(path: string): string {
   return renderToString(
@@ -16,7 +17,7 @@ export function render(path: string): string {
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 export function headTags(page: Page): string {
-  const url = SITE + (page.path === "/" ? "" : page.path);
+  const url = SITE + page.path;
   return [
     `<title>${escape(page.title)}</title>`,
     `<meta name="description" content="${escape(page.description)}" />`,

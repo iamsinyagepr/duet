@@ -2,7 +2,7 @@
 // (the same pages for Node, dist-ssr/), writes every page as real HTML:
 //
 //   /                 → dist/index.html
-//   /docs/cli         → dist/docs/cli.html    (Vercel's cleanUrls serves it at /docs/cli)
+//   /docs/cli         → dist/docs/cli.html    (GitHub Pages serves it at /duet/docs/cli)
 //
 // plus 404.html, sitemap.xml and robots.txt. Then it checks what it wrote
 // and fails the build on a page without exactly one <h1>, or a link to a
@@ -13,8 +13,7 @@ import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
 const out = join(root, "dist");
-const { render, PAGES, headTags } = await import(pathToFileURL(join(root, "dist-ssr/entry-server.js")).href);
-const SITE = "https://duet.upskalelabs.dev";
+const { render, PAGES, headTags, SITE, BASE } = await import(pathToFileURL(join(root, "dist-ssr/entry-server.js")).href);
 
 const template = readFileSync(join(out, "index.html"), "utf8");
 if (!template.includes("<!--head-->") || !template.includes("<!--app-->")) throw new Error("index.html lost its placeholders");
@@ -27,8 +26,11 @@ for (const page of PAGES) {
   const body = render(page.path);
   const h1s = body.match(/<h1[\s>]/g)?.length ?? 0;
   if (h1s !== 1) problems.push(`${page.path}: ${h1s} <h1>s`);
-  for (const [, href] of body.matchAll(/href="(\/[^"#?]*)/g))
-    if (!known.has(href.replace(/\/$/, "") || "/") && !/\.\w+$/.test(href)) problems.push(`${page.path}: a link to ${href}, which isn't a page`);
+  for (const [, href] of body.matchAll(/href="(\/[^"#?]*)/g)) {
+    // Every link on the site is under BASE (src/base.ts's url()); one that isn't would 404 on GitHub Pages.
+    if (!href.startsWith(BASE + "/")) problems.push(`${page.path}: a link to ${href}, outside ${BASE}/`);
+    else if (!known.has(href.slice(BASE.length).replace(/\/$/, "") || "/") && !/\.\w+$/.test(href)) problems.push(`${page.path}: a link to ${href}, which isn't a page`);
+  }
   const file = join(out, fileFor(page.path));
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html(headTags(page), body));

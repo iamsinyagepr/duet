@@ -1,12 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "./App";
+import { pagePath } from "./base";
 import "./site.css";
 
 const root = document.getElementById("root")!;
 const app = (
   <StrictMode>
-    <App path={location.pathname} />
+    <App path={pagePath(location.pathname)} />
   </StrictMode>
 );
 // A prerendered page is hydrated; the dev server's empty one is drawn.

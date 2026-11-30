@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { createPortal } from "react-dom";
 import { DOCS } from "../pages";
 import registry from "../../../registry/registry.json";
+import { url } from "../base";
 
 type SearchKind = "docs" | "reference" | "token";
 type SearchResult = {
@@ -50,7 +51,7 @@ export function QuickSearch() {
           kind: "docs",
           label: page.nav,
           detail: page.description,
-          href: page.path,
+          href: url(page.path),
         }),
       );
     if (!q) return docs;
@@ -66,7 +67,7 @@ export function QuickSearch() {
           detail: entry.parameters.length
             ? entry.parameters.map(([name, type]) => `${name}: ${type}`).join(" · ")
             : entry.group ?? "No parameters",
-          href: `/docs/reference#${slug(entry.name)}`,
+          href: url(`/docs/reference#${slug(entry.name)}`),
         }),
       );
     const tokens = tokenFamilies
@@ -84,7 +85,7 @@ export function QuickSearch() {
           kind: "token",
           label: token.terms,
           detail: "Token family",
-          href: "/docs/reference#tokens",
+          href: url("/docs/reference#tokens"),
         }),
       );
     return [...docs, ...reference, ...tokens];
