@@ -19,7 +19,7 @@
           choice === 'light' || choice === 'dark' ? choice : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       } catch (e) {}
       // A detached window (its preview, its output panel) opens straight on its content, see-through.
-      if (/\/studio-(preview|panel)\//.test(location.pathname)) document.documentElement.classList.add('bare-window');
+      if (/\/studio-(preview|panel)\//.test(location.pathname + location.hash)) document.documentElement.classList.add('bare-window');
       var fonts = document.createElement('link');
       fonts.rel = 'stylesheet';
       fonts.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';

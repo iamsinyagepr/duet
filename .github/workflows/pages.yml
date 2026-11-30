@@ -1,12 +1,15 @@
 name: Site
 
-# Builds site/ (prerendered, under /duet/: see site/src/base.ts) and publishes
-# it to GitHub Pages at https://iamsinyagepr.github.io/duet/.
+# Builds site/ (prerendered, under /duet/: see site/src/base.ts) and Duet
+# Studio's web app (studio/, at /duet/studio/app/, its routes in the address's
+# hash since Pages has no single-page fallback) and publishes them to GitHub
+# Pages at https://iamsinyagepr.github.io/duet/.
 on:
   push:
     branches: [main]
     paths:
       - site/**
+      - studio/**
       - registry/registry.json
       - cmd/duet/templates/catalog.json
       - .github/workflows/pages.yml
@@ -37,6 +40,16 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Duet Studio, the web app
+        working-directory: studio
+        env:
+          DUET_STUDIO_BASE: /duet/studio/app/
+          VITE_HASH_ROUTING: "1"
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../site/dist/studio/app
+          cp -r dist/. ../site/dist/studio/app/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

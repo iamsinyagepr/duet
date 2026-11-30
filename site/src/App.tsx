@@ -2,6 +2,7 @@ import { DocsShell, Layout } from "./components/Layout";
 import { DOC_PAGES } from "./routes/Docs";
 import { Home } from "./routes/Home";
 import { Reference } from "./routes/Reference";
+import { Studio } from "./routes/Studio";
 import { Templates } from "./routes/Templates";
 import { HOME, pageFor, type Page } from "./pages";
 import { url } from "./base";
@@ -13,6 +14,7 @@ export function App({ path }: { path: string }) {
   let body;
   if (page === HOME) body = <Home />;
   else if (page.path === "/templates") body = <Templates />;
+  else if (page.path === "/studio") body = <Studio />;
   else if (page.path === "/docs/reference")
     body = (
       <DocsShell page={page}>

@@ -1,5 +1,6 @@
 import type { KeyValue, Platform } from "./types";
 import { webFolders } from "./webFolders";
+import { appUrl } from "../lib/appUrl";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -63,7 +64,7 @@ export function createWebPlatform(store: Store | undefined = browserStorage()): 
         open.focus();
         return;
       }
-      const popup = window.open(path, key, `popup,width=${Math.round(width)},height=${Math.round(height)}`);
+      const popup = window.open(appUrl(path), key, `popup,width=${Math.round(width)},height=${Math.round(height)}`);
       if (!popup) throw new Error("The browser blocked the new window. Allow pop-ups for this site and try again.");
       popups.set(key, popup);
     },

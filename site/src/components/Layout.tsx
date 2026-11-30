@@ -271,6 +271,9 @@ export function Layout({ page, children }: { page: Page; children: ReactNode }) 
           </a>
           <nav className="nav" aria-label="Site">
             <QuickSearch />
+            <a href={url("/studio")} aria-current={page.path === "/studio" ? "page" : undefined}>
+              Studio
+            </a>
             <a href={url("/templates")} aria-current={page.path === "/templates" ? "page" : undefined}>
               Templates
             </a>
@@ -293,6 +296,7 @@ export function Layout({ page, children }: { page: Page; children: ReactNode }) 
           <span>Duet is open source, under the MIT license. Made by Upskale Labs.</span>
           <nav aria-label="Footer">
             <a href={url("/docs")}>Docs</a>
+            <a href={url("/studio")}>Studio</a>
             <a href={url("/templates")}>Templates</a>
             <a href={url("/docs/cli")}>CLI</a>
             <a href={url("/docs/editors")}>VS Code</a>

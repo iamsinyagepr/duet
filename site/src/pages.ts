@@ -26,6 +26,13 @@ export const TEMPLATE_GALLERY: Page = {
   description: "Explore 25 Duet Studio storefront templates and start a new Duet project from the command line.",
 };
 
+export const STUDIO: Page = {
+  path: "/studio",
+  title: "Duet Studio: build visually, keep your files",
+  description:
+    "Duet Studio is the open-source visual editor for Duet: a live preview, the widget tree and the code side by side. No account; your project is always a folder you own, committed with your own git.",
+};
+
 export const DOCS: DocPage[] = [
   { path: "/docs", nav: "Introduction", group: "Start", title: "Introduction | Duet", description: "What Duet is, what it compiles to, and how a project is laid out." },
   { path: "/docs/getting-started", nav: "Getting started", group: "Start", title: "Getting started | Duet", description: "Install Duet, run a site with duet dev, and use its visual editor for live page editing." },
@@ -43,7 +50,7 @@ export const DOCS: DocPage[] = [
   { path: "/docs/contributing", nav: "Contributing", group: "More", title: "Contributing | Duet", description: "How Duet is built and tested, and how to send a change." },
 ];
 
-export const PAGES: Page[] = [HOME, TEMPLATE_GALLERY, ...DOCS];
+export const PAGES: Page[] = [HOME, STUDIO, TEMPLATE_GALLERY, ...DOCS];
 
 export function pageFor(path: string): Page | undefined {
   const clean = path.replace(/\/+$/, "") || "/";
