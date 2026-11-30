@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/editorReference.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/editorReference.ts). Edit it there, then npm run sync.
 import { lex } from "./parser";
 import { completionCall } from "./completionContext";
 import {

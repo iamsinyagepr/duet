@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/constants/studio/studio-icon/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/constants/studio/studio-icon/index.ts). Edit it there, then npm run sync.
 import type { IconType } from "react-icons";
 import {
   MdShoppingBag, MdMenu, MdClose, MdSearch, MdPerson, MdHome, MdReceipt, MdStar, MdAccessTime, MdAdd, MdRemove, MdChevronLeft,

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/platform/types.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/platform/types.ts). Edit it there, then npm run sync.
 import type { StudioRepository } from "../lib/studio/repository";
 
 /**
@@ -103,6 +103,12 @@ export interface Platform {
    * Absent on the web and in Studio's preview window.
    */
   flutter?: FlutterRunner;
+
+  /** Project folders on this computer: Duet projects as the CLI keeps them (src/lib/studio/projectFolder.ts). */
+  folders: ProjectFolders;
+
+  /** The person's own git, in a project's folder (desktop only: a browser can't run git). */
+  git?: GitTools;
 
   /**
    * Studio's "Edit with Claude" (desktop only: src-tauri/src/claude.rs): one
@@ -262,4 +268,71 @@ export interface ClaudeStreamEvent {
       | { type: string }
     >;
   };
+}
+
+/** A project folder Studio may read and write: a path on the desktop, a folder the browser remembers. */
+export interface FolderRef {
+  /** The desktop's absolute path, or the browser's own id for a remembered folder handle. */
+  id: string;
+  /** The folder's name, to show. */
+  name: string;
+}
+
+/** A file of a project folder: its path inside it ("pages/home.duet") and its text. */
+export interface FolderFile {
+  path: string;
+  content: string;
+}
+
+export interface ProjectFolders {
+  /** Whether folders can be opened here at all (a browser without folder access can't: Chrome and Edge can). */
+  available: boolean;
+  /** Asks the person for a folder. null: they didn't choose one. */
+  pick(): Promise<FolderRef | null>;
+  /** The folder's project files (duet.json, its sources and messages): nothing else is read. */
+  read(folder: FolderRef): Promise<FolderFile[]>;
+  /** Writes these files and removes those paths (Studio's own sources only), creating folders as needed. */
+  write(folder: FolderRef, write: FolderFile[], remove: string[]): Promise<void>;
+  /**
+   * A browser forgets its access to a remembered folder when the page
+   * reloads: asking again (it must follow a click) brings it back. true when
+   * it's granted. The desktop always has access.
+   */
+  grant(folder: FolderRef): Promise<boolean>;
+  /** Whether access is there now, without asking. */
+  granted(folder: FolderRef): Promise<boolean>;
+}
+
+/** One file's state in git, as `git status --porcelain` says it. */
+export interface GitChange {
+  path: string;
+  /** "M" modified, "A" added, "D" deleted, "R" renamed, "?" not tracked yet. */
+  status: "M" | "A" | "D" | "R" | "?";
+}
+
+export interface GitStatus {
+  /** Whether the folder is in a git repository. */
+  repo: boolean;
+  branch: string | null;
+  /** The remote it pushes to (origin's address), or null. */
+  remote: string | null;
+  /** Commits not pushed yet, and commits on the remote not pulled yet (null: no upstream). */
+  ahead: number | null;
+  behind: number | null;
+  changes: GitChange[];
+}
+
+/** The person's own git, run in a project folder. Authentication is git's own (credential helper, SSH keys). */
+export interface GitTools {
+  /** Whether git is installed. */
+  available(): Promise<boolean>;
+  status(folder: string): Promise<GitStatus>;
+  /** A file's change, as `git diff` shows it (an untracked file: its whole text). */
+  diff(folder: string, path: string): Promise<string>;
+  init(folder: string): Promise<void>;
+  setRemote(folder: string, url: string): Promise<void>;
+  /** Commits these paths (all changes when empty) with this message. */
+  commit(folder: string, message: string, paths: string[]): Promise<string>;
+  push(folder: string): Promise<string>;
+  pull(folder: string): Promise<string>;
 }

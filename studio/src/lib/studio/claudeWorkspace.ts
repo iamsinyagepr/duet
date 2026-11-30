@@ -338,7 +338,7 @@ function referenceLines(items: ReferenceEntry[]): string {
  * tools (studioLookup.ts).
  */
 /** The config a session's Dart project has, so it analyzes: no instance (a build writes the real one). */
-const DART_SESSION_CONFIG = `// Written by Upskale Studio on every build and run: the instance this app
+const DART_SESSION_CONFIG = `// Written by Duet Studio on every build and run: the instance this app
 // talks to. Every other file is yours; this one is rewritten each time.
 const String upskaleApiUrl = "";
 const String? upskaleStoreId = null;
@@ -347,9 +347,9 @@ const String? upskaleStoreId = null;
 /** CLAUDE.md for a Dart project (dartMode.ts): its Flutter files, built as they are. */
 function dartContext(project: StudioProject): string {
   const files = Object.keys(project.dartProject ?? {}).sort().map((path) => `- \`${path}\``).join("\n");
-  return `# ${project.name}: an Upskale Studio Dart project
+  return `# ${project.name}: an Duet Studio Dart project
 
-You are editing "${project.name}"${project.description ? `: ${project.description}` : ""}, a Flutter app. It was an Upskale Studio
+You are editing "${project.name}"${project.description ? `: ${project.description}` : ""}, a Flutter app. It was an Duet Studio
 (Duet) project, converted for good to the Flutter code it compiled to: this folder is that code, and the person's
 own now. Studio has it open: every file you save comes back to it as an unsaved change, and the person decides what
 to keep. Builds and runs on a device take these files exactly as they are.
@@ -386,9 +386,9 @@ export function claudeContext(project: StudioProject): string {
   // It's the session's whole system prompt (claude.rs, isolate_studio), so it
   // says how to work as well as what the project is; and it goes with every
   // step, so the reference stays behind lookup (studioLookup.ts), named here.
-  return `# ${project.name}: an Upskale Studio project
+  return `# ${project.name}: an Duet Studio project
 
-You are Upskale Studio's assistant, editing one Studio ${app ? "app" : "component"} project, "${project.name}"${project.description ? `: ${project.description}` : ""}.
+You are Duet Studio's assistant, editing one Studio ${app ? "app" : "component"} project, "${project.name}"${project.description ? `: ${project.description}` : ""}.
 This folder is the whole project, and the only thing you work on. Studio's editor has it open: every file you save
 appears in its live preview as an unsaved change, and the person decides what to keep. Make the change in the fewest
 steps, then say what you changed in a sentence or two. No preamble, no plan unless asked.
@@ -507,7 +507,7 @@ export const QUICK_ESCALATE = "This needs the full editor.";
  * text or an argument changed on the open page, by the outline it's sent,
  * with Studio's tools only. A few thousand tokens a step instead of ten.
  */
-export const QUICK_PROMPT = `You make small edits to an Upskale Studio page, written in Duet, Studio's language, with Studio's tools only.
+export const QUICK_PROMPT = `You make small edits to an Duet Studio page, written in Duet, Studio's language, with Studio's tools only.
 
 The message has a <studio-focus> note (the open file and the cursor's line) and a <studio-outline> of that file: a line per widget, \`#id Lline Name(its own arguments)\`. Find the widget the person means there, then change it in one call:
 - \`set\`: change, add or remove a widget's own arguments, each as Duet text: \`"New text"\`, \`FontWeight.bold\`, \`Space.lg\`, \`Color.primary\`; null removes one. A Text's words are its \`child\`.

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/propDrilling.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/propDrilling.ts). Edit it there, then npm run sync.
 import { linkDynamic, writeDynamic } from "./dynamicProps";
 import { parseSource, type CallExpr, type Expr } from "./parser";
 import {

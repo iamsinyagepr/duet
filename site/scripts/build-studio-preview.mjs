@@ -4,12 +4,12 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const siteRoot = resolve(import.meta.dirname, "..");
-const appRoot = resolve(siteRoot, "..", "..", "upskaleapp");
+const appRoot = resolve(siteRoot, "..", "studio");
 const sourceRoot = resolve(siteRoot, "scripts", "studio-preview");
 const outputRoot = resolve(siteRoot, "public", "studio-preview");
 
-if (!existsSync(resolve(appRoot, "src", "console", "components", "studio", "template-preview", "TemplatePreview.tsx"))) {
-  throw new Error(`Studio source is missing at ${appRoot}; place upskaleapp beside duet to rebuild the preview bundle.`);
+if (!existsSync(resolve(appRoot, "src", "lib", "studio", "parser.ts"))) {
+  throw new Error(`Studio source is missing at ${appRoot}; run npm install in studio/ to rebuild the preview bundle.`);
 }
 
 const appRequire = createRequire(resolve(appRoot, "package.json"));

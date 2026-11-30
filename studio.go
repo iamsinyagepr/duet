@@ -1,4 +1,4 @@
-// Package duet compiles an Upskale Studio project to a Flutter project.
+// Package duet compiles an Duet Studio project to a Flutter project.
 //
 // It is a port of upskaleapp's in-browser compiler (dartCompiler.ts,
 // dartFormat.ts, flutterProject.ts and the parts of the language service

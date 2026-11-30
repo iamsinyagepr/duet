@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/functions/studio/claude-core/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/functions/studio/claude-core/index.ts). Edit it there, then npm run sync.
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { chatReducer, MAX_ITEMS, type ChatState, type UsageLimits } from "../../../../lib/studio/claudeChat";
 import { DEFAULT_MODEL, knownModel } from "../../../../lib/studio/claudeModels";

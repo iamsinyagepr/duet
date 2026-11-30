@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/studio-chrome/StorageNotice.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/studio-chrome/StorageNotice.tsx). Edit it there, then npm run sync.
 import { useStudio } from "../../../functions/studio/studio-context/index";
 
 export function StorageNotice() {

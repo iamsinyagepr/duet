@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/value-cards/ValueCards.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/value-cards/ValueCards.tsx). Edit it there, then npm run sync.
 import { portalRoot, portalWindow, bothWindows, insideOf } from "../../../../../host/portal";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";

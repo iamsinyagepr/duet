@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/repository.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/repository.ts). Edit it there, then npm run sync.
 import type { StorageMode, StudioSnapshot } from "./types";
 export interface StudioRepository {
   readonly mode: StorageMode;

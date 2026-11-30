@@ -82,6 +82,12 @@ const claude: ClaudeSessions = {
   consolePrepare: () => Promise.reject(new Error("There's no console here.")),
   onToolCall: none,
   toolResult: () => Promise.resolve(),
+  // Studio's live tools and "Prompt at" through foreman are the desktop app's:
+  // here the prompt goes to the project's agent in the Upskale terminal.
+  onStudioToolCall: none,
+  studioToolResult: () => Promise.resolve(),
+  foremanStatus: () => Promise.resolve(null),
+  foremanSend: () => Promise.reject(new Error("foreman is reached from Duet Studio's desktop app.")),
 };
 
 /** What Studio's editors ask of the platform: Claude, and opening a link. */

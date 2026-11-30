@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/functions/studio/config-dialog/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/functions/studio/config-dialog/index.ts). Edit it there, then npm run sync.
 import { colorVariables, validHexColor } from "../../../../lib/studio/projectConfig";
 
 export function colorDefaults(theme: "light" | "dark") {

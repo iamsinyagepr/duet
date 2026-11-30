@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/constants/studio/config-dialog/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/constants/studio/config-dialog/index.ts). Edit it there, then npm run sync.
 import type { IconType } from "react-icons";
 import { MdBadge, MdEmojiSymbols, MdInfoOutline, MdMap, MdPalette, MdStraighten } from "react-icons/md";
 import type { ConfigTab } from "../../../../components/studio/ConfigDialog";

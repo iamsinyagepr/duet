@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/pageTransitions.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/pageTransitions.ts). Edit it there, then npm run sync.
 /**
  * How a page is entered: Config's default for the whole app, or a page's
  * own. The preview (PreviewPane) and the generated app's routes

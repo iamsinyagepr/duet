@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/functions/studio/value-menu/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/functions/studio/value-menu/index.ts). Edit it there, then npm run sync.
 import { createElement } from "react";
 import { api } from "../../../../api/client";
 import type { MenuItem } from "../../../../components/studio/StudioContextMenu";

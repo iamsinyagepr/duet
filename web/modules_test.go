@@ -13,7 +13,7 @@ import (
 )
 
 // modules.json is made from the runtime's sources as they are: after any
-// change to them, run upskaleapp's `node scripts/export-web-runtime.mjs`.
+// change to them, run `node scripts/export-web-runtime.mjs` in studio/.
 func TestRuntimeModulesAreFresh(t *testing.T) {
 	idx := runtimeModules()
 	if len(idx.Sources) == 0 {
@@ -26,7 +26,7 @@ func TestRuntimeModulesAreFresh(t *testing.T) {
 		}
 		sum := sha256.Sum256([]byte(strings.ReplaceAll(string(raw), "\r\n", "\n")))
 		if hex.EncodeToString(sum[:]) != want {
-			t.Errorf("%s changed since modules.json was made: run upskaleapp's node scripts/export-web-runtime.mjs", path)
+			t.Errorf("%s changed since modules.json was made: run node scripts/export-web-runtime.mjs in studio/", path)
 		}
 	}
 }

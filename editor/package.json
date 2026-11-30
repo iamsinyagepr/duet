@@ -2,7 +2,7 @@
   "name": "@upskale/duet-editor",
   "private": true,
   "version": "0.0.0",
-  "description": "duet dev's editor: Upskale Studio's context menu and properties panel over the running site, editing the .duet sources.",
+  "description": "duet dev's editor: Duet Studio's context menu and properties panel over the running site, editing the .duet sources.",
   "license": "MIT",
   "scripts": {
     "sync": "node scripts/sync-from-studio.mjs",

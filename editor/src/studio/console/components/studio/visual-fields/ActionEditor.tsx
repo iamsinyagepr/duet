@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/ActionEditor.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/ActionEditor.tsx). Edit it there, then npm run sync.
 import { MdAdd, MdArrowUpward, MdArrowDownward, MdClose } from "react-icons/md";
 import { type ActionNode, ACTION_CHOICES, starterAction, actionParameters } from "../../../../lib/studio/actionModel";
 import { Select } from '../../../../components/Select';

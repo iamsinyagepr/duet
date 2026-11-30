@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/renames.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/renames.ts). Edit it there, then npm run sync.
 // Names Duet has replaced, and the source rewrite that moves a project to
 // the new ones: Studio runs it as a project opens; the duet CLI's duet
 // migrate on a folder (duet: cdsl/renames.go, the same table). The old names

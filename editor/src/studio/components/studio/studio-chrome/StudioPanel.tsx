@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/studio-chrome/StudioPanel.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/studio-chrome/StudioPanel.tsx). Edit it there, then npm run sync.
 import { bothWindows } from "../../../../host/portal";
 import { type ReactNode, useId, useRef, useEffect } from "react";
 

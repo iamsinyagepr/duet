@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/flutterSupport.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/flutterSupport.ts). Edit it there, then npm run sync.
 /**
  * What the exported Flutter app can't draw yet. Everything else in the
  * registry is compiled (dartCompiler.ts) or drawn by the runtime it ships

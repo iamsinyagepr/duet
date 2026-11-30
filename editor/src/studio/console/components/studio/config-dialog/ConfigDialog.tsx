@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/config-dialog/ConfigDialog.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/config-dialog/ConfigDialog.tsx). Edit it there, then npm run sync.
 import { useState } from "react";
 import { Select } from '../../../../components/Select';
 import type { ConfigTab, ProjectDetails } from "../../../../components/studio/ConfigDialog";

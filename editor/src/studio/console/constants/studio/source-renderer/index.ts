@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/constants/studio/source-renderer/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/constants/studio/source-renderer/index.ts). Edit it there, then npm run sync.
 import { getExample } from "../../../../lib/studio/exampleSources";
 import { analyzeSource } from "../../../../lib/studio/languageService";
 

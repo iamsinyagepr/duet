@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/formRuntime.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/formRuntime.ts). Edit it there, then npm run sync.
 /** A FileInput's value: the file, its bytes in base64. */
 export interface FileValue {
   name: string;

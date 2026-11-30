@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/CaseMatch.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/CaseMatch.tsx). Edit it there, then npm run sync.
 import { cdslString } from "../../../../lib/studio/sourceEdits";
 import { Select } from '../../../../components/Select';
 import type { Driver } from "../../../../components/studio/VisualFields";

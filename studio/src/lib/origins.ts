@@ -26,7 +26,7 @@ export const PORTFOLIO_URL = trim(
 );
 
 /**
- * Upskale Studio on the web: its own deploy, the console's code built as
+ * Duet Studio on the web: its own deploy, the console's code built as
  * Studio (src/platform/edition.ts), once VITE_STUDIO_URL names it. Until then,
  * the console, where Studio still lives.
  */

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/functions/studio/cdsl-editor/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/functions/studio/cdsl-editor/index.ts). Edit it there, then npm run sync.
 /** One change covering only what differs between two texts (their shared start and end kept). */
 export function minimalChange(before: string, after: string): { from: number; to: number; insert: string } {
   let start = 0;

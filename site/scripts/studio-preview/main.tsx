@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { PreviewPane } from "../../../../upskaleapp/src/components/studio/PreviewPane";
-import { LivePreviewDataProvider } from "../../../../upskaleapp/src/components/studio/LivePreviewData";
-import { StorefrontPreviewProvider } from "../../../../upskaleapp/src/components/studio/StorefrontPreview";
-import { analyzeComponents, analyzeSource } from "../../../../upskaleapp/src/lib/studio/languageService";
-import { componentReferences } from "../../../../upskaleapp/src/lib/studio/projectComponents";
-import { STORE_TEMPLATES, type StoreTemplate } from "../../../../upskaleapp/src/lib/studio/templates";
-import { defaultPreview, type PreviewSettings } from "../../../../upskaleapp/src/lib/studio/types";
-import "../../../../upskaleapp/src/styles/tokens.css";
-import "../../../../upskaleapp/src/styles/studio.css";
+import { PreviewPane } from "../../../studio/src/components/studio/PreviewPane";
+import { LivePreviewDataProvider } from "../../../studio/src/components/studio/LivePreviewData";
+import { StorefrontPreviewProvider } from "../../../studio/src/components/studio/StorefrontPreview";
+import { analyzeComponents, analyzeSource } from "../../../studio/src/lib/studio/languageService";
+import { componentReferences } from "../../../studio/src/lib/studio/projectComponents";
+import { STORE_TEMPLATES, type StoreTemplate } from "../../../studio/src/lib/studio/templates";
+import { defaultPreview, type PreviewSettings } from "../../../studio/src/lib/studio/types";
+import "../../../studio/src/styles/tokens.css";
+import "../../../studio/src/styles/studio.css";
 import "./preview.css";
 
 const initialSlug = new URLSearchParams(window.location.search).get("template") ?? "";

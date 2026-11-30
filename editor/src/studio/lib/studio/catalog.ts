@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/catalog.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/catalog.ts). Edit it there, then npm run sync.
 import type { StudioExample, StudioPage } from "./types";
 import { STORE_PAGE_PATHS, withStorefrontData } from "./storefrontPageData";
 import { templateWithImports } from "./migrateImports";

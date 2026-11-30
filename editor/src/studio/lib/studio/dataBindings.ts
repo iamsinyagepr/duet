@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/dataBindings.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/dataBindings.ts). Edit it there, then npm run sync.
 import type { ReferenceEntry } from "./registry";
 import { sdkSchemas, sdkAliases } from "./sdkBindingSchema";
 import { literalValue, parseSource, type Expr } from "./parser";

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/sourceMoves.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/sourceMoves.ts). Edit it there, then npm run sync.
 import { analyzeSource } from "./languageService";
 import { formatSource } from "./formatter";
 import {

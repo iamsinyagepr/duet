@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/projectConfig.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/projectConfig.ts). Edit it there, then npm run sync.
 import { ICON_CATALOG } from "./iconCatalog";
 import { validPageTransition, type PageTransition } from "./pageTransitions";
 

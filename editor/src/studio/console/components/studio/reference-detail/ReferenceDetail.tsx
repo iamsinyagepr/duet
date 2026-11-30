@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/reference-detail/ReferenceDetail.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/reference-detail/ReferenceDetail.tsx). Edit it there, then npm run sync.
 import type { ReferenceEntry } from "../../../../lib/studio/registry";
 
 /**

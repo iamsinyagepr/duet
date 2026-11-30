@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-context-menu/StudioContextMenu.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/studio-context-menu/StudioContextMenu.tsx). Edit it there, then npm run sync.
 import { portalRoot, bothDocuments, insideOf, isElement } from "../../../../../host/portal";
 import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";

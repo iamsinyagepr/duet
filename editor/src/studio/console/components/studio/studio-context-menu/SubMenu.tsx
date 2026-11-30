@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-context-menu/SubMenu.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/studio-context-menu/SubMenu.tsx). Edit it there, then npm run sync.
 import { portalWindow } from "../../../../../host/portal";
 import { useState, useRef, useLayoutEffect } from "react";
 import type { MenuItem } from "../../../../components/studio/StudioContextMenu";

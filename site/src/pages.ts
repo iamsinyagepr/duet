@@ -23,7 +23,7 @@ export const HOME: Page = {
 export const TEMPLATE_GALLERY: Page = {
   path: "/templates",
   title: "Starter templates | Duet",
-  description: "Explore 25 Upskale Studio storefront templates and start a new Duet project from the command line.",
+  description: "Explore 25 Duet Studio storefront templates and start a new Duet project from the command line.",
 };
 
 export const DOCS: DocPage[] = [
@@ -39,7 +39,7 @@ export const DOCS: DocPage[] = [
   { path: "/docs/targets", nav: "Targets", group: "Tools", title: "Targets | Duet", description: "What duet build makes: a React website, or a Flutter app." },
   { path: "/docs/providers", nav: "Providers", group: "Tools", title: "Providers | Duet", description: "Data sources beyond Http(...), and the Upskale provider." },
   { path: "/docs/editors", nav: "Editor support", group: "Tools", title: "Editor support | Duet", description: "The VS Code extension, and any editor that speaks LSP." },
-  { path: "/docs/migrating", nav: "From CDSL", group: "More", title: "Migrating from CDSL | Duet", description: "Duet was CDSL: .cdsl files and Upskale Studio projects, moved over." },
+  { path: "/docs/migrating", nav: "From CDSL", group: "More", title: "Migrating from CDSL | Duet", description: "Duet was CDSL: .cdsl files and Duet Studio projects, moved over." },
   { path: "/docs/contributing", nav: "Contributing", group: "More", title: "Contributing | Duet", description: "How Duet is built and tested, and how to send a change." },
 ];
 

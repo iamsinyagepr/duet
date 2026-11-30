@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/config-dialog/AddToken.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/config-dialog/AddToken.tsx). Edit it there, then npm run sync.
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "../../../../components/ui";
 import { validCustomTokenName, validHexColor, MAX_CUSTOM_TOKENS } from "../../../../lib/studio/projectConfig";

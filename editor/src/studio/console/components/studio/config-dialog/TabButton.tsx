@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/config-dialog/TabButton.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/config-dialog/TabButton.tsx). Edit it there, then npm run sync.
 import { type ReactNode } from "react";
 import type { IconType } from "react-icons";
 

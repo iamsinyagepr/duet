@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/navigateCard.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/navigateCard.ts). Edit it there, then npm run sync.
 // A Navigate's info card section (editorHover.ts): the search params of the
 // page it opens. On its own, so it's testable without the editor.
 import { childrenOf, literalValue, parseSource, type CallExpr, type Expr } from "./parser";

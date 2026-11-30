@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/registry.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/registry.ts). Edit it there, then npm run sync.
 import { declaredResourceType, TENANT_RESOURCES, type TenantResource } from "./pageData";
 import { iconNames } from "./projectConfig";
 /** Duet's widgets, actions, functions and tokens: the checker, completions and the docs share this catalog. */

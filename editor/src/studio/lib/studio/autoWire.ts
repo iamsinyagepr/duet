@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/autoWire.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/autoWire.ts). Edit it there, then npm run sync.
 import { parseSource, type CallExpr, type Expr } from "./parser";
 import { optionDeclaration } from "./propDrilling";
 import { addDeclaration, callLocations, cdslString, insertWidget, type EditContext, type SourceEdit } from "./sourceEdits";

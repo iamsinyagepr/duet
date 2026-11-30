@@ -74,7 +74,7 @@ func DartConfigSource(apiURL, storeID string) string {
 	if storeID != "" {
 		store = js.DartString(storeID)
 	}
-	return "// Written by Upskale Studio on every build and run: the instance this app\n" +
+	return "// Written by Duet Studio on every build and run: the instance this app\n" +
 		"// talks to. Every other file is yours; this one is rewritten each time.\n" +
 		"const String upskaleApiUrl = " + js.DartString(apiURL) + ";\n" +
 		"const String? upskaleStoreId = " + store + ";\n"

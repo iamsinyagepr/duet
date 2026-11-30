@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/migrateImports.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/migrateImports.ts). Edit it there, then npm run sync.
 import { renameSource } from "./renames";
 import { migrateStoreRoutes } from "./storeRoutes";
 import { FORMER_BINDINGS, bindingFields, type FormerBinding } from "./dataBindings";

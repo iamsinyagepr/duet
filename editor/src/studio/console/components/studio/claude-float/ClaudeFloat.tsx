@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/claude-float/ClaudeFloat.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/claude-float/ClaudeFloat.tsx). Edit it there, then npm run sync.
 import { portalWindow, bothWindows } from "../../../../../host/portal";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { MdDragIndicator } from "react-icons/md";

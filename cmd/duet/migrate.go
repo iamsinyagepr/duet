@@ -17,7 +17,7 @@ import (
 
 // runMigrate brings older sources to Duet: a folder's .cdsl files (CDSL) and .flx files (Flux, the
 // name before Duet) renamed to .duet, a Flux project's flux.json to duet.json and its .flux/ folder to
-// .duet/; or a project exported from Upskale Studio (<name>.upskale.json) laid out as a Duet project.
+// .duet/; or a project exported from Duet Studio (<name>.upskale.json) laid out as a Duet project.
 func runMigrate(args []string) error {
 	flags := flag.NewFlagSet("migrate", flag.ExitOnError)
 	out := flags.String("out", "", "for a Studio project file: the folder to write (default: its name)")
@@ -147,7 +147,7 @@ func importStudio(file, out string) error {
 	}
 	var studio studioFile
 	if err := json.Unmarshal(raw, &studio); err != nil || studio.Format != "upskale-studio-project" {
-		return errors.New(file + " isn't a project exported from Upskale Studio")
+		return errors.New(file + " isn't a project exported from Duet Studio (or Upskale Studio, its former name)")
 	}
 	p := studio.Project
 	if p.Language == "dart" {

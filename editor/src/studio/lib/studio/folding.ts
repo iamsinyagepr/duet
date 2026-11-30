@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/folding.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/folding.ts). Edit it there, then npm run sync.
 export interface FoldRange {
   from: number;
   to: number;

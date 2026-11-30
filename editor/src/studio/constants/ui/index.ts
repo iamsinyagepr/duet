@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/constants/ui/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/constants/ui/index.ts). Edit it there, then npm run sync.
 /**
  * The logo's shapes, in images/brand/logo.png's own pixels (measured from it):
  * the U's body, the arrowhead over its right arm, and the shading that folds

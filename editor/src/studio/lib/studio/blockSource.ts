@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/blockSource.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/blockSource.ts). Edit it there, then npm run sync.
 import { CLIENT_RESOURCES, type ClientResource, declaredResourceType, TENANT_RESOURCES, type TenantResource } from "./pageData";
 import { literalValue, OPTION_TYPES, parseSource, STATE_TYPES, type CallExpr, type Expr } from "./parser";
 

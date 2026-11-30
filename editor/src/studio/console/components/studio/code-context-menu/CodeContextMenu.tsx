@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/code-context-menu/CodeContextMenu.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/code-context-menu/CodeContextMenu.tsx). Edit it there, then npm run sync.
 import { useState, useRef, useMemo } from "react";
 import { MdAdd, MdCallSplit, MdSwapHoriz, MdContentCut, MdContentCopy, MdContentPaste, MdSelectAll, MdApps, MdDeleteOutline, MdControlPointDuplicate, MdTune } from "react-icons/md";
 import { insertWired } from "../../../../lib/studio/autoWire";

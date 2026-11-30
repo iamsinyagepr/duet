@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/appFiles.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/appFiles.ts). Edit it there, then npm run sync.
 import { pageDataProblem } from "./pageData";
 import { dartProjectProblem } from "./dartComponents";
 import { validStudioConfig } from "./projectConfig";

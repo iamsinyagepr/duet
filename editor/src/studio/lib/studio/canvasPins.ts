@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/canvasPins.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/canvasPins.ts). Edit it there, then npm run sync.
 /**
  * States and options just added from a menu, per document, so the canvas
  * shows them straight away rather than parking them in its dock (a new

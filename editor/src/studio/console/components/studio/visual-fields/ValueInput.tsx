@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/ValueInput.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/ValueInput.tsx). Edit it there, then npm run sync.
 import { expressionError } from "../../../../lib/studio/sourceEdits";
 import { type PropertyRow, writeValue, tokenChoices } from "../../../../lib/studio/visualModel";
 import { Select } from '../../../../components/Select';

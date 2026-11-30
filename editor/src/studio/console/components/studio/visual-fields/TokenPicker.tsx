@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/TokenPicker.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/TokenPicker.tsx). Edit it there, then npm run sync.
 import { type PropertyRow, tokenChoices, writeValue } from "../../../../lib/studio/visualModel";
 import type { FieldContext } from "../../../../components/studio/VisualFields";
 import { useDraft, tokenColor, tokenSize } from "../../../functions/studio/visual-fields/index";

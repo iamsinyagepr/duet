@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-context-menu/MenuSearch.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/studio-context-menu/MenuSearch.tsx). Edit it there, then npm run sync.
 import { MdSearch } from "react-icons/md";
 import type { MenuItem } from "../../../../components/studio/StudioContextMenu";
 import { flatten } from "../../../functions/studio/studio-context-menu/index";

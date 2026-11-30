@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/ConfigDialog.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/ConfigDialog.tsx). Edit it there, then npm run sync.
 export type ConfigTab = "details" | "app" | "colors" | "sizes" | "icons" | "maps";
 
 export interface ProjectDetails {

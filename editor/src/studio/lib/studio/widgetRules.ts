@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/widgetRules.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/widgetRules.ts). Edit it there, then npm run sync.
 /**
  * Rules for widgets: where each can go and what it needs together, beyond
  * its parameters' types. Each is a check Studio's own checker makes

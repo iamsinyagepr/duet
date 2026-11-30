@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/functions/studio/studio-context/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/functions/studio/studio-context/index.ts). Edit it there, then npm run sync.
 import { useContext } from "react";
 import type { StudioContextValue } from "../../../components/studio/studioContext";
 import { StudioContext } from "../../../constants/studio/studio-context/index";

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/editorHover.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/editorHover.ts). Edit it there, then npm run sync.
 import { hoverTooltip } from "@codemirror/view";
 import type { ReferenceEntry } from "./registry";
 import { referenceAt } from "./editorReference";

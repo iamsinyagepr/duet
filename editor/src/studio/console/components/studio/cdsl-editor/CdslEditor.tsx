@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/cdsl-editor/CdslEditor.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/cdsl-editor/CdslEditor.tsx). Edit it there, then npm run sync.
 import { portalRoot } from "../../../../../host/portal";
 import { foldAll, unfoldAll, foldGutter, foldKeymap, unfoldEffect, foldedRanges } from "@codemirror/language";
 import { referenceAt } from "../../../../lib/studio/editorReference";

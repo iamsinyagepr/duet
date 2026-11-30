@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/storeRoutes.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/storeRoutes.ts). Edit it there, then npm run sync.
 import { OLD_STORE_PAGE_PATHS, STORE_PAGE_PATHS } from "./storefrontPageData";
 import type { StudioPage } from "./types";
 

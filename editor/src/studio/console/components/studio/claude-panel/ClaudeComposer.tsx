@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/claude-panel/ClaudeComposer.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/claude-panel/ClaudeComposer.tsx). Edit it there, then npm run sync.
 import { useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { MdArrowUpward, MdStop, MdExpandMore, MdAttachFile, MdClose, MdInsertDriveFile } from "react-icons/md";
 import type { ClaudeTurnOptions } from "../../../../platform/types";

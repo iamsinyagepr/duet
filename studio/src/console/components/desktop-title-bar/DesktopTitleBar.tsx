@@ -36,7 +36,7 @@ export function DesktopTitleBar({ frame }: { frame: Frame }) {
       <div className="desktop-titlebar-start">
         {os === "mac" && <WindowControls os={os} frame={frame} maximized={maximized} />}
         <img className="desktop-titlebar-icon" src="/favicon.svg" alt="" aria-hidden="true" draggable={false} />
-        <span className="desktop-titlebar-name">{EDITION === "studio" ? "Upskale Studio" : "Upskale Labs"}</span>
+        <span className="desktop-titlebar-name">{EDITION === "studio" ? "Duet Studio" : "Upskale Labs"}</span>
         <span className="desktop-titlebar-divider" aria-hidden="true" />
         <nav id={TITLE_BAR_NAV} aria-label="Main navigation" className="desktop-titlebar-nav" />
       </div>

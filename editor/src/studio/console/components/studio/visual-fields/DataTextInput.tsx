@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/DataTextInput.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/DataTextInput.tsx). Edit it there, then npm run sync.
 import { useState, useEffect, useRef } from "react";
 import { dataWordAt, type DataSuggestion } from "../../../../lib/studio/dataBindings";
 import type { FieldContext } from "../../../../components/studio/VisualFields";

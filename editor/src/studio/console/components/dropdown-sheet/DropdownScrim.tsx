@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/dropdown-sheet/DropdownScrim.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/dropdown-sheet/DropdownScrim.tsx). Edit it there, then npm run sync.
 /**
  * On a phone a dropdown opens as a sheet over the page (the `dropdown-sheet`
  * class on its popup, tokens.css): this is the dimmed page behind it. A tap

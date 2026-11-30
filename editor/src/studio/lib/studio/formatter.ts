@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/formatter.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/formatter.ts). Edit it there, then npm run sync.
 import { childrenOf, lex, parseSource, type CallExpr, type Expr, type Token } from "./parser";
 import { MAX_SOURCE_BYTES, sourceBytes } from "./types";
 

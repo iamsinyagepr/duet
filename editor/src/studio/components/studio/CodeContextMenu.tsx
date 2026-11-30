@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/CodeContextMenu.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/CodeContextMenu.tsx). Edit it there, then npm run sync.
 import { type InsertPlacement } from "../../lib/studio/sourceEdits";
 
 

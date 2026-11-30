@@ -10,7 +10,7 @@ import (
 )
 
 // The website's runtime, as modules (runtime/modules.json, made from
-// runtime/src/studio by upskaleapp's scripts/export-web-runtime.mjs): each
+// runtime/src/studio by studio/scripts/export-web-runtime.mjs): each
 // top-level function, class, constant and type of the runtime is one
 // { id, code, dependencies }, with the imports and studio-* classes it uses,
 // and studio.css is one entry per rule. A site gets only the modules its

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/iconCatalog.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/iconCatalog.ts). Edit it there, then npm run sync.
 /**
  * Every icon a project can use by name (Icons.cart, MaterialIcons.truck…),
  * with the glyph each library draws for it in the generated Flutter app:

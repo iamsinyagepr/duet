@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/editorLanguage.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/editorLanguage.ts). Edit it there, then npm run sync.
 import { sourceFoldRanges, type FoldRange } from "./folding";
 import type { Text } from "@codemirror/state";
 import { bindingCompletions } from "./dataBindings";

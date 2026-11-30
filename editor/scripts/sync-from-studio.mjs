@@ -1,6 +1,6 @@
 // Copies Upskale Studio's editors into src/studio: the context menu and the
 // property fields (one property's card), with every file they import, at
-// the same paths they have in upskaleapp/src (so their imports stay as
+// the same paths they have in studio/src (so their imports stay as
 // they are). Two things stay behind, each replaced by a file of ours:
 //
 //   platform/index.ts   the desktop app's bridge → src/studio/platform/index.ts
@@ -11,7 +11,7 @@
 // Menus that portal to document.body portal to the overlay's root instead,
 // so they live in its shadow DOM with its styles (src/host/portal.ts).
 //
-// usage: node scripts/sync-from-studio.mjs [path/to/upskaleapp]
+// usage: node scripts/sync-from-studio.mjs [path/to/studio]
 //
 // Studio is the source of truth until it imports this package itself
 // (PLAN.md, Phase 7): change these files there, then sync.
@@ -20,7 +20,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, relative, resolve } from "node:path";
 
 const here = resolve(import.meta.dirname, "..");
-const studio = resolve(process.argv[2] ?? join(here, "../../upskaleapp"));
+const studio = resolve(process.argv[2] ?? join(here, "../studio"));
 const src = join(studio, "src");
 const out = join(here, "src/studio");
 if (!existsSync(join(src, "lib/studio/parser.ts"))) throw new Error(`no Upskale Studio at ${studio}`);
@@ -102,7 +102,7 @@ files.sort();
 
 rmSync(out, { recursive: true, force: true });
 const header = (file) =>
-  file.endsWith(".css") ? `/* Synced from Upskale Studio (upskaleapp/src/${file}). Edit it there, then npm run sync. */\n` : `// Synced from Upskale Studio (upskaleapp/src/${file}). Edit it there, then npm run sync.\n`;
+  file.endsWith(".css") ? `/* Synced from Duet Studio (studio/src/${file}). Edit it there, then npm run sync. */\n` : `// Synced from Duet Studio (studio/src/${file}). Edit it there, then npm run sync.\n`;
 
 let portals = 0;
 for (const file of files) {
@@ -157,7 +157,7 @@ copyFileSync(join(src, "styles/tokens.css"), join(out, "styles/tokens.css"));
 writeFileSync(join(here, "src/studio/SYNCED.md"), `# Synced from Upskale Studio
 
 Everything in this folder except \`platform/\` and \`api/\` is copied from
-upskaleapp/src by \`npm run sync\`, at the same paths. Don't edit it here.
+studio/src (Duet Studio) by \`npm run sync\`, at the same paths. Don't edit it here.
 Edit it in Studio, then sync.
 
 ${files.length} files, ${portals} of them portalling into the overlay.

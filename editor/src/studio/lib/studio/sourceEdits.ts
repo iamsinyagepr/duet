@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/sourceEdits.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/sourceEdits.ts). Edit it there, then npm run sync.
 /**
  * Structural edits for the Visual editor: set or remove a property, insert,
  * delete, duplicate or wrap a widget, add a declaration.

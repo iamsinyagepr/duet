@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/studio-chrome/StudioDialog.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/studio-chrome/StudioDialog.tsx). Edit it there, then npm run sync.
 import { portalRoot } from "../../../../host/portal";
 import { type ReactNode, useRef, useId, useEffect } from "react";
 import { createPortal } from "react-dom";

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/DynamicField.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/DynamicField.tsx). Edit it there, then npm run sync.
 import { MdLink, MdClose, MdAdd } from "react-icons/md";
 import { type Dynamic, type Branch, writeDynamic } from "../../../../lib/studio/dynamicProps";
 import { describeCondition } from "../../../../lib/studio/conditions";

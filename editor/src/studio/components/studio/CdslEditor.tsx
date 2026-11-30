@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/CdslEditor.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/CdslEditor.tsx). Edit it there, then npm run sync.
 /** From the code navigator: back to the cursor, fold or unfold everything. */
 export interface CodeCommand {
   kind: "cursor" | "foldAll" | "unfoldAll";

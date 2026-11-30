@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/claudeModels.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/claudeModels.ts). Edit it there, then npm run sync.
 /**
  * The models Claude mode offers, by family and version, each with what it's
  * best for: each id goes to Claude Code as `--model <id>`. "default" leaves

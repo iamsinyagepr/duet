@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/functions/studio/visual-fields/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/functions/studio/visual-fields/index.ts). Edit it there, then npm run sync.
 import { useState, useEffect } from "react";
 import { tokenGroups, sizeDefaults, colorVariables } from "../../../../lib/studio/projectConfig";
 import { cdslString } from "../../../../lib/studio/sourceEdits";

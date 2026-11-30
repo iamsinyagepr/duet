@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/LinkButton.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/LinkButton.tsx). Edit it there, then npm run sync.
 import { useState } from "react";
 import { MdLink } from "react-icons/md";
 import StudioContextMenu from "../../../../components/studio/StudioContextMenu";

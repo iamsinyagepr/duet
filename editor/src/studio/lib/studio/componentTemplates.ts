@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/componentTemplates.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/componentTemplates.ts). Edit it there, then npm run sync.
 import { STUDIO_EXAMPLES } from "./exampleSources";
 import {
   childrenOf,

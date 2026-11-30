@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-context-menu/MenuLevel.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/studio-context-menu/MenuLevel.tsx). Edit it there, then npm run sync.
 import { portalWindow, isTag } from "../../../../../host/portal";
 import { type ReactNode, useRef, useState, useLayoutEffect, useEffect, type KeyboardEvent } from "react";
 import { MdChevronRight } from "react-icons/md";

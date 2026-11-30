@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/AddPropertyCard.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/AddPropertyCard.tsx). Edit it there, then npm run sync.
 
 
 

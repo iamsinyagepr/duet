@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/pageSource.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/pageSource.ts). Edit it there, then npm run sync.
 import { CLIENT_RESOURCES, type ClientResource,
   MAX_IMPORTS,
   SCHEMA_TYPE,

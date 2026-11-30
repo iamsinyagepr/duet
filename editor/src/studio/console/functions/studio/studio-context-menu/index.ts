@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/functions/studio/studio-context-menu/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/functions/studio/studio-context-menu/index.ts). Edit it there, then npm run sync.
 import type { MenuItem } from "../../../../components/studio/StudioContextMenu";
 
 /** [items] narrowed to those matching [query], submenus' items included (with their path as the hint). */

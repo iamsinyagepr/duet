@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/actionModel.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/actionModel.ts). Edit it there, then npm run sync.
 import type { Expr } from "./parser";
 import { constructorRegistry } from "./registry";
 import { cdslString } from "./sourceEdits";

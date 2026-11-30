@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/select/Select.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/select/Select.tsx). Edit it there, then npm run sync.
 import { forwardRef, useRef, useImperativeHandle, useState } from 'react';
 import StudioSelect from '../../../components/studio/StudioSelect';
 import type { Props } from "../../../components/Select";

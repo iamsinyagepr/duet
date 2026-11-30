@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/storeTemplateKit.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/storeTemplateKit.ts). Edit it there, then npm run sync.
 /**
  * A kit for store templates: five layouts for every page of the storefront
  * flow (and for the header and the bottom navigation), each drawn in a

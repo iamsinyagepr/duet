@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/ActionParameter.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/ActionParameter.tsx). Edit it there, then npm run sync.
 import { cdslString } from "../../../../lib/studio/sourceEdits";
 import { type ActionNode, setActionArgument, parameterChoices } from "../../../../lib/studio/actionModel";
 import { Select } from '../../../../components/Select';

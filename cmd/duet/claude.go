@@ -18,7 +18,7 @@ import (
 
 // duet dev's Claude: the person's own Claude Code, run headless in the
 // project's folder for each message (`claude -p`, its reply streamed back to
-// the editor), as Upskale Studio's desktop app runs it (src-tauri/src/claude.rs).
+// the editor), as Duet Studio's desktop app runs it (src-tauri/src/claude.rs).
 // Every file it saves is the project's: duet dev sees it and rebuilds the
 // page, as it does for any editor. Its instructions and the language's
 // reference are written into .duet/claude/, never over the project's files.

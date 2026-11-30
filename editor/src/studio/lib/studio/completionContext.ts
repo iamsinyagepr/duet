@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/completionContext.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/completionContext.ts). Edit it there, then npm run sync.
 // A tolerant scan keeps parameter completion available while a call is incomplete.
 export function completionCall(source: string): {
   name?: string;

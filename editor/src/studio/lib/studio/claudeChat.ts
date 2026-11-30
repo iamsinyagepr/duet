@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/claudeChat.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/claudeChat.ts). Edit it there, then npm run sync.
 /**
  * Claude mode's conversation, as Studio shows it: the person's messages,
  * Claude's replies, and what it did (read, edited, searched), built from the

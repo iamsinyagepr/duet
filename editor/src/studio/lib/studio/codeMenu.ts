@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/codeMenu.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/codeMenu.ts). Edit it there, then npm run sync.
 import { parseSource, type CallExpr } from "./parser";
 import { callLocations, isWidget, widgetSlots, type DeclarationList, type EditContext, type WidgetSlot } from "./sourceEdits";
 

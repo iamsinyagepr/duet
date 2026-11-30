@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/claude-panel/ClaudePanel.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/claude-panel/ClaudePanel.tsx). Edit it there, then npm run sync.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MdAdd, MdClose, MdTerminal, MdCheck } from "react-icons/md";
 import { SiClaude } from "react-icons/si";

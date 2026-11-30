@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/parser.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/parser.ts). Edit it there, then npm run sync.
 import { MAX_SOURCE_BYTES, sourceBytes } from "./types";
 import type { StudioDiagnostic } from "./languageService";
 export type Expr =

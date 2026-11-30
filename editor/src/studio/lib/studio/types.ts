@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/types.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/types.ts). Edit it there, then npm run sync.
 import type { DuetMessages } from "./duetMessages";
 import type { PageDataImport, PageSearchParam, PageSeo } from "./pageData";
 import type { StudioConfig } from "./projectConfig";
@@ -112,6 +112,12 @@ export interface StudioProject extends StudioAppFiles {
   updatedAt: string;
   preview: PreviewSettings;
   revisions: StudioRevision[];
+  /**
+   * The folder the project lives in (a Duet project, as the CLI keeps it):
+   * opening reads it and every save writes what changed (folderSync.ts).
+   * Absent: kept only in Studio's own store on this device.
+   */
+  folder?: { id: string; name: string };
 }
 export interface StudioSnapshot {
   schemaVersion: 1;

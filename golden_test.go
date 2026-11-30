@@ -11,7 +11,7 @@ import (
 )
 
 // The golden cases are the TypeScript compiler's own output, exported by
-// upskaleapp's `node scripts/export-studio-compiler.mjs`. The port must
+// `node scripts/export-studio-compiler.mjs` in studio/. The port must
 // reproduce every file byte for byte and every diagnostic exactly.
 type goldenInput struct {
 	Project
@@ -33,7 +33,7 @@ type goldenExpected struct {
 func TestGoldenParity(t *testing.T) {
 	cases, err := os.ReadDir("testdata/golden")
 	if err != nil || len(cases) == 0 {
-		t.Fatalf("no golden cases (run upskaleapp's export-studio-compiler.mjs): %v", err)
+		t.Fatalf("no golden cases (run node scripts/export-studio-compiler.mjs in studio/): %v", err)
 	}
 	for _, c := range cases {
 		t.Run(c.Name(), func(t *testing.T) {

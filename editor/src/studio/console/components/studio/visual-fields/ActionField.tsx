@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/visual-fields/ActionField.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/visual-fields/ActionField.tsx). Edit it there, then npm run sync.
 import { readActionNode, type ActionNode, writeActionNode } from "../../../../lib/studio/actionModel";
 import type { Expr } from "../../../../lib/studio/parser";
 import type { FieldContext } from "../../../../components/studio/VisualFields";

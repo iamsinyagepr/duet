@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/component-picker/ComponentPicker.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/component-picker/ComponentPicker.tsx). Edit it there, then npm run sync.
 import { portalRoot, isTag } from "../../../../../host/portal";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";

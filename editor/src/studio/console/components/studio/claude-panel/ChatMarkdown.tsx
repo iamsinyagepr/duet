@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/claude-panel/ChatMarkdown.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/claude-panel/ChatMarkdown.tsx). Edit it there, then npm run sync.
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { PrismLight as SyntaxHighlighter } from "react-syntax-highlighter";

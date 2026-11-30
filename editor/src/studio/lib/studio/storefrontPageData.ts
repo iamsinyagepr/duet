@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/storefrontPageData.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/storefrontPageData.ts). Edit it there, then npm run sync.
 import type { PageDataImport, PageSeo } from "./pageData";
 
 /**

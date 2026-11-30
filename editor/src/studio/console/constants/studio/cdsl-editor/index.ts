@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/constants/studio/cdsl-editor/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/constants/studio/cdsl-editor/index.ts). Edit it there, then npm run sync.
 import { StateEffect, StateField } from "@codemirror/state";
 import { type DecorationSet, Decoration, EditorView } from "@codemirror/view";
 

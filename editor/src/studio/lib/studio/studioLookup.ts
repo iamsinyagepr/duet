@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/studioLookup.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/studioLookup.ts). Edit it there, then npm run sync.
 /**
  * Duet's reference, a part at a time: what Studio's `lookup`, `search` and
  * `example` tools (src/cli/studioMcp.ts) answer, so a session reads only the

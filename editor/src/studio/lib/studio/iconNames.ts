@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/iconNames.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/iconNames.ts). Edit it there, then npm run sync.
 /**
  * Any icon of a library, by its name, with no list of them: each library's
  * names are its packages' own, so a name is turned into the glyph each

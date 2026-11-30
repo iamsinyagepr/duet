@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/storeTemplatePages.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/storeTemplatePages.ts). Edit it there, then npm run sync.
 /**
  * Each store template's own pages. Every template runs the same storefront
  * flow (location, store, menu, product, cart, checkout, orders, tracking,

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/visualModel.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/visualModel.ts). Edit it there, then npm run sync.
 /**
  * What the Visual editor shows for a call: which form field fits each of its
  * properties, what the current value reads as in that field, the component

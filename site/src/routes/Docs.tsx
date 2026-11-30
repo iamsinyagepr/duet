@@ -181,7 +181,7 @@ $ npx duet dev`}</Code>
         editor shows them too. While a file has an error, the page keeps its last version that built, a banner says where the
         error is, and editing waits until it's fixed. A file that changed on disk after you started an edit is never
         overwritten: the editor reloads it and asks you to make the change again. Images you add go into{" "}
-        <code>public/uploads</code>. These are the same editors as Upskale Studio's. <code>duet dev --no-editor</code> serves
+        <code>public/uploads</code>. These are the same editors as Duet Studio's. <code>duet dev --no-editor</code> serves
         the site without them.
       </p>
       <h2>Check it</h2>
@@ -699,14 +699,14 @@ State(theme: String(default: "light", saved: true))`}</Code>
 
 function Cli() {
   const rows: [string, ReactNode][] = [
-    ["duet new <name> [--template site|app|store|<slug>]", "Starts a project from a built-in starter or one of 25 Upskale Studio storefront templates. npm create @upskale/duet runs this."],
+    ["duet new <name> [--template site|app|store|<slug>]", "Starts a project from a built-in starter or one of 25 Duet Studio storefront templates. npm create @upskale/duet runs this."],
     ["duet check", "Parses and checks every .duet file in the project and prints file:line:col: severity: message. Exits 1 on errors."],
     ["duet test", "Runs tests/*.duet: each a Tests(name: Expect(value: …, equals: …, given: { … })) worked out with lib.duet in scope; given adds names (state, data). Expect(draws: Frame(title: \"Menu\"), shows: [\"TOP Menu\"], hides: …) draws a widget or component and checks the words it shows. Prints each check, exits 1 if any fails."],
     ["duet fmt", "Lays every .duet file out one way: a group on one line when it fits in 100 columns, else an entry per line; comments kept. --check only lists the files that would change (exit 1 if any), for CI. It never writes a file whose meaning would change."],
     ["duet build [--target web|flutter] [--out dir]", "Compiles the project. The default target is web for a project with pages, flutter for a single main.duet."],
     ["duet dev [--port 5173] [--no-editor]", "Builds the website into .duet/web, installs its packages, serves it with the editor over it (press E on the page), and rebuilds as you save. In the editor, C opens the code (Studio's code editor, with completion and checks) and K opens Claude: your own Claude Code, run in the project's folder, with duet check after each of its edits."],
     ["duet migrate [dir]", "Renames .cdsl files to .duet."],
-    ["duet migrate <file>.upskale.json", "Lays out a project exported from Upskale Studio as a Duet project."],
+    ["duet migrate <file>.upskale.json", "Lays out a project exported from Duet Studio as a Duet project."],
     ["duet lsp", "The language server, over stdio, for editors."],
     ["duet version", "The CLI's version, and the compiler's."],
   ];
@@ -972,7 +972,7 @@ function Migrating() {
     <>
       <h1>Migrating from CDSL</h1>
       <p className="intro">
-        Duet was CDSL, the language Upskale Studio projects were written in. The language is the same; the name and the file
+        Duet was CDSL, the language Duet Studio projects were written in. The language is the same; the name and the file
         extension changed.
       </p>
       <h2>.duet files</h2>
@@ -1015,7 +1015,7 @@ site/             this site`}</Code>
       <h2>Tests</h2>
       <Code lang="sh">{`$ go test ./...`}</Code>
       <p>
-        The golden cases in <code>testdata/golden</code> are the exact output of Upskale Studio's in-browser compiler for 360
+        The golden cases in <code>testdata/golden</code> are the exact output of Duet Studio's in-browser compiler for 360
         projects. The Go compiler must reproduce every file byte for byte, and every diagnostic exactly. A change to what a
         compiler writes changes both, with the cases regenerated in the same change.
       </p>

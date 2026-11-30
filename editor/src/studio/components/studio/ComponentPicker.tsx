@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/ComponentPicker.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/ComponentPicker.tsx). Edit it there, then npm run sync.
 import type { ComponentTemplate } from "../../lib/studio/componentTemplates";
 import { type PickerItem } from "../../lib/studio/visualModel";
 

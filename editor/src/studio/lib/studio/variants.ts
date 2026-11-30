@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/variants.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/variants.ts). Edit it there, then npm run sync.
 import { literalValue, parseSource, type CallExpr } from "./parser";
 
 export interface VariantChoice {

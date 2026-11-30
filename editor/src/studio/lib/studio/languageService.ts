@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/languageService.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/languageService.ts). Edit it there, then npm run sync.
 import { RENAMED, SUPERSEDED } from "./renames";
 import { isIconName } from "./iconNames";
 import { FLUTTER_PLACEHOLDERS } from "./flutterSupport";

@@ -467,7 +467,7 @@ export interface StudioProjectsResponse {
 }
 
 /**
- * Upskale Studio's Flutter compile: what `POST /v1/studio/flutter/compile`
+ * Duet Studio's Flutter compile: what `POST /v1/studio/flutter/compile`
  * takes and returns. The compiler lives in upskale-backend (internal/studio);
  * Studio zips `files` for download.
  */

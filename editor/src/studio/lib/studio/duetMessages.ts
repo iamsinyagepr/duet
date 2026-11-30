@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/duetMessages.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/duetMessages.ts). Edit it there, then npm run sync.
 // Duet's t("key", values): a project's messages in the language on screen,
 // as Studio's preview and the website have them. The website has this same
 // file (duet: web/runtime/src/studio/messages.ts) and the Flutter runtime the

@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/constants/studio/studio-select/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/constants/studio/studio-select/index.ts). Edit it there, then npm run sync.
 /**
  * The class names of each look. Studio's live in studio.css (only loaded on
  * Studio's pages); the console's are Tailwind, so they work everywhere.

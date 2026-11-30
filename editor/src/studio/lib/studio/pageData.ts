@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/pageData.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/pageData.ts). Edit it there, then npm run sync.
 /**
  * A page's Data and SEO settings: what it fetches before it's drawn, and the
  * head built from it. Chosen by hand, so a page from a blank project can

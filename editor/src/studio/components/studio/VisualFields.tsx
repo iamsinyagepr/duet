@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/components/studio/VisualFields.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/components/studio/VisualFields.tsx). Edit it there, then npm run sync.
 import { type DataSuggestion } from "../../lib/studio/dataBindings";
 import type { FieldValue } from "../../lib/studio/visualModel";
 import type { StudioConfig } from "../../lib/studio/projectConfig";

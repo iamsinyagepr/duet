@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/lib/studio/previewRoute.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/lib/studio/previewRoute.ts). Edit it there, then npm run sync.
 import type { StudioPage } from "./types";
 
 export interface PreviewRoute {

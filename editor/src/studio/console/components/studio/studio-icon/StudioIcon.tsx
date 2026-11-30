@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-icon/StudioIcon.tsx). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/components/studio/studio-icon/StudioIcon.tsx). Edit it there, then npm run sync.
 import { useEffect, useState } from "react";
 import type { IconBaseProps, IconType } from "react-icons";
 import { type IconFamily, isIconName, webGlyph } from "../../../../lib/studio/iconNames";

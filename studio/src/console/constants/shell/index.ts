@@ -90,7 +90,7 @@ export const SECTIONS = [
     label: 'Instance',
     Icon: ServerIcon,
   },
-  //replaces storefronts with Upskale Studio
+  //replaces storefronts with Duet Studio
 //   {
 //     path: '/app/$business/instances/$instanceId/storefronts',
 //     label: 'Storefronts',

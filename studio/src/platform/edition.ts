@@ -1,29 +1,16 @@
 /**
- * Which app this bundle is. The console's code ships as two, each on the web
- * and on the desktop:
- *
- * - **Upskale Console** (the default): the businesses, their stores and
- *   tills. Studio is a link out to the Studio app; its pages redirect there.
- * - **Upskale Studio** (`vite --mode studio`, or `VITE_EDITION=studio`): Studio
- *   on its own, opening straight into it, with no business navigation. On
- *   the web it's its own deploy (STUDIO_URL); on the desktop, its own app
- *   (.github/workflows/desktop-release.yml's studio app).
- *
- * The desktop shell carries the same name (src-tauri/src/edition.rs).
+ * Which app this is: Duet Studio, on the web and on the desktop (the desktop
+ * shell carries the same name: src-tauri/src/edition.rs). Kept as an edition
+ * so code shared with the Duet tools can tell where it runs.
  */
-export type Edition = 'console' | 'studio';
+export type Edition = "studio";
 
-export const EDITION: Edition = import.meta.env.VITE_EDITION === 'studio' ? 'studio' : 'console';
+export const EDITION: Edition = "studio";
 
-export const APP_NAME = EDITION === 'studio' ? 'Upskale Studio' : 'Upskale Console';
+export const APP_NAME = "Duet Studio";
 
-/**
- * Whether the console sends Studio to its own app: only once Studio's app has
- * an address (VITE_STUDIO_URL). Until then Studio stays inside the console as
- * it always was, so a console deployed before Studio's own deploy exists
- * never links to an app that isn't there.
- */
-export const STUDIO_ELSEWHERE = EDITION === 'console' && Boolean(import.meta.env.VITE_STUDIO_URL);
+/** Studio is this app: never somewhere else. */
+export const STUDIO_ELSEWHERE = false;
 
-/** Where signing in lands, and where the app opens. */
-export const HOME = EDITION === 'studio' ? ('/' as const) : ('/app' as const);
+/** Where the app opens. */
+export const HOME = "/" as const;

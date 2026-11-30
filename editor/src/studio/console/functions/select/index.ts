@@ -1,4 +1,4 @@
-// Synced from Upskale Studio (upskaleapp/src/console/functions/select/index.ts). Edit it there, then npm run sync.
+// Synced from Duet Studio (studio/src/console/functions/select/index.ts). Edit it there, then npm run sync.
 import { type ReactNode, Children, isValidElement, type ReactElement, Fragment } from "react";
 import { type SelectOption } from "../../../components/studio/StudioSelect";
 
