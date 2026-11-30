@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "panel-window",
+  "description": "Studio's detached output panel is frameless and see-through like the preview: the page draws the rounded panel and its resize corner sets the window's size. Moving and minimizing come from window-frame.json.",
+  "windows": [
+    "studio-panel-*"
+  ],
+  "permissions": [
+    "core:window:allow-set-size",
+    "core:window:allow-toggle-maximize"
+  ]
+}

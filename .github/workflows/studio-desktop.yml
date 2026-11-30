@@ -1,0 +1,141 @@
+# Duet Studio's desktop release (Windows): built, packed by Velopack (a
+# one-click Setup.exe with the splash, and the update packages the installed
+# app checks for, studio/src-tauri/src/updates.rs) and published to its
+# public releases repo, iamsinyagepr/studio-desktop.
+#
+# The pack id (UpskaleStudio) and the installed exe's name stay what they
+# were when Studio shipped as Upskale Studio, so installed copies update to
+# Duet Studio like any other version.
+#
+# Release the next version: Actions -> Studio desktop release -> Run workflow
+# (patch, minor or major). Or an exact one: push a tag studio-v1.2.3.
+#
+# Needs, in this repo's settings: secret DESKTOP_RELEASES_TOKEN, a
+# fine-grained token with Contents read/write on iamsinyagepr/studio-desktop.
+name: Studio desktop release
+
+on:
+  push:
+    tags: ["studio-v*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Which part of the version goes up"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+env:
+  NAME: Duet Studio
+  PACK_ID: UpskaleStudio
+  EXE: upskale-studio.exe
+  REPO: https://github.com/iamsinyagepr/studio-desktop
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: studio/src-tauri
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: The version (the tag's, or the latest release's, bumped)
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.DESKTOP_RELEASES_TOKEN }}
+        run: |
+          $conf = "src-tauri/tauri.conf.json"
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}" -replace '^studio-v', ''
+          } else {
+            $tags = @(gh release list --repo "$env:REPO" --limit 100 --json tagName --jq '.[].tagName' 2>$null)
+            $versions = @($tags | ForEach-Object { $_ -replace '^v', '' -replace '[-+].*$', '' } |
+              Where-Object { $_ -match '^\d+\.\d+\.\d+$' } |
+              Sort-Object { [version]$_ })
+            $latest = if ($versions.Count) { $versions[-1] } else { $null }
+            if (-not $latest) {
+              $version = (Get-Content $conf -Raw | ConvertFrom-Json).version
+            } else {
+              $parts = $latest.Split('.')
+              [int]$major = $parts[0]; [int]$minor = $parts[1]; [int]$patch = $parts[2]
+              switch ("${{ inputs.bump }}") {
+                "major" { $major++; $minor = 0; $patch = 0 }
+                "minor" { $minor++; $patch = 0 }
+                default { $patch++ }
+              }
+              $version = "${major}.${minor}.${patch}"
+            }
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            Write-Error "Not a version Velopack takes (major.minor.patch): ${version}"
+            exit 1
+          }
+          $raw = Get-Content $conf -Raw
+          $raw = $raw -replace '"version":\s*"[^"]*"', ('"version": "' + $version + '"')
+          Set-Content $conf $raw -NoNewline
+          "version=$version" >> $env:GITHUB_OUTPUT
+          exit 0
+
+      - run: npm ci
+
+      - name: Build the app (Velopack is the installer, not Tauri's)
+        run: npx tauri build --no-bundle
+
+      - name: Lay out the app as it installs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force publish/resources | Out-Null
+          Copy-Item src-tauri/target/release/duet-studio.exe "publish/$env:EXE"
+          Copy-Item src-tauri/resources/upskale-studio.mjs publish/resources/
+
+      - run: dotnet tool install -g vpk
+
+      - name: The last release, so this one ships as a small delta update
+        continue-on-error: true
+        run: vpk download github --repoUrl ${{ env.REPO }} --token ${{ secrets.DESKTOP_RELEASES_TOKEN }} --outputDir Releases
+
+      - name: Pack
+        run: >
+          vpk pack
+          --packId ${{ env.PACK_ID }}
+          --packVersion ${{ steps.version.outputs.version }}
+          --packDir publish
+          --mainExe ${{ env.EXE }}
+          --packTitle "${{ env.NAME }}"
+          --icon src-tauri/icons/icon.ico
+          --splashImage src-tauri/installer/velopack-splash-studio.png
+          --framework webview2
+          --outputDir Releases
+
+      - name: Publish to the releases repo
+        run: >
+          vpk upload github
+          --repoUrl ${{ env.REPO }}
+          --token ${{ secrets.DESKTOP_RELEASES_TOKEN }}
+          --outputDir Releases
+          --publish
+          --releaseName "${{ env.NAME }} ${{ steps.version.outputs.version }}"
+          --tag v${{ steps.version.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DuetStudio-${{ steps.version.outputs.version }}
+          path: studio/Releases/*-Setup.exe

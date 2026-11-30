@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What Duet Studio's windows (main, extra ones labelled w-<n>, Studio's detached previews, studio-preview-<project>, and its output panels, studio-panel-<project>) may call: the app's own commands (secrets, store, files, menu, notify), the core defaults (events, window info), and opening http(s) links in the system browser. Nothing else: no file system, no shell.",
+  "windows": [
+    "main",
+    "w-*",
+    "studio-preview-*",
+    "studio-panel-*"
+  ],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "http://*"
+        },
+        {
+          "url": "mailto:*"
+        }
+      ]
+    }
+  ]
+}

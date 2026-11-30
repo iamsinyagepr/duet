@@ -1,0 +1,36 @@
+[package]
+name = "duet-studio"
+version = "0.1.0"
+description = "Duet Studio: the visual editor for Duet projects, as a desktop app"
+authors = ["Upskale Labs"]
+license = "MIT"
+edition = "2021"
+publish = false
+
+[lib]
+# The app's code lives in the library so `main.rs` stays a one-liner and tests
+# can reach it; cdylib/staticlib are what Tauri's mobile targets need.
+name = "duet_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The OS keychain: Credential Manager (Windows), Keychain (macOS), Secret
+# Service (Linux).
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+tauri-plugin-dialog = "2"
+base64 = "0.23.1"
+tauri-plugin-notification = "2"
+# OS randomness for the live tools' bridge token.
+getrandom = "0.3"
+velopack = "1.2"
+
+[dev-dependencies]
+tempfile = "3.27.0"

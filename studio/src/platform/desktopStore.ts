@@ -88,10 +88,18 @@ export class DesktopStudioRepository implements StudioRepository {
         if (!validSnapshot(snapshot, this.accountId)) throw new Error("Saved Studio data could not be read");
         return snapshot;
       }
+      // Studio used to keep projects per signed-in account: the projects
+      // this computer kept for any of them are this device's now.
+      const adopted = await this.adoptOthers();
+      if (adopted.projects.length) {
+        await this.save(adopted);
+        return adopted;
+      }
       const old = await this.legacy.load();
       if (old.projects.length || old.library.length) {
-        await this.save(old);
-        return old;
+        const mine = { ...old, projects: old.projects.map((project) => ({ ...project, accountId: this.accountId })) };
+        await this.save(mine);
+        return mine;
       }
       return empty();
     } catch (error) {
@@ -99,6 +107,26 @@ export class DesktopStudioRepository implements StudioRepository {
       this.mode = "memory";
       return empty();
     }
+  }
+
+  /** Every other owner's projects, re-owned by this one: the newest copy of each project, once. */
+  private async adoptOthers(): Promise<StudioSnapshot> {
+    const others = await this.invoke<string[]>("studio_load_others", { accountId: this.accountId }).catch(() => [] as string[]);
+    const seen = new Set<string>();
+    const projects: StudioSnapshot["projects"] = [];
+    for (const text of others) {
+      try {
+        const snapshot = JSON.parse(text) as StudioSnapshot;
+        for (const project of snapshot.projects ?? []) {
+          if (seen.has(project.id)) continue;
+          seen.add(project.id);
+          projects.push({ ...project, accountId: this.accountId });
+        }
+      } catch {
+        // One unreadable snapshot doesn't keep the others from coming across.
+      }
+    }
+    return { schemaVersion: 1, projects, library: [] };
   }
 
   async save(snapshot: StudioSnapshot): Promise<void> {

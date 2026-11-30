@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "window-frame",
+  "description": "The app's windows (main and w-<n>) have no OS frame: the page's title bar moves, minimizes and maximizes them. Closing goes through menu_run (the main window hides to the tray).",
+  "windows": [
+    "main",
+    "w-*",
+    "studio-panel-*"
+  ],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized"
+  ]
+}
