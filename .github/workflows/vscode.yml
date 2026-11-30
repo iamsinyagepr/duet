@@ -1,6 +1,6 @@
 # The VS Code extension's release: push a tag vscode-v<version>.
 #
-# One .vsix per platform, each with that platform's flux inside, published
+# One .vsix per platform, each with that platform's duet inside, published
 # to the VS Code Marketplace and to Open VSX (VSCodium, Cursor and others).
 #
 # Needs the repo secrets VSCE_PAT (an Azure DevOps token for the "upskale"
@@ -17,12 +17,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - { target: win32-x64, goos: windows, goarch: amd64, exe: flux.exe }
-          - { target: win32-arm64, goos: windows, goarch: arm64, exe: flux.exe }
-          - { target: darwin-x64, goos: darwin, goarch: amd64, exe: flux }
-          - { target: darwin-arm64, goos: darwin, goarch: arm64, exe: flux }
-          - { target: linux-x64, goos: linux, goarch: amd64, exe: flux }
-          - { target: linux-arm64, goos: linux, goarch: arm64, exe: flux }
+          - { target: win32-x64, goos: windows, goarch: amd64, exe: duet.exe }
+          - { target: win32-arm64, goos: windows, goarch: arm64, exe: duet.exe }
+          - { target: darwin-x64, goos: darwin, goarch: amd64, exe: duet }
+          - { target: darwin-arm64, goos: darwin, goarch: arm64, exe: duet }
+          - { target: linux-x64, goos: linux, goarch: amd64, exe: duet }
+          - { target: linux-arm64, goos: linux, goarch: arm64, exe: duet }
     defaults:
       run:
         working-directory: editors/vscode
@@ -34,20 +34,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The flux it ships with
+      - name: The duet it ships with
         working-directory: .
         env:
           CGO_ENABLED: "0"
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-        run: go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#vscode-v}" -o editors/vscode/bin/${{ matrix.exe }} ./cmd/flux
+        run: go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME#vscode-v}" -o editors/vscode/bin/${{ matrix.exe }} ./cmd/duet
       - run: npm ci
       - run: npm run check
       - run: npm run build
-      - run: npx vsce package --target ${{ matrix.target }} -o flux-${{ matrix.target }}.vsix
-      - run: npx vsce publish --packagePath flux-${{ matrix.target }}.vsix
+      - run: npx vsce package --target ${{ matrix.target }} -o duet-${{ matrix.target }}.vsix
+      - run: npx vsce publish --packagePath duet-${{ matrix.target }}.vsix
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
-      - run: npx ovsx publish flux-${{ matrix.target }}.vsix -p "$OVSX_PAT"
+      - run: npx ovsx publish duet-${{ matrix.target }}.vsix -p "$OVSX_PAT"
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}

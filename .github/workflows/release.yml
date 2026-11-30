@@ -1,8 +1,8 @@
 # A release: push a tag v<version> (git tag v0.1.0 && git push origin v0.1.0).
 #
-# Tests, then builds flux for Windows, macOS and Linux (x64 and arm64),
-# attaches the binaries to a GitHub release, and publishes @upskale/flux,
-# its six platform packages and @upskale/create-flux to npm with provenance.
+# Tests, then builds duet for Windows, macOS and Linux (x64 and arm64),
+# attaches the binaries to a GitHub release, and publishes @upskale/duet,
+# its six platform packages and @upskale/create-duet to npm with provenance.
 #
 # Needs the repo secret NPM_TOKEN: an npm automation token that can publish
 # to the @upskale scope.

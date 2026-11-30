@@ -26,11 +26,11 @@ jobs:
       - name: The templates check and build
         shell: bash
         run: |
-          go build -o flux-ci ./cmd/flux
+          go build -o duet-ci ./cmd/duet
           cd "$RUNNER_TEMP"
           for t in site app store; do
-            "$GITHUB_WORKSPACE/flux-ci" new "$t-demo" --template "$t"
-            (cd "$t-demo" && "$GITHUB_WORKSPACE/flux-ci" check && "$GITHUB_WORKSPACE/flux-ci" build --target web && "$GITHUB_WORKSPACE/flux-ci" build --target flutter)
+            "$GITHUB_WORKSPACE/duet-ci" new "$t-demo" --template "$t"
+            (cd "$t-demo" && "$GITHUB_WORKSPACE/duet-ci" check && "$GITHUB_WORKSPACE/duet-ci" build --target web && "$GITHUB_WORKSPACE/duet-ci" build --target flutter)
           done
 
   site:
@@ -58,8 +58,8 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run check
-      # flux embeds cmd/flux/overlay/overlay.js: it must be what editor/ builds.
-      - run: npm run build && git diff --exit-code -- ../cmd/flux/overlay/overlay.js
+      # duet embeds cmd/duet/overlay/overlay.js: it must be what editor/ builds.
+      - run: npm run build && git diff --exit-code -- ../cmd/duet/overlay/overlay.js
 
   vscode:
     runs-on: ubuntu-latest
