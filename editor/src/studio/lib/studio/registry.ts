@@ -343,8 +343,8 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Positioned",
     "Layout",
-    "Position a direct Stack child using logical-pixel offsets. Opposite edges stretch that axis; use at most two of left/right/width and top/bottom/height. Missing offsets follow Stack.alignment. All-zero edges fill the stack. Negative offsets are supported.",
-    "child!: Widget|top: Number|right: Number|bottom: Number|left: Number|width: Number|height: Number",
+    "Position a direct Stack child using logical-pixel offsets. Opposite edges stretch that axis; use at most two of left/right/width and top/bottom/height. Missing offsets follow Stack.alignment. All-zero edges fill the stack. Negative offsets are supported. fixed: true pins it to the window (the app's screen) instead of its Stack: it stays put as the page scrolls, above everything, and can go anywhere, not only in a Stack.",
+    "child!: Widget|top: Number|right: Number|bottom: Number|left: Number|width: Number|height: Number|fixed: Bool",
     'Stack(height: 160, children: [Positioned(top: 16, left: 16, right: 16, child: Text(child: "Overlay"))])',
   ),
   entry(
@@ -413,8 +413,8 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Icon",
     "Content",
-    "Render an icon from the project default library with Icons, or choose MaterialIcons, FeatherIcons or BootstrapIcons explicitly. Config sets the default library and icon sizes.",
-    "name!: Icons|size: Size|color: Color",
+    "Render an icon from the project default library with Icons, or choose MaterialIcons, FeatherIcons or BootstrapIcons explicitly. Config sets the default library and icon sizes. web and mobile pick a different icon for one platform: web on the website (and the preview), mobile in the Flutter app; name is the icon for a platform without its own. Give name, or both web and mobile.",
+    "name: Icons|size: Size|color: Color|web: Icons|mobile: Icons",
     "Icon(name: Icons.cart, size: Size.md, color: Color.primary)",
   ),
   entry(

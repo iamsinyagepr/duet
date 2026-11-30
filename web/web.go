@@ -52,6 +52,9 @@ type Input struct {
 	// name; Packages what they need, from npm.
 	Custom   map[string]string
 	Packages map[string]string
+	// Icons checks an icon's glyph against the site's installed react-icons
+	// (InstalledIcons); nil takes every well-formed name as written.
+	Icons Icons
 	// Messages are what t("key") says in each language (JSON); Language the
 	// project's own ("en" without one).
 	Messages json.RawMessage

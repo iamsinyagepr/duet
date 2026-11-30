@@ -96,7 +96,8 @@ var shopNames = map[string]bool{
 }
 
 // provider reports the shop's features in a project whose duet.json doesn't
-// name the upskale provider (providers.upskale): they need it.
+// name the upskale provider (providers.upskale): they need it. Tenant.…
+// queries don't: with no API address they read the sandbox.
 func (f *findings) provider() {
 	if f.loaded.Config.Providers.Upskale != nil {
 		return
@@ -114,7 +115,8 @@ func (f *findings) provider() {
 			name := ""
 			switch {
 			case e.Kind == cdsl.Call && own && ownAuth[e.Name]:
-			case e.Kind == cdsl.Call && (shopNames[e.Name] || strings.HasPrefix(e.Name, "Tenant.") || strings.HasPrefix(e.Name, "Client.")):
+			// Tenant.… queries need no provider: without one they read the sandbox (Config.API).
+			case e.Kind == cdsl.Call && (shopNames[e.Name] || strings.HasPrefix(e.Name, "Client.")):
 				name = e.Name
 			case e.Kind == cdsl.Ref && (strings.HasPrefix(e.Name, "Route.product") || strings.HasPrefix(e.Name, "Route.order") || strings.HasPrefix(e.Name, "Route.category")):
 				name = e.Name

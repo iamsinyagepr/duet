@@ -18,7 +18,9 @@
 //
 // Every edit rewrites a .duet file through duet dev, which rebuilds, and the
 // page updates in place.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { bothWindows, boxToChrome, chromeRoot, inChrome, isElement, portalWindow, toChrome } from "../host/portal";
 import { CodeContextMenu } from "../studio/console/components/studio/code-context-menu/CodeContextMenu";
 import type { CodeMenuRequest } from "../studio/components/studio/CodeContextMenu";
 import StudioContextMenu, { type MenuItem } from "../studio/components/studio/StudioContextMenu";
@@ -33,6 +35,7 @@ import {
   addDataImport,
   callLocations,
   cdslString,
+  editArguments,
   setArgument,
   setArguments,
   definitionOf,
@@ -48,7 +51,7 @@ import {
   type SourceEdit,
 } from "../studio/lib/studio/sourceEdits";
 import { nodeLabel, propertyRows } from "../studio/lib/studio/visualModel";
-import { Conflict, getProject, saveConfig, saveSource, subscribe, uploadImage, type ProjectState } from "../host/channel";
+import { Conflict, getProject, openTerminal, saveConfig, saveSource, subscribe, uploadImage, type ProjectState } from "../host/channel";
 import { imports, storeFor, type DataList } from "./dataLists";
 import { Launcher } from "./Launcher";
 import { boxOf, elementFor, elementsFor, markedElementAt, markOf, markValue, parentMarked, parseMark, ATTRIBUTE, type Box, type Mark } from "./marks";
@@ -56,11 +59,7 @@ import { MultiBar, type MoveTarget } from "./MultiBar";
 import { PropertyCard, type PropertyCardRequest } from "./PropertyCard";
 import { Tree, type TreeDocument } from "./Tree";
 import { createSaveQueue } from "./saveQueue";
-import { CodePanel } from "./CodePanel";
 import { Devices, DEVICE_FRAME } from "./Devices";
-import { useDuetClaude } from "./duetClaude";
-import { ClaudeFloat } from "../studio/console/components/studio/claude-float/ClaudeFloat";
-import { ClaudePanel } from "../studio/console/components/studio/claude-panel/ClaudePanel";
 
 const COMPONENT_PREFIX = "component:";
 /** This editor is in a device of the Devices view (an iframe of the page), not on the page itself. */
@@ -125,9 +124,27 @@ interface Nudging {
   from: { left: number; top: number; right: number; bottom: number };
   dx: number;
   dy: number;
+  /** The sides its place is told from, as written (left and top when neither is). */
+  sides: { x: "left" | "right"; y: "top" | "bottom" };
   /** Its preview's name. */
   id: string;
 }
+
+/** A side of a Stack a Positioned can be held to. */
+type Side = "left" | "right" | "top" | "bottom";
+
+/**
+ * The sides a Positioned is held to, as written: one, both (stretched
+ * between them) or neither (placed by its Stack's alignment).
+ */
+interface Anchors {
+  x: "left" | "right" | "both" | null;
+  y: "top" | "bottom" | "both" | null;
+  /** Pinned to the window (fixed: true); "worked out" when an expression says. */
+  fixed: boolean | "worked out";
+}
+
+const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
 /**
  * Where a widget's size is written: its own width and height, the SizedBox
@@ -207,10 +224,12 @@ export function App({ host }: { host: HTMLElement }) {
   const [pointedBox, setPointedBox] = useState<Box>();
   const [drag, setDrag] = useState<Drag>();
   // A Positioned widget being dragged into place: what its label says.
-  const [nudge, setNudge] = useState<{ x: number; y: number; text: string }>();
+  const [nudge, setNudge] = useState<{ x: number; y: number; text: string; moving?: boolean }>();
   // An image file dragged over the page: the Image it would replace, or why it can't.
   const [fileDrop, setFileDrop] = useState<{ box?: Box; problem?: string }>();
   const [error, setError] = useState("");
+  // The Devices view open: the page on a device, with its own editor; this one steps back.
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   // An edit saved, and the page not yet showing it (duet dev rebuilding,
@@ -823,7 +842,11 @@ export function App({ host }: { host: HTMLElement }) {
       element.setAttribute(PREVIEW, id);
       previews.current.set(id, { element, css });
     }
-    previewSheet.current?.replaceSync([...previews.current].map(([key, p]) => `[${PREVIEW}="${key}"] { ${p.css} }`).join("\n"));
+    // While anything is previewed, a widget dragged or grown past the page's
+    // edge doesn't give the page a sideways scroll.
+    const rules = [...previews.current].map(([key, p]) => `[${PREVIEW}="${key}"] { ${p.css} }`);
+    if (rules.length) rules.unshift("html, body { overflow-x: clip !important; }");
+    previewSheet.current?.replaceSync(rules.join("\n"));
   }
 
   /** Runs end once the page shows the edit just saved (or the save is over without it). */
@@ -877,7 +900,8 @@ export function App({ host }: { host: HTMLElement }) {
   // click away closes it. A field left empty, or as it was, isn't written.
   const [sizeBox, setSizeBox] = useState<SizeBoxState>();
 
-  function openSizeBox(mark: Mark, x: number, y: number) {
+  function openSizeBox(mark: Mark, pageX: number, pageY: number) {
+    const { x, y } = toChrome(pageX, pageY);
     const found = sizerFor(mark);
     const outer = elementFor(mark);
     const box = outer && boxOf(outer);
@@ -1048,26 +1072,55 @@ export function App({ host }: { host: HTMLElement }) {
       .map(({ node }) => node)
       .find((node) => node.name === "Positioned" && node.args.child?.from === mark.from && node.args.child?.to === mark.to);
     const element = positioned && elementFor(mark)?.closest<HTMLElement>(".studio-positioned");
-    return positioned && element?.offsetParent ? { mark: { documentId: mark.documentId, from: positioned.from, to: positioned.to }, element } : undefined;
+    const placed = element && (element.classList.contains("is-fixed") || element.offsetParent);
+    return positioned && element && placed ? { mark: { documentId: mark.documentId, from: positioned.from, to: positioned.to }, element } : undefined;
+  }
+
+  /**
+   * How far an element's edges are from the inside edges of what it's placed
+   * in: its Stack, or (a fixed Positioned's) the window.
+   */
+  function edgesIn(element: HTMLElement, frame: HTMLElement | "window"): Record<Side, number> {
+    const box = element.getBoundingClientRect();
+    let inner = { left: 0, top: 0, width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
+    if (frame !== "window") {
+      const around = frame.getBoundingClientRect();
+      inner = { left: around.left + frame.clientLeft, top: around.top + frame.clientTop, width: frame.clientWidth, height: frame.clientHeight };
+    }
+    return {
+      left: box.left - inner.left,
+      top: box.top - inner.top,
+      right: inner.left + inner.width - box.right,
+      bottom: inner.top + inner.height - box.bottom,
+    };
+  }
+
+  /** What a Positioned's offsets are measured from: the window when it's fixed, else its Stack. */
+  const frameOf = (element: HTMLElement): HTMLElement | "window" =>
+    element.classList.contains("is-fixed") || !element.offsetParent ? "window" : (element.offsetParent as HTMLElement);
+
+  /** The Positioned around a widget, as written: its call in the source. */
+  function positionedCall(mark: Mark) {
+    const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+    const root = source !== undefined ? parseSource(source).root : undefined;
+    return root
+      ? callLocations(root)
+          .map(({ node }) => node)
+          .find((node) => node.name === "Positioned" && node.args.child?.from === mark.from && node.args.child?.to === mark.to)
+      : undefined;
   }
 
   function startNudge(mark: Mark, element: HTMLElement, x: number, y: number): Nudging {
-    const stack = element.offsetParent as HTMLElement;
-    const box = element.getBoundingClientRect();
-    const around = stack.getBoundingClientRect();
-    const inner = { left: around.left + stack.clientLeft, top: around.top + stack.clientTop };
+    const source = latest.current?.files.find((f) => f.documentId === mark.documentId)?.source;
+    const written = (source !== undefined ? locateCall(source, mark)?.node.args : undefined) ?? {};
     return {
       mark,
       element,
       pointer: { x, y },
-      from: {
-        left: box.left - inner.left,
-        top: box.top - inner.top,
-        right: inner.left + stack.clientWidth - box.right,
-        bottom: inner.top + stack.clientHeight - box.bottom,
-      },
+      from: edgesIn(element, frameOf(element)),
       dx: 0,
       dy: 0,
+      sides: { x: written.right && !written.left ? "right" : "left", y: written.bottom && !written.top ? "bottom" : "top" },
       id: "move-" + ++previewCount.current,
     };
   }
@@ -1109,6 +1162,93 @@ export function App({ host }: { host: HTMLElement }) {
     axis("top", "bottom", n.dy);
     return { entries, problems };
   }
+
+  // --- Which sides a Positioned is held to -------------------------------------
+  // Left or right, top or bottom: picking a side writes its distance from
+  // that side of the Stack as it's drawn now and takes the other side's away,
+  // so it doesn't move, and keeps that distance when the Stack changes size.
+  // One stretched between both sides gets the width (or height) it's drawn
+  // at, so it doesn't shrink to its content.
+
+  /** The sides the Positioned around a widget is held to, or undefined when it's in none. */
+  function anchorsOf(mark: Mark): Anchors | undefined {
+    const node = positionedCall(mark);
+    if (!node) return undefined;
+    const pick = <A extends Side, B extends Side>(a: A, b: B) => (node.args[a] && node.args[b] ? "both" : node.args[a] ? a : node.args[b] ? b : null);
+    const fixed = node.args.fixed;
+    return {
+      x: pick("left", "right"),
+      y: pick("top", "bottom"),
+      fixed: !fixed ? false : fixed.type === "literal" && fixed.value === true ? true : fixed.type === "literal" ? false : "worked out",
+    };
+  }
+
+  /**
+   * The Positioned around a widget pinned to the window (fixed: true), or
+   * back in its Stack: each side it's held by written again from its new
+   * frame, as it's drawn now, so it doesn't move. Back in its Stack only
+   * when it's in one.
+   */
+  function setFixed(child: Mark, fixed: boolean) {
+    const positioned = positionedFor(child);
+    const source = latest.current?.files.find((f) => f.documentId === child.documentId)?.source;
+    const root = source !== undefined ? parseSource(source).root : undefined;
+    const location = positioned && root ? callLocations(root).find(({ node }) => node.from === positioned.mark.from && node.to === positioned.mark.to) : undefined;
+    if (!positioned || !location || source === undefined) return setNotice("Its Positioned isn't on the page: select it again.");
+    const node = location.node;
+    let frame: HTMLElement | "window" = "window";
+    if (!fixed) {
+      const stack = location.parent?.name === "Stack" ? location.parent : undefined;
+      const marked = stack && elementFor({ documentId: child.documentId, from: stack.from, to: stack.to });
+      const element = marked && (marked.matches(".studio-stack") ? marked : marked.querySelector<HTMLElement>(".studio-stack"));
+      if (!element) return setNotice("It isn't in a Stack, so it can only be pinned to the window: put it in a Stack first.");
+      frame = element;
+    }
+    const edges = edgesIn(positioned.element, frame);
+    const entries: [string, string | null][] = [["fixed", fixed ? "true" : null]];
+    for (const [start, end] of [["left", "right"], ["top", "bottom"]] as [Side, Side][]) {
+      const written = [start, end].filter((side) => node.args[side]);
+      for (const side of written.length ? written : [start]) entries.push([side, String(Math.round(edges[side]))]);
+    }
+    try {
+      const edit = editArguments(source, positioned.mark, entries);
+      apply(child.documentId, edit, childOf(child.documentId, edit));
+    } catch (problem) {
+      fail(problem, fixed ? "It couldn't be pinned to the window." : "It couldn't be put back in its Stack.");
+    }
+  }
+
+  /** The Positioned around a widget held to side (and not its opposite) from now on. */
+  function setAnchor(child: Mark, side: Side) {
+    const positioned = positionedFor(child);
+    const source = latest.current?.files.find((f) => f.documentId === child.documentId)?.source;
+    const node = positioned && source !== undefined ? locateCall(source, positioned.mark)?.node : undefined;
+    if (!positioned || !node || source === undefined) return setNotice("Its Positioned isn't on the page: select it again.");
+    const other = OPPOSITE[side];
+    if (node.args[side] && !node.args[other]) return;
+    const drawn = startNudge(positioned.mark, positioned.element, 0, 0).from;
+    const entries: [string, string | null][] = [
+      [side, String(Math.round(drawn[side]))],
+      [other, null],
+    ];
+    const size = side === "left" || side === "right" ? "width" : "height";
+    if (node.args[side] && node.args[other] && !node.args[size]) {
+      const box = positioned.element.getBoundingClientRect();
+      entries.push([size, String(Math.round(size === "width" ? box.width : box.height))]);
+    }
+    try {
+      const edit = editArguments(source, positioned.mark, entries);
+      apply(child.documentId, edit, childOf(child.documentId, edit));
+    } catch (problem) {
+      fail(problem, "Its anchor couldn't be changed.");
+    }
+  }
+
+  // The selected widget's Positioned's sides, worked out when the selection or the sources change.
+  const anchors = useMemo(
+    () => (selection.length === 1 && primary ? anchorsOf(primary) : undefined),
+    [selection, sources], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   /**
    * After an edit to the box around a widget (a Positioned moved, a SizedBox
@@ -1193,9 +1333,13 @@ export function App({ host }: { host: HTMLElement }) {
     }
   }
 
-  // The page's own events, while editing.
+  // The page's own events, while editing. Not while Devices is open: the
+  // editor in the device has them (the keys pressed in its menus and cards,
+  // drawn here, among them).
   useEffect(() => {
-    const ours = (event: Event) => event.composedPath().includes(host);
+    if (devicesOpen) return;
+    // The editor's own pieces: here, or (in a Devices frame) in the window around it.
+    const ours = (event: Event) => event.composedPath().includes(host) || inChrome(event);
     const active = () => editing && !pausedNow();
     const onMove = (event: MouseEvent) => {
       // Ctrl (or Cmd) held with a widget selected: anywhere on the page, a drag would move it.
@@ -1237,8 +1381,9 @@ export function App({ host }: { host: HTMLElement }) {
         n.dy = event.clientY - n.pointer.y;
         // Drawn where it's going while it's dragged; written when it's let go.
         preview(n.id, n.element, `translate: ${n.dx}px ${n.dy}px !important;`);
-        const shown = (start: "left" | "top", by: number) => Math.round(n.from[start] + by);
-        setNudge({ x: event.clientX, y: event.clientY, text: `left ${shown("left", n.dx)} · top ${shown("top", n.dy)}` });
+        // Its place from the sides it's held to: a right gets smaller as it moves right.
+        const shown = (side: Side, by: number) => `${side} ${Math.round(side === "left" || side === "top" ? n.from[side] + by : n.from[side] - by)}`;
+        setNudge({ x: event.clientX, y: event.clientY, text: `${shown(n.sides.x, n.dx)} · ${shown(n.sides.y, n.dy)}`, moving: true });
         return;
       }
       const source = latest.current?.files.find((f) => f.documentId === start.mark.documentId)?.source;
@@ -1320,7 +1465,8 @@ export function App({ host }: { host: HTMLElement }) {
       event.preventDefault();
       event.stopPropagation();
       // Ctrl (Cmd on a Mac) + right-click: just its properties.
-      menuFor(mark, event.clientX, event.clientY, event.ctrlKey || event.metaKey);
+      const at = toChrome(event.clientX, event.clientY);
+      menuFor(mark, at.x, at.y, event.ctrlKey || event.metaKey);
     };
     // Ctrl (or Cmd) held, or let go: the page shows whether a drag would move what's under the pointer.
     const onModifier = (event: KeyboardEvent) => {
@@ -1338,7 +1484,7 @@ export function App({ host }: { host: HTMLElement }) {
       // The text being edited has its keys (Enter, Esc) to itself.
       if (textEdit.current) return;
       const path = event.composedPath();
-      const typing = path.some((node) => node instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName) || node.isContentEditable));
+      const typing = path.some((node) => isElement(node) && (/^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName) || node.isContentEditable));
       if (event.key === "Escape") {
         // An open card or dialog takes its own Esc.
         if (card || themeOpen) return;
@@ -1364,8 +1510,8 @@ export function App({ host }: { host: HTMLElement }) {
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === "e" || event.key === "E") setEditing((on) => !on);
       else if (event.key === "t" || event.key === "T") setTreeOpen((on) => !on);
-      else if (event.key === "c" || event.key === "C") toggleCode();
-      else if (event.key === "k" || event.key === "K") setClaudeOpen((on) => !on);
+      else if (event.key === "c" || event.key === "C") openCode();
+      else if (event.key === "k" || event.key === "K") openClaude();
       else if ((event.key === "d" || event.key === "D") && !IN_DEVICE) setDevicesOpen((on) => !on);
       else if ((event.key === "Delete" || event.key === "Backspace") && active() && selection.length && !card && !ours(event)) {
         event.preventDefault();
@@ -1425,13 +1571,13 @@ export function App({ host }: { host: HTMLElement }) {
       openSizeBox(mark, event.clientX, event.clientY);
     };
     window.addEventListener("dblclick", onDouble, true);
-    window.addEventListener("keydown", onModifier, true);
-    window.addEventListener("keyup", onModifier, true);
+    bothWindows.addEventListener("keydown", onModifier, true);
+    bothWindows.addEventListener("keyup", onModifier, true);
     window.addEventListener("blur", offModifier);
     window.addEventListener("dragover", onDragOver, true);
     window.addEventListener("dragleave", onDragLeave, true);
     window.addEventListener("drop", onDrop, true);
-    window.addEventListener("keydown", onKey, true);
+    bothWindows.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("mousemove", onMove, true);
       window.removeEventListener("pointerdown", onDown, true);
@@ -1440,8 +1586,8 @@ export function App({ host }: { host: HTMLElement }) {
       window.removeEventListener("click", onClick, true);
       window.removeEventListener("contextmenu", onMenu, true);
       window.removeEventListener("dblclick", onDouble, true);
-      window.removeEventListener("keydown", onModifier, true);
-      window.removeEventListener("keyup", onModifier, true);
+      bothWindows.removeEventListener("keydown", onModifier, true);
+      bothWindows.removeEventListener("keyup", onModifier, true);
       // Not cleared here: these listeners are renewed as the editor's state
       // changes (a hover is enough), and Ctrl may still be held. Its keyup or
       // the window losing focus clears it; the rule is only there while editing.
@@ -1449,7 +1595,7 @@ export function App({ host }: { host: HTMLElement }) {
       window.removeEventListener("dragover", onDragOver, true);
       window.removeEventListener("dragleave", onDragLeave, true);
       window.removeEventListener("drop", onDrop, true);
-      window.removeEventListener("keydown", onKey, true);
+      bothWindows.removeEventListener("keydown", onKey, true);
     };
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1469,6 +1615,8 @@ export function App({ host }: { host: HTMLElement }) {
         // Ctrl (or Cmd) held: what's under the pointer can be dragged; dragging, it's held; resizing, the handle's way.
         " html[data-duet-grab]:not([data-duet-grabbing]), html[data-duet-grab]:not([data-duet-grabbing]) * { cursor: grab !important; }" +
         " html[data-duet-grabbing], html[data-duet-grabbing] * { cursor: grabbing !important; }" +
+        // Dragging or resizing, no sideways scroll from what's past the page's edge.
+        " html[data-duet-grabbing], html[data-duet-grabbing] body, html[data-duet-resizing], html[data-duet-resizing] body { overflow-x: clip !important; }" +
         ' html[data-duet-resizing="x"], html[data-duet-resizing="x"] * { cursor: ew-resize !important; }' +
         ' html[data-duet-resizing="y"], html[data-duet-resizing="y"] * { cursor: ns-resize !important; }' +
         ' html[data-duet-resizing="xy"], html[data-duet-resizing="xy"] * { cursor: nwse-resize !important; }',
@@ -1589,6 +1737,23 @@ export function App({ host }: { host: HTMLElement }) {
       hint: written(row.name),
       onSelect: () => openCard(mark, row.name, false, at),
     }));
+    // Where its children go, on the alignment grid: whichever of its
+    // alignment properties is written, else one added.
+    const aligners = ["Column", "Row", "Flex"].includes(node.name)
+      ? ["mainAxisAlignment", "crossAxisAlignment", "justify", "align"]
+      : ["Stack", "Box"].includes(node.name)
+        ? ["alignment"]
+        : [];
+    if (aligners.length) {
+      const written = aligners.find((name) => Object.hasOwn(node.args, name));
+      items.unshift({
+        section: "Layout",
+        label: "Alignment",
+        hint: "grid",
+        title: `Where the ${node.name}'s ${aligners.length > 1 ? "children go, along it and across it" : "child goes"}: pick a cell of the grid`,
+        onSelect: () => openCard(mark, written ?? aligners[0], !written, at),
+      });
+    }
     items.push(
       ...available.map((item, index) => ({
         section: index === 0 ? (set.length ? "Add" : `${node.name} · add`) : undefined,
@@ -1704,13 +1869,10 @@ export function App({ host }: { host: HTMLElement }) {
     [onScreen, sources], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // --- The code, and Claude --------------------------------------------------------
-  const [codeOpen, setCodeOpen] = useState(false);
-  const [codeDocument, setCodeDocument] = useState<string>();
-  const [codeReveal, setCodeReveal] = useState<{ from: number; to: number; nonce: number }>();
-  const [claudeOpen, setClaudeOpen] = useState(false);
-  const [devicesOpen, setDevicesOpen] = useState(false);
-  const codeCursor = useRef<{ path: string; line: number }>();
+  // --- The code, and Claude: both open the Upskale terminal (upskale-agents) ----------
+  // The code is edited, and Claude runs, in the terminal beside the browser:
+  // agents in tabs and panes and a text editor with Duet's completion and
+  // errors. This overlay keeps to editing the page itself.
   /** The file the page on screen is drawn from: its first page's. */
   const pageOnScreen = () => {
     for (const element of document.querySelectorAll(`[${ATTRIBUTE}]`)) {
@@ -1719,33 +1881,48 @@ export function App({ host }: { host: HTMLElement }) {
     }
     return project?.pages[0]?.id ?? project?.files[0]?.documentId;
   };
-  function toggleCode() {
-    setCodeOpen((on) => {
-      if (!on) setCodeDocument(selection[0]?.documentId ?? pageOnScreen());
-      return !on;
-    });
+  /** "Code": the selected widget's file at its line, else the page on screen, in the terminal's editor. */
+  function openCode() {
+    const picked = selection[0];
+    const documentId = picked?.documentId ?? pageOnScreen();
+    const file = documentId !== undefined ? fileOf(documentId) : undefined;
+    const line = picked && file ? file.source.slice(0, picked.from).split("\n").length : undefined;
+    openInTerminal(file?.path, line);
   }
-  // A widget selected while the code is open: its file, and it in view.
-  useEffect(() => {
-    const picked = selection[0];
-    if (!codeOpen || !picked) return;
-    setCodeDocument(picked.documentId);
-    setCodeReveal({ from: picked.from, to: picked.to, nonce: Date.now() });
-  }, [codeOpen, selection]);
-  /** What the person is looking at, for Claude: the code's cursor, else the selected widget, else the page. */
-  const lookingAt = () => {
-    if (codeOpen && codeCursor.current) return `The person has ${codeCursor.current.path} open, at line ${codeCursor.current.line}.`;
-    const picked = selection[0];
-    const file = picked && fileOf(picked.documentId);
-    if (picked && file) {
-      const line = file.source.slice(0, picked.from).split("\n").length;
-      return `The person has selected a widget in ${file.path}, at line ${line}.`;
-    }
-    const page = pageOnScreen();
-    const shown = page ? fileOf(page) : undefined;
-    return shown ? `The page on screen is ${shown.path} (${location.pathname}).` : undefined;
-  };
-  const claudeMode = useDuetClaude(project, lookingAt);
+  /** "Claude": the project's agents, in the terminal. */
+  function openClaude() {
+    openInTerminal();
+  }
+  /**
+   * "Prompt at…" in a widget's menu: a request about it, sent to the
+   * project's agent in the Upskale terminal (foreman) with where it is: the
+   * file, the line and the widget, as Studio's desktop app sends it.
+   */
+  function promptAt(documentId: string) {
+    const file = fileOf(documentId);
+    if (!file) return undefined;
+    const where = (at: { offset: number; widget?: string }) =>
+      `${file.path}:${file.source.slice(0, at.offset).split("\n").length}${at.widget ? ` · ${at.widget}` : ""}`;
+    return {
+      label: where,
+      send: async (text: string, at: { offset: number; widget?: string }) => {
+        const prompt = `<duet-focus>
+Open: ${where(at)}. That's what "this" or "here" means.
+</duet-focus>
+
+${text.trim()}`;
+        const how = await openTerminal(undefined, undefined, prompt);
+        setNotice(how === "focused" ? "Sent to the Upskale terminal." : "Opening the Upskale terminal with your prompt…");
+        return "foreman" as const;
+      },
+    };
+  }
+  function openInTerminal(path?: string, line?: number) {
+    openTerminal(path, line).then(
+      (how) => setNotice(how === "focused" ? "Shown in the Upskale terminal that's already open." : "Opening the Upskale terminal…"),
+      (problem: Error) => setNotice(problem.message),
+    );
+  }
 
   // --- Data lists -------------------------------------------------------------------
   /** The page a data list goes on: the selection's, else the page on screen. */
@@ -1804,8 +1981,8 @@ export function App({ host }: { host: HTMLElement }) {
       event.stopPropagation();
       setThemeOpen(false);
     };
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
+    bothWindows.addEventListener("keydown", escape, true);
+    return () => bothWindows.removeEventListener("keydown", escape, true);
   }, [themeOpen]);
 
   function applyTheme(config: StudioConfig, details: { name: string; description: string }) {
@@ -1845,12 +2022,20 @@ export function App({ host }: { host: HTMLElement }) {
           (box, index) =>
             box && (
               <div key={index} className={"duet-box is-selected" + (multi ? " is-multi" : "") + (pending ? " is-pending" : "")} style={boxStyle(box)}>
-                {!multi && index === 0 && sizer && !drag && !nudge?.text.startsWith("left") && (
+                {!multi && index === 0 && sizer && !drag && !nudge?.moving && (
                   <ResizeHandles
                     sizer={sizer}
                     active={resizingNow}
                     onStart={startResize}
                     onType={(event) => primary && openSizeBox(primary, event.clientX, event.clientY)}
+                  />
+                )}
+                {!multi && index === 0 && anchors && !drag && !nudge && !resizingNow && (
+                  <AnchorPicker
+                    anchors={anchors}
+                    below={box.top + box.height + 40 < window.innerHeight}
+                    onPick={(side) => primary && setAnchor(primary, side)}
+                    onFixed={(fixed) => primary && setFixed(primary, fixed)}
                   />
                 )}
                 {selection[index] && (
@@ -1878,20 +2063,12 @@ export function App({ host }: { host: HTMLElement }) {
           <span className="duet-file-drop-label">{fileDrop.problem ? "Can't replace this one" : "Drop to replace this image"}</span>
         </div>
       )}
-      {editing && !paused && fileDrop && (fileDrop.problem || !fileDrop.box) && (
-        <p className="duet-notice duet-file-drop-hint" role="status">
-          {fileDrop.problem}
-        </p>
-      )}
       {editing && !paused && pending && slow && (
         <span className="duet-updating" role="status" style={updatingStyle(shownBoxes.at(-1))}>
           Updating…
         </span>
       )}
       {drag?.target && <div className={`duet-drop is-${drag.target.placement}${drag.target.horizontal ? " is-horizontal" : ""}`} style={dropStyle(drag.target)} />}
-      {sizeBox && (
-        <SizeBox key={sizeBox.mark.documentId + ":" + sizeBox.mark.from} box={sizeBox} onApply={applySizeBox} onClose={() => setSizeBox(undefined)} />
-      )}
       {nudge && (
         <div className="duet-drag-label" style={{ left: nudge.x + 14, top: nudge.y + 14 }}>
           {nudge.text}
@@ -1903,6 +2080,15 @@ export function App({ host }: { host: HTMLElement }) {
         </div>
       )}
 
+      <Chrome editing={editing}>
+      {editing && !paused && fileDrop && (fileDrop.problem || !fileDrop.box) && (
+        <p className="duet-notice duet-file-drop-hint" role="status">
+          {fileDrop.problem}
+        </p>
+      )}
+      {sizeBox && (
+        <SizeBox key={sizeBox.mark.documentId + ":" + sizeBox.mark.from} box={sizeBox} onApply={applySizeBox} onClose={() => setSizeBox(undefined)} />
+      )}
       {paused && (
         <div className="duet-stale" role="status">
           <strong>
@@ -1920,7 +2106,7 @@ export function App({ host }: { host: HTMLElement }) {
       {editing && !paused && multi && !drag && !themeOpen && (
         <MultiBar
           count={selection.length}
-          box={selectionBox}
+          box={selectionBox && boxToChrome(selectionBox)}
           targets={moveTargets}
           onWrap={wrapSelection}
           onMove={moveSelection}
@@ -1936,7 +2122,7 @@ export function App({ host }: { host: HTMLElement }) {
           request={card}
           source={sources[card.documentId]}
           file={fileOf(card.documentId)?.path ?? ""}
-          box={boxes.at(-1)}
+          box={boxes.at(-1) && boxToChrome(boxes.at(-1)!)}
           point={cardAt}
           components={components}
           currentComponent={currentComponent(card.documentId)}
@@ -1975,6 +2161,7 @@ export function App({ host }: { host: HTMLElement }) {
             throw new Error("Add components as files in components/: duet dev doesn't import Studio's library yet.");
           }}
           readOnly={false}
+          onPromptAt={promptAt(menu.mark.documentId)}
           onEdit={(edit) => {
             const documentId = menu.mark.documentId;
             const before = sources[documentId];
@@ -2021,62 +2208,37 @@ export function App({ host }: { host: HTMLElement }) {
       )}
 
       {themeOpen && project && (
+        // A drawer from the right, the window's height: its title and its
+        // Apply stay where they are, and only what's between them scrolls.
         <div
-          className="duet-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Theme and settings"
+          className="duet-drawer-layer"
           onPointerDown={(event) => {
-            // A press on the backdrop, not the dialog, closes it.
+            // A press beside the drawer, not on it, closes it.
             if (event.target === event.currentTarget) setThemeOpen(false);
           }}
         >
-          <div className="duet-modal-panel">
-        <ConfigDialog
-          config={project.config}
-          theme="light"
-          readOnly={false}
-          details={{ name: project.name, description: project.description ?? "" }}
-          facts={[
-            { label: "Settings file", value: "duet.json" },
-            { label: "Pages", value: String(project.pages.length) },
-          ]}
-          onApply={applyTheme}
-          onClose={() => setThemeOpen(false)}
-        />
+          <div className="duet-drawer" role="dialog" aria-modal="true" aria-label="Theme and settings">
+            <ConfigDialog
+              config={project.config}
+              theme="light"
+              readOnly={false}
+              details={{ name: project.name, description: project.description ?? "" }}
+              facts={[
+                { label: "Settings file", value: "duet.json" },
+                { label: "Pages", value: String(project.pages.length) },
+              ]}
+              onApply={applyTheme}
+              onClose={() => setThemeOpen(false)}
+            />
           </div>
         </div>
       )}
 
-      {codeOpen && project && codeDocument && (
-        <CodePanel
-          project={project}
-          components={components}
-          documentId={codeDocument}
-          reveal={codeReveal}
-          onDocument={(documentId) => {
-            setCodeDocument(documentId);
-            setCodeReveal(undefined);
-          }}
-          onCursor={(where) => (codeCursor.current = where)}
-          onClose={() => setCodeOpen(false)}
-        />
-      )}
-      {claudeOpen && (
-        <ClaudeFloat>
-          <ClaudePanel
-            mode={claudeMode}
-            onClose={() => setClaudeOpen(false)}
-            intro="Ask Claude to change this project. It edits the files here, duet check runs after each edit, and the page rebuilds as it goes."
-            suggestions={["Add a contact page with a form", "Make the header sticky on scroll", "Explain how this page gets its data"]}
-          />
-        </ClaudeFloat>
-      )}
       <Launcher
-        codeOpen={codeOpen}
-        claudeOpen={claudeOpen}
-        onToggleCode={toggleCode}
-        onToggleClaude={() => setClaudeOpen((on) => !on)}
+        codeOpen={false}
+        claudeOpen={false}
+        onToggleCode={openCode}
+        onToggleClaude={openClaude}
         devicesOpen={devicesOpen}
         onToggleDevices={IN_DEVICE ? undefined : () => setDevicesOpen((on) => !on)}
         editing={editing}
@@ -2111,8 +2273,22 @@ export function App({ host }: { host: HTMLElement }) {
           </button>
         </p>
       )}
+      </Chrome>
     </div>
   );
+}
+
+/**
+ * The editor's own pieces (the launcher, menus, cards, panels, notices): in
+ * a Devices frame, drawn in the window around it, at their full size, rather
+ * than on the device's screen (host/portal.ts); else here, with the rest.
+ */
+function Chrome({ editing, children }: { editing: boolean; children: ReactNode }) {
+  const root = chromeRoot();
+  useEffect(() => {
+    root?.toggleAttribute("data-editing", editing);
+  }, [root, editing]);
+  return root ? createPortal(children, root) : <>{children}</>;
 }
 
 /**
@@ -2251,6 +2427,84 @@ function BoxLabel({
   );
 }
 
+/**
+ * A selected Positioned's sides: Left or Right, Top or Bottom. The lit ones
+ * are written; picking the other holds it by that side instead, where it is.
+ * Both lit: stretched between them, and picking one holds it by that one.
+ */
+function AnchorPicker({
+  anchors,
+  below,
+  onPick,
+  onFixed,
+}: {
+  anchors: Anchors;
+  below: boolean;
+  onPick: (side: Side) => void;
+  onFixed: (fixed: boolean) => void;
+}) {
+  const frame = anchors.fixed === true ? "window" : "Stack";
+  const button = (side: Side, label: string, axis: "x" | "y") => {
+    const held = anchors[axis];
+    const on = held === side || held === "both";
+    const title =
+      held === side
+        ? `Held by its ${side}: it keeps its distance from the ${frame}'s ${side}`
+        : held === "both"
+          ? `Stretched between both sides: hold it by its ${side} only`
+          : `Hold it by its ${side} instead: its distance from the ${frame}'s ${side}, where it is now`;
+    return (
+      <button
+        type="button"
+        className={"duet-anchor" + (on ? " is-on" : "")}
+        aria-pressed={on}
+        title={title}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          onPick(side);
+        }}
+      >
+        {label}
+      </button>
+    );
+  };
+  return (
+    <span className={"duet-anchors" + (below ? "" : " is-inside")} role="group" aria-label="Which sides it's held to">
+      <span className="duet-anchors-pair">
+        {button("left", "Left", "x")}
+        {button("right", "Right", "x")}
+      </span>
+      <span className="duet-anchors-pair">
+        {button("top", "Top", "y")}
+        {button("bottom", "Bottom", "y")}
+      </span>
+      <span className="duet-anchors-pair">
+        <button
+          type="button"
+          className={"duet-anchor" + (anchors.fixed === true ? " is-on" : "")}
+          aria-pressed={anchors.fixed === true}
+          disabled={anchors.fixed === "worked out"}
+          title={
+            anchors.fixed === "worked out"
+              ? "Whether it's pinned is worked out (its fixed is an expression): change that in its properties"
+              : anchors.fixed
+                ? "Pinned to the window: it stays put as the page scrolls. Click to put it back in its Stack"
+                : "Pin it to the window (fixed): it stays put as the page scrolls, above the page"
+          }
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onFixed(anchors.fixed !== true);
+          }}
+        >
+          Window
+        </button>
+      </span>
+    </span>
+  );
+}
+
 /** Where a dragged widget would land: a line on the target's edge, or around it for inside. */
 function dropStyle(target: NonNullable<Drag["target"]>) {
   const { box, placement, horizontal } = target;
@@ -2302,8 +2556,8 @@ function SizeBox({ box, onApply, onClose }: { box: SizeBoxState; onApply: (value
     first.current?.select();
   }, []);
   const where = box.sizer.kind === "wrap" ? "It takes no size of its own: it goes in a new SizedBox. " : box.sizer.kind === "parent" ? "Set on the SizedBox or Positioned around it. " : "";
-  const left = Math.max(8, Math.min(box.x + 12, window.innerWidth - 220));
-  const top = Math.max(8, Math.min(box.y + 12, window.innerHeight - 150));
+  const left = Math.max(8, Math.min(box.x + 12, portalWindow().innerWidth - 220));
+  const top = Math.max(8, Math.min(box.y + 12, portalWindow().innerHeight - 150));
   return (
     <form
       className="duet-size-box"

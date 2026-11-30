@@ -326,15 +326,16 @@ func (e *emitter) token(node *cdsl.Expr) string {
 			e.use(iconPackages[library], glyph)
 			return glyph
 		}
-		// Any of Material's own: MaterialIcons.local_pizza is MdLocalPizza.
-		if family == "MaterialIcons" && registry.MaterialIconNames[key] {
-			glyph := "Md"
-			for _, part := range strings.Split(key, "_") {
-				if part != "" {
-					glyph += strings.ToUpper(part[:1]) + part[1:]
+		// Any of a library's own: MaterialIcons.local_pizza is MdLocalPizza,
+		// FeatherIcons.shoppingBag LuShoppingBag, BootstrapIcons.bag_fill BsBagFill.
+		if registry.IsIconName(family, key) {
+			glyph, pkg := registry.WebGlyph(family, key), registry.WebPackage(family)
+			if e.in.Icons != nil {
+				if has, known := e.in.Icons(pkg, glyph); known && !has {
+					e.fail(node, "There's no icon "+node.Name+": "+pkg+" has no "+glyph+".")
 				}
 			}
-			e.use(iconPackages["material"], glyph)
+			e.use(pkg, glyph)
 			return glyph
 		}
 		e.fail(node, "There's no icon "+node.Name+".")
@@ -854,6 +855,18 @@ func (e *emitter) widgetElement(node *cdsl.Expr, s scope, key string) string {
 	}
 	for _, name := range a.Keys() {
 		value := a.Get(name)
+		if node.Name == "Icon" {
+			// The website's own icon (web), else the one for every platform;
+			// the app's (mobile) isn't the website's.
+			switch {
+			case name == "mobile" || name == "web" && a.Has("name"):
+				continue
+			case name == "name" && a.Has("web"):
+				value = a.Get("web")
+			case name == "web":
+				name = "name"
+			}
+		}
 		t, ok := entry.Param(name)
 		if !ok {
 			e.fail(value, node.Name+"."+name+" is not a parameter of "+node.Name+".")

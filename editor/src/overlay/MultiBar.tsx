@@ -1,6 +1,7 @@
 // What can be done with several selected widgets, on a bar floating above
 // them: wrap them in one Column, Row…; move them into another widget (each
 // one listed, outlined on the page as it's hovered); delete them.
+import { portalWindow, bothWindows } from "../host/portal";
 import { useEffect, useRef, useState } from "react";
 import { MdClose, MdDeleteOutline, MdDriveFileMove, MdExpandMore, MdOutlineWrapText } from "react-icons/md";
 import { MULTI_WRAPPERS, type MultiWrapper } from "../studio/lib/studio/sourceEdits";
@@ -42,17 +43,17 @@ export function MultiBar({
     const outside = (event: PointerEvent) => {
       if (!event.composedPath().includes(root.current as EventTarget)) setOpen(undefined);
     };
-    window.addEventListener("pointerdown", outside, true);
-    return () => window.removeEventListener("pointerdown", outside, true);
+    bothWindows.addEventListener("pointerdown", outside, true);
+    return () => bothWindows.removeEventListener("pointerdown", outside, true);
   }, [open]);
   useEffect(() => {
     if (open !== "move") onHoverTarget(undefined);
   }, [open, onHoverTarget]);
 
-  const width = Math.min(WIDTH, window.innerWidth - 24);
-  const left = box ? Math.max(12, Math.min(box.left + box.width / 2 - width / 2, window.innerWidth - width - 12)) : 12;
+  const width = Math.min(WIDTH, portalWindow().innerWidth - 24);
+  const left = box ? Math.max(12, Math.min(box.left + box.width / 2 - width / 2, portalWindow().innerWidth - width - 12)) : 12;
   const above = box ? box.top - 52 : 12;
-  const top = above >= 12 ? above : Math.min((box?.top ?? 0) + (box?.height ?? 0) + 10, window.innerHeight - 60);
+  const top = above >= 12 ? above : Math.min((box?.top ?? 0) + (box?.height ?? 0) + 10, portalWindow().innerHeight - 60);
 
   return (
     <div className="duet-multibar" ref={root} role="toolbar" aria-label={`${count} widgets selected`} style={{ left, top, width }}>

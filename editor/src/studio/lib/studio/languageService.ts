@@ -1,6 +1,6 @@
 // Synced from Upskale Studio (upskaleapp/src/lib/studio/languageService.ts). Edit it there, then npm run sync.
 import { RENAMED, SUPERSEDED } from "./renames";
-import { isMaterialIcon } from "./materialIcons";
+import { isIconName } from "./iconNames";
 import { FLUTTER_PLACEHOLDERS } from "./flutterSupport";
 import { validInputName } from "./formRuntime";
 import {
@@ -401,7 +401,8 @@ export function analyzeSource(
         if (
           !(
             tokenFamilies[family]?.includes(field) ||
-            (family === "MaterialIcons" && isMaterialIcon(field)) ||
+            // Any icon of a library, by its own name (iconNames.ts).
+            isIconName(family, field) ||
             activeCustomTokens(family).includes(field)
           ) ||
           rest.length
@@ -597,8 +598,9 @@ export function analyzeSource(
         issue(node.args.flex, "flex must be an integer from 1 to 100.");
     }
     if (node.name === "Positioned") {
-      if (parent?.name !== "Stack")
-        issue(node, "Positioned must be a direct Stack child.");
+      // Pinned to the window (fixed: true), it needs no Stack.
+      if (parent?.name !== "Stack" && literalValue(node.args.fixed) !== true)
+        issue(node, "Positioned must be a direct Stack child (or fixed: true, pinned to the window).");
       for (const axis of [
         ["left", "right", "width"],
         ["top", "bottom", "height"],
@@ -613,6 +615,9 @@ export function analyzeSource(
             "Positioned accepts at most two of " + axis.join("/") + ".",
           );
     }
+    // An icon for each platform: name, or one of its own for each.
+    if (node.name === "Icon" && !node.args.name && !(node.args.web && node.args.mobile))
+      issue(node, "Icon needs a name, or a web and a mobile icon.");
     if (node.name === "Layer" && parent?.name !== "Layers")
       issue(node, "Layer must be a direct Layers overlay.");
     if (["Stack", "Positioned", "SizedBox"].includes(node.name))

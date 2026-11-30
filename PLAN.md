@@ -574,10 +574,12 @@ In order:
    still run, with a warning (`SubmitExampleOrder` too, not rewritten: its
    arguments differ); the templates use the new names. In a duet project
    whose `duet.json` doesn't name `providers.upskale`, `duet check` reports
-   the shop's data (`Tenant.`, `Client.`), actions, record routes,
+   the shop's data (`Client.`), actions, record routes,
    `formatMoney`/`discountPercent` and its schemas as the provider's.
    `Schema(type:, values:)` writes any schema.org type into the website's
-   head as JSON-LD (records take quoted keys for `"@type"`). The registry
+   head as JSON-LD (records take quoted keys for `"@type"`). `Tenant.`
+   queries need no provider: with no `providers.upskale.api` they read the
+   sandbox (`project.SandboxAPI`, or `DUET_SANDBOX_URL`). The registry
    says what each thing does everywhere, not "in the preview".
    **Still to do:** moving the shop's code itself out of the compilers
    and runtimes into a provider package (today it's gated, not separate).

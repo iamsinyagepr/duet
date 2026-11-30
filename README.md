@@ -39,8 +39,10 @@ Docs: <https://duet.upskalelabs.dev>. The VS Code extension is in
 
 Start from an Upskale Studio storefront with
 `duet new my-bakery --template maison-crumb`. Browse all 25 templates at
-<https://duet.upskalelabs.dev/templates>. They run on sample data until you
-set `providers.upskale.api` in `duet.json`.
+<https://duet.upskalelabs.dev/templates>. Until you set
+`providers.upskale.api` in `duet.json`, their `Tenant` data comes from the
+sandbox, a sample business's stores and menu (`DUET_SANDBOX_URL` points it
+elsewhere).
 
 Duet was CDSL, the language [Upskale Studio](https://upskalelabs.dev) is
 written in, and Studio still runs on it. [PLAN.md](PLAN.md) covers how it

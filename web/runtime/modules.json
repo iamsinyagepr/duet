@@ -7,8 +7,8 @@
   "src/studio/runtime.tsx": "269a2e596a233f242dd26d9e68f7647f811d37f18c08c97ed1c73acef70f2983",
   "src/studio/storefront.ts": "aea299b4601c033470fd2de611a0e47f5517b423ce0799e90337af5cd6c6ac0a",
   "src/studio/visitor.ts": "e9eeb9f23d6a93392a161b84f9187856415ac8e4d406495a3f1c5fde1fe5d3fe",
-  "src/studio/widgets.tsx": "917826d32703af2b269871e7b5afd6c7f1e04c26f90d191bda665609ae355b21",
-  "src/studio/studio.css": "70ebd77b0153b9da91a9320cd43e352b58941c6905646ef317f922805b1fed59"
+  "src/studio/widgets.tsx": "2695a639016e807a826f2cf54478200ddf186102afd06957ddc65d5378368934",
+  "src/studio/studio.css": "4de30a9ea64bcbf7e75bbc57b4a95fa2181e15871a45aea25fefcabb3efb27c1"
  },
  "files": [
   {
@@ -3757,12 +3757,24 @@
    "always": false
   },
   {
+   "id": "widgets:textAligns",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "textAligns"
+   ],
+   "code": "// An Anchor as [justify-content, align-items] in a row.\n/** How a Text, as wide as what it's in, places its words where its parent would have placed it. */\nconst textAligns: Record<string, string> = { \"flex-start\": \"start\", center: \"center\", \"flex-end\": \"end\" };",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
    "id": "widgets:anchors",
    "file": "src/studio/widgets.tsx",
    "names": [
     "anchors"
    ],
-   "code": "// An Anchor as [justify-content, align-items] in a row.\nconst anchors: Record<string, [string, string]> = {\n  topLeft: [\"flex-start\", \"flex-start\"], topCenter: [\"center\", \"flex-start\"], top: [\"center\", \"flex-start\"],\n  topRight: [\"flex-end\", \"flex-start\"], centerLeft: [\"flex-start\", \"center\"], left: [\"flex-start\", \"center\"],\n  center: [\"center\", \"center\"], centerRight: [\"flex-end\", \"center\"], right: [\"flex-end\", \"center\"],\n  bottomLeft: [\"flex-start\", \"flex-end\"], bottomCenter: [\"center\", \"flex-end\"], bottom: [\"center\", \"flex-end\"],\n  bottomRight: [\"flex-end\", \"flex-end\"],\n};",
+   "code": "const anchors: Record<string, [string, string]> = {\n  topLeft: [\"flex-start\", \"flex-start\"], topCenter: [\"center\", \"flex-start\"], top: [\"center\", \"flex-start\"],\n  topRight: [\"flex-end\", \"flex-start\"], centerLeft: [\"flex-start\", \"center\"], left: [\"flex-start\", \"center\"],\n  center: [\"center\", \"center\"], centerRight: [\"flex-end\", \"center\"], right: [\"flex-end\", \"center\"],\n  bottomLeft: [\"flex-start\", \"flex-end\"], bottomCenter: [\"center\", \"flex-end\"], bottom: [\"center\", \"flex-end\"],\n  bottomRight: [\"flex-end\", \"flex-end\"],\n};",
    "dependencies": [],
    "imports": [],
    "classes": [],
@@ -3842,7 +3854,7 @@
    "names": [
     "FlexBox"
    ],
-   "code": "function FlexBox(p: P & { axis: \"horizontal\" | \"vertical\"; kind: \"Column\" | \"Row\" | \"Flex\" }) {\n  const vertical = p.axis === \"vertical\";\n  const cross = p.crossAxisAlignment ?? p.align ?? (p.kind === \"Flex\" ? \"center\" : \"stretch\");\n  const main = p.mainAxisAlignment ?? p.justify;\n  const size = p.mainAxisSize ?? (p.kind === \"Column\" ? \"min\" : \"max\");\n  const style: CSSProperties = {\n    flexDirection: vertical ? \"column\" : \"row\",\n    gap: has(p.gap) ? px(p.gap) : undefined,\n    padding: rt.padding(p.padding),\n    alignItems: crossAlign[cross] ?? \"stretch\",\n    justifyContent: main ? mainAlign[main] : undefined,\n    flexWrap: p.wrap ? \"wrap\" : undefined,\n    width: !vertical && size === \"min\" ? \"max-content\" : undefined,\n    height: vertical && size === \"max\" ? \"100%\" : undefined,\n  };\n  return (\n    <div className={\"studio-flex\" + (vertical ? \" is-vertical\" : \" is-horizontal\")} style={style}>\n      {rt.kids(p.children)}\n    </div>\n  );\n}",
+   "code": "function FlexBox(p: P & { axis: \"horizontal\" | \"vertical\"; kind: \"Column\" | \"Row\" | \"Flex\" }) {\n  const vertical = p.axis === \"vertical\";\n  const cross = p.crossAxisAlignment ?? p.align ?? (p.kind === \"Flex\" ? \"center\" : \"stretch\");\n  const main = p.mainAxisAlignment ?? p.justify;\n  const size = p.mainAxisSize ?? (p.kind === \"Column\" ? \"min\" : \"max\");\n  const style: CSSProperties = {\n    flexDirection: vertical ? \"column\" : \"row\",\n    gap: has(p.gap) ? px(p.gap) : undefined,\n    padding: rt.padding(p.padding),\n    alignItems: crossAlign[cross] ?? \"stretch\",\n    justifyContent: main ? mainAlign[main] : undefined,\n    flexWrap: p.wrap ? \"wrap\" : undefined,\n    width: !vertical && size === \"min\" ? \"max-content\" : undefined,\n    height: vertical && size === \"max\" ? \"100%\" : undefined,\n  };\n  // A column's Texts fill it: they place their words as it would place them.\n  if (vertical) (style as Record<string, unknown>)[\"--studio-text-align\"] = textAligns[crossAlign[cross]] ?? \"start\";\n  return (\n    <div className={\"studio-flex\" + (vertical ? \" is-vertical\" : \" is-horizontal\")} style={style}>\n      {rt.kids(p.children)}\n    </div>\n  );\n}",
    "dependencies": [
     "runtime:kids",
     "runtime:padding",
@@ -3850,14 +3862,16 @@
     "widgets:crossAlign",
     "widgets:has",
     "widgets:mainAlign",
-    "widgets:px"
+    "widgets:px",
+    "widgets:textAligns"
    ],
    "imports": [
     "CSSProperties",
     "rt"
    ],
    "classes": [
-    "studio-flex"
+    "studio-flex",
+    "studio-text-align"
    ],
    "always": false
   },
@@ -4086,14 +4100,19 @@
    "names": [
     "Positioned"
    ],
-   "code": "export function Positioned(p: P) {\n  const anchor = useContext(StackContext);\n  const style: CSSProperties = { position: \"absolute\" };\n  for (const name of [\"top\", \"right\", \"bottom\", \"left\", \"width\", \"height\"] as const) {\n    if (typeof p[name] === \"number\") (style as any)[name] = p[name];\n  }\n  if (p.left == null && p.right == null) {\n    if (anchor.includes(\"Right\") || anchor === \"right\") style.right = 0;\n    else if (anchor.includes(\"Left\") || anchor === \"left\") style.left = 0;\n    else {\n      style.left = \"50%\";\n      style.transform = \"translateX(-50%)\";\n    }\n  }\n  if (p.top == null && p.bottom == null) {\n    if (anchor.startsWith(\"bottom\")) style.bottom = 0;\n    else if (anchor.startsWith(\"top\")) style.top = 0;\n    else {\n      style.top = \"50%\";\n      style.transform = (style.transform ?? \"\") + \" translateY(-50%)\";\n    }\n  }\n  return (\n    <div className=\"studio-positioned\" style={style}>\n      {p.child}\n    </div>\n  );\n}",
+   "code": "/**\n * A Stack's child placed by its offsets from the Stack's sides; fixed: from\n * the window's, where it stays as the page scrolls, above the page. Fixed,\n * it's drawn in <body> once the page is running (on the server, and in the\n * first render that takes over its HTML, where it is), so nothing it's\n * inside (a transform, a clip) can hold it.\n */\nexport function Positioned(p: P) {\n  const stackAnchor = useContext(StackContext);\n  const fixed = rt.truthy(p.fixed);\n  // Missing offsets: the window's top left, fixed; else where its Stack puts children.\n  const anchor = fixed ? \"topLeft\" : stackAnchor;\n  const [running, setRunning] = useState(false);\n  useEffect(() => setRunning(true), []);\n  const style: CSSProperties = { position: fixed ? \"fixed\" : \"absolute\" };\n  for (const name of [\"top\", \"right\", \"bottom\", \"left\", \"width\", \"height\"] as const) {\n    if (typeof p[name] === \"number\") (style as any)[name] = p[name];\n  }\n  if (p.left == null && p.right == null) {\n    if (anchor.includes(\"Right\") || anchor === \"right\") style.right = 0;\n    else if (anchor.includes(\"Left\") || anchor === \"left\") style.left = 0;\n    else {\n      style.left = \"50%\";\n      style.transform = \"translateX(-50%)\";\n    }\n  }\n  if (p.top == null && p.bottom == null) {\n    if (anchor.startsWith(\"bottom\")) style.bottom = 0;\n    else if (anchor.startsWith(\"top\")) style.top = 0;\n    else {\n      style.top = \"50%\";\n      style.transform = (style.transform ?? \"\") + \" translateY(-50%)\";\n    }\n  }\n  const placed = (\n    <div className={\"studio-positioned\" + (fixed ? \" is-fixed\" : \"\")} style={style}>\n      {p.child}\n    </div>\n  );\n  return fixed && running && typeof document !== \"undefined\" ? createPortal(placed, document.body) : placed;\n}",
    "dependencies": [
+    "runtime:truthy",
     "widgets:P",
     "widgets:StackContext"
    ],
    "imports": [
     "CSSProperties",
-    "useContext"
+    "createPortal",
+    "rt",
+    "useContext",
+    "useEffect",
+    "useState"
    ],
    "classes": [
     "studio-positioned"
@@ -4187,7 +4206,7 @@
    "names": [
     "Box"
    ],
-   "code": "export function Box(p: P) {\n  const appear = useAppear(p.onAppear);\n  const long = useLongPress(p.onLongPress);\n  const hover = p.onHover\n    ? { onPointerEnter: () => p.onHover({ value: true }), onPointerLeave: (event: unknown) => { p.onHover({ value: false }); (long.handlers as P).onPointerLeave?.(event); } }\n    : {};\n  const placed = has(p.alignment) ? anchors[String(p.alignment)] : undefined;\n  const circle = p.shape === \"circle\";\n  const transform = [has(p.rotate) && `rotate(${n(p.rotate)}deg)`, has(p.scale) && `scale(${n(p.scale)})`].filter(Boolean).join(\" \");\n  const style: CSSProperties = {\n    padding: rt.padding(p.padding),\n    margin: rt.padding(p.margin),\n    backgroundColor: rt.paint(p.background),\n    backgroundImage: typeof p.gradient === \"string\" ? p.gradient : undefined,\n    ...(placed && { display: \"flex\", justifyContent: placed[0], alignItems: placed[1] }),\n    transform: transform || undefined,\n    opacity: has(p.opacity) ? Math.max(0, Math.min(1, n(p.opacity))) : undefined,\n    transition: has(p.transition) ? `all ${Math.max(0, n(p.transition))}ms ease-out` : undefined,\n    borderRadius: circle ? \"50%\" : has(p.radius) ? px(p.radius) : undefined,\n    border: rt.borderCss(p.border),\n    width: px(p.width),\n    height: px(p.height),\n    minWidth: px(p.minWidth),\n    minHeight: px(p.minHeight),\n    maxWidth: px(p.maxWidth),\n    maxHeight: px(p.maxHeight),\n    aspectRatio: has(p.aspectRatio) && n(p.aspectRatio) > 0 ? String(n(p.aspectRatio)) : undefined,\n    overflow: rt.truthy(p.clip) || circle ? \"hidden\" : undefined,\n    boxShadow: shadows[p.shadow],\n    flexShrink: has(p.width) || has(p.height) ? 0 : undefined,\n  };\n  const id = has(p.id) ? \"studio-\" + rt.text(p.id) : undefined;\n  if (p.onTap) {\n    return (\n      <button\n        type=\"button\"\n        id={id}\n        ref={appear}\n        className=\"studio-box studio-tap\"\n        aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n        style={style}\n        {...long.handlers}\n        {...hover}\n        onClick={(event) => {\n          // The innermost tap is the one meant, as in the app.\n          event.stopPropagation();\n          if (long.pressed.current) {\n            long.pressed.current = false;\n            return;\n          }\n          p.onTap({});\n        }}\n      >\n        {p.child}\n      </button>\n    );\n  }\n  return (\n    <div\n      id={id}\n      ref={appear}\n      className=\"studio-box\"\n      role={has(p.ariaLabel) ? \"group\" : undefined}\n      aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n      style={style}\n      {...long.handlers}\n      {...hover}\n    >\n      {p.child}\n    </div>\n  );\n}",
+   "code": "export function Box(p: P) {\n  const appear = useAppear(p.onAppear);\n  const long = useLongPress(p.onLongPress);\n  const hover = p.onHover\n    ? { onPointerEnter: () => p.onHover({ value: true }), onPointerLeave: (event: unknown) => { p.onHover({ value: false }); (long.handlers as P).onPointerLeave?.(event); } }\n    : {};\n  const placed = has(p.alignment) ? anchors[String(p.alignment)] : undefined;\n  const circle = p.shape === \"circle\";\n  const transform = [has(p.rotate) && `rotate(${n(p.rotate)}deg)`, has(p.scale) && `scale(${n(p.scale)})`].filter(Boolean).join(\" \");\n  const style: CSSProperties = {\n    padding: rt.padding(p.padding),\n    margin: rt.padding(p.margin),\n    backgroundColor: rt.paint(p.background),\n    backgroundImage: typeof p.gradient === \"string\" ? p.gradient : undefined,\n    ...(placed && { display: \"flex\", justifyContent: placed[0], alignItems: placed[1], \"--studio-text-align\": textAligns[placed[0]] }),\n    transform: transform || undefined,\n    opacity: has(p.opacity) ? Math.max(0, Math.min(1, n(p.opacity))) : undefined,\n    transition: has(p.transition) ? `all ${Math.max(0, n(p.transition))}ms ease-out` : undefined,\n    borderRadius: circle ? \"50%\" : has(p.radius) ? px(p.radius) : undefined,\n    border: rt.borderCss(p.border),\n    width: px(p.width),\n    height: px(p.height),\n    minWidth: px(p.minWidth),\n    minHeight: px(p.minHeight),\n    maxWidth: px(p.maxWidth),\n    maxHeight: px(p.maxHeight),\n    aspectRatio: has(p.aspectRatio) && n(p.aspectRatio) > 0 ? String(n(p.aspectRatio)) : undefined,\n    overflow: rt.truthy(p.clip) || circle ? \"hidden\" : undefined,\n    boxShadow: shadows[p.shadow],\n    flexShrink: has(p.width) || has(p.height) ? 0 : undefined,\n  };\n  const id = has(p.id) ? \"studio-\" + rt.text(p.id) : undefined;\n  if (p.onTap) {\n    return (\n      <button\n        type=\"button\"\n        id={id}\n        ref={appear}\n        className=\"studio-box studio-tap\"\n        aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n        style={style}\n        {...long.handlers}\n        {...hover}\n        onClick={(event) => {\n          // The innermost tap is the one meant, as in the app.\n          event.stopPropagation();\n          if (long.pressed.current) {\n            long.pressed.current = false;\n            return;\n          }\n          p.onTap({});\n        }}\n      >\n        {p.child}\n      </button>\n    );\n  }\n  return (\n    <div\n      id={id}\n      ref={appear}\n      className=\"studio-box\"\n      role={has(p.ariaLabel) ? \"group\" : undefined}\n      aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n      style={style}\n      {...long.handlers}\n      {...hover}\n    >\n      {p.child}\n    </div>\n  );\n}",
    "dependencies": [
     "runtime:borderCss",
     "runtime:padding",
@@ -4200,6 +4219,7 @@
     "widgets:n",
     "widgets:px",
     "widgets:shadows",
+    "widgets:textAligns",
     "widgets:useAppear",
     "widgets:useLongPress"
    ],
@@ -4209,7 +4229,8 @@
    ],
    "classes": [
     "studio-box",
-    "studio-tap"
+    "studio-tap",
+    "studio-text-align"
    ],
    "always": false
   },
@@ -5702,7 +5723,7 @@
     "keyframes": ""
    },
    {
-    "code": ".studio-scaffold-body {\n  flex: 1 1 0;\n  min-height: 0;\n  min-width: 0;\n  overflow-y: auto;\n  display: flex;\n  flex-direction: column;\n}",
+    "code": ".studio-scaffold-body {\n  flex: 1 1 0;\n  min-height: 0;\n  min-width: 0;\n  /* Scrolls down, never across: a widget past its side (a Positioned moved\n     there) is cut off, as an app's would be, not a sideways scroll. */\n  overflow-x: hidden;\n  overflow-y: auto;\n  display: flex;\n  flex-direction: column;\n}",
     "wrap": "",
     "selectors": [
      [
@@ -5892,6 +5913,16 @@
     "keyframes": ""
    },
    {
+    "code": ".studio-positioned.is-fixed {\n  z-index: 35;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-positioned"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
     "code": ".studio-layers {\n  position: relative;\n}",
     "wrap": "",
     "selectors": [
@@ -6030,10 +6061,59 @@
     "keyframes": ""
    },
    {
-    "code": ".studio-text {\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  font-size: inherit;\n  font-weight: inherit;\n}",
+    "code": ".studio-text {\n  box-sizing: border-box;\n  width: 100%;\n  text-align: var(--studio-text-align, start);\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  font-size: inherit;\n  font-weight: inherit;\n}",
     "wrap": "",
     "selectors": [
      [
+      "studio-text"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-flex.is-horizontal > .studio-text,\n.studio-wrap > .studio-text,\n.studio-stack > .studio-text,\n.studio-positioned > .studio-text,\n:is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > .studio-text,\n:is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > :where([data-duet]) > .studio-text {\n  width: auto;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-flex",
+      "studio-text"
+     ],
+     [
+      "studio-text",
+      "studio-wrap"
+     ],
+     [
+      "studio-stack",
+      "studio-text"
+     ],
+     [
+      "studio-positioned",
+      "studio-text"
+     ],
+     [
+      "studio-flex"
+     ],
+     [
+      "studio-wrap"
+     ],
+     [
+      "studio-stack"
+     ],
+     [
+      "studio-positioned",
+      "studio-text"
+     ],
+     [
+      "studio-flex"
+     ],
+     [
+      "studio-wrap"
+     ],
+     [
+      "studio-stack"
+     ],
+     [
+      "studio-positioned",
       "studio-text"
      ]
     ],

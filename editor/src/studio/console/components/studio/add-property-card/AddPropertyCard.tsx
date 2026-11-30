@@ -1,5 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/add-property-card/AddPropertyCard.tsx). Edit it there, then npm run sync.
-import { portalRoot } from "../../../../../host/portal";
+import { portalRoot, portalWindow, bothWindows, insideOf } from "../../../../../host/portal";
 import { useRef, useState, useLayoutEffect, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { MdClose } from "react-icons/md";
@@ -37,8 +37,8 @@ export function AddPropertyCard({
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;
     setPosition({
-      left: Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)),
-      top: Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)),
+      left: Math.max(8, Math.min(x, portalWindow().innerWidth - rect.width - 8)),
+      top: Math.max(8, Math.min(y, portalWindow().innerHeight - rect.height - 8)),
     });
   }, [x, y]);
 
@@ -49,13 +49,13 @@ export function AddPropertyCard({
     // On the next tick, so a typed value that commits as its field loses focus
     // (Enter or blur) is written first.
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setTimeout(onClose);
+      if (!insideOf(box.current, event)) setTimeout(onClose);
     };
-    window.addEventListener("keydown", key);
-    window.addEventListener("pointerdown", outside, true);
+    bothWindows.addEventListener("keydown", key);
+    bothWindows.addEventListener("pointerdown", outside, true);
     return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("pointerdown", outside, true);
+      bothWindows.removeEventListener("keydown", key);
+      bothWindows.removeEventListener("pointerdown", outside, true);
     };
   }, [onClose]);
 

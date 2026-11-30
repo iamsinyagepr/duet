@@ -1,5 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-context-menu/StudioContextMenu.tsx). Edit it there, then npm run sync.
-import { portalRoot } from "../../../../../host/portal";
+import { portalRoot, bothDocuments, insideOf, isElement } from "../../../../../host/portal";
 import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { MenuItem } from "../../../../components/studio/StudioContextMenu";
@@ -33,15 +33,15 @@ export function StudioContextMenu({
   const [query, setQuery] = useState("");
   useEffect(() => {
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) onClose();
+      if (!insideOf(root.current, event)) onClose();
     };
-    document.addEventListener("pointerdown", outside);
+    bothDocuments.addEventListener("pointerdown", outside);
     const element = root.current;
     return () => {
-      document.removeEventListener("pointerdown", outside);
+      bothDocuments.removeEventListener("pointerdown", outside);
       // Give focus back only if nothing else (a picker the item opened) took it.
       const active = document.activeElement;
-      if (opener.current instanceof HTMLElement && (!active || active === document.body || element?.contains(active)))
+      if (isElement(opener.current) && (!active || active === document.body || element?.contains(active)))
         opener.current.focus();
     };
   }, []);

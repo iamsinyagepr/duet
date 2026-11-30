@@ -443,9 +443,9 @@ func (e *emitter) token(node *cdsl.Expr) string {
 			return glyph
 		}
 	}
-	// Any of Material's own: MaterialIcons.local_pizza.
-	if family == "MaterialIcons" && registry.MaterialIconNames[key] {
-		return "Icons." + key
+	// Any of a library's own: MaterialIcons.local_pizza, FeatherIcons.shoppingBag, BootstrapIcons.bag_fill.
+	if registry.IsIconName(family, key) {
+		return registry.DartGlyph(family, key)
 	}
 	if registry.InFamily(family, key) {
 		return q(key)

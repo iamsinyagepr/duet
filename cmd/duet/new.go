@@ -128,10 +128,10 @@ func runNew(args []string) error {
 	case "app":
 		fmt.Printf("  cd %s\n  duet build --target flutter\n  cd dist/flutter && flutter run\n", dir)
 	case "store":
-		fmt.Printf("  cd %s\n  duet dev\n\nIt runs on sample data. Put your business's API address in duet.json\n(providers.upskale.api) for its real stores.\n", dir)
+		fmt.Printf("  cd %s\n  duet dev\n\nIts Tenant data comes from the sandbox (a sample business's stores and menu).\nPut your business's API address in duet.json (providers.upskale.api) for its real stores.\n", dir)
 	default:
 		if storefront {
-			fmt.Printf("  cd %s\n  duet dev\n\nIt runs on sample data. Put your business's API address in duet.json\n(providers.upskale.api) for its real stores.\n", dir)
+			fmt.Printf("  cd %s\n  duet dev\n\nIts Tenant data comes from the sandbox (a sample business's stores and menu).\nPut your business's API address in duet.json (providers.upskale.api) for its real stores.\n", dir)
 		} else {
 			fmt.Printf("  cd %s\n  duet dev\n", dir)
 		}

@@ -116,13 +116,33 @@ for (const file of files) {
   // CodeMirror's tooltips (hover help, completion) on document.body → the
   // overlay's root too, where studio.css styles them.
   text = text.replace(/tooltips\(\{\s*parent:\s*document\.body\s*\}\)/g, "tooltips({ parent: portalRoot() })");
-  {
-    if (text !== before) {
-      const depth = file.split("/").length - 1;
-      const host = "../".repeat(depth + 1) + "host/portal";
-      text = `import { portalRoot } from "${host}";\n` + text;
-      portals++;
-    }
+  const names = text !== before ? ["portalRoot"] : [];
+  if (names.length) portals++;
+  // In a Devices frame, the editors draw in the window around it (see
+  // host/portal.ts): the room a menu has is that window's, a click outside
+  // it or a key pressed in it can happen in either window, and an element
+  // there is that window's (instanceof here says no). Studio's UI, as it
+  // comes, asks this window: it asks the seam instead.
+  if (file.endsWith(".tsx")) {
+    const swap = (pattern, replacement, name) => {
+      const next = text.replace(pattern, replacement);
+      if (next !== text && !names.includes(name)) names.push(name);
+      text = next;
+    };
+    swap(/\bwindow\.inner(Width|Height)\b/g, "portalWindow().inner$1", "portalWindow");
+    swap(/\bwindow\.(add|remove)EventListener\(/g, "bothWindows.$1EventListener(", "bothWindows");
+    swap(/\bdocument\.(add|remove)EventListener\(/g, "bothDocuments.$1EventListener(", "bothDocuments");
+    // A click outside a menu or card: by the event's path, which sees into
+    // the shadow root (its target, from the window, is the root's host).
+    swap(/([\w$]+)\.current\?\.contains\((event|e)\.target as Node\)/g, "insideOf($1.current, $2)", "insideOf");
+    swap(/([\w$.]+) instanceof HTMLInputElement\b/g, 'isTag($1, "INPUT")', "isTag");
+    swap(/([\w$.]+) instanceof HTMLElement\b/g, "isElement($1)", "isElement");
+    swap(/([\w$.]+) instanceof Node\b/g, "isNode($1)", "isNode");
+  }
+  if (names.length) {
+    const depth = file.split("/").length - 1;
+    const host = "../".repeat(depth + 1) + "host/portal";
+    text = `import { ${names.join(", ")} } from "${host}";\n` + text;
   }
   mkdirSync(dirname(join(out, file)), { recursive: true });
   writeFileSync(join(out, file), header(file) + text);

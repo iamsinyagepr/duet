@@ -129,6 +129,19 @@ export async function claudeSend(message: string, options: { mode: string; effor
   });
 }
 
+/**
+ * Opens the project in the Upskale terminal (foreman), with path (inside the project) open
+ * at line when given, or prompt sent to the project's agent ("Prompt at…"). Resolves "focused" when the project's terminal was already open.
+ */
+export async function openTerminal(path?: string, line?: number, prompt?: string): Promise<"opened" | "focused"> {
+  const answer = await call<{ ok: boolean; focused?: boolean }>("/terminal", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: path ?? "", line: line ?? 0, prompt: prompt ?? "" }),
+  });
+  return answer?.focused ? "focused" : "opened";
+}
+
 export async function claudePost(action: "cancel" | "terminal" | "sign-in"): Promise<void> {
   await call("/claude/" + action, { method: "POST" });
 }

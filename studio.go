@@ -159,6 +159,8 @@ type WebOptions struct {
 	Marks bool
 	// OverlayURL is duet dev's editor script, added to every page.
 	OverlayURL string
+	// Icons checks icons against the site's installed react-icons (web.InstalledIcons).
+	Icons web.Icons
 }
 
 // CompileWebWith is CompileWeb with a dev build's options.
@@ -169,6 +171,7 @@ func CompileWebWith(project Project, apiURL string, site json.RawMessage, option
 	return web.Compile(web.Input{
 		Marks:            options.Marks,
 		OverlayURL:       options.OverlayURL,
+		Icons:            options.Icons,
 		Name:             project.Name,
 		Description:      project.Description,
 		Pages:            project.Pages,

@@ -2,6 +2,7 @@
 // glowing in the brand's teal and its yellow, and a menu that floats above
 // it: editing on or off, the page's tree, the theme, and data lists to add.
 // While editing, Undo and Redo sit beside it.
+import { bothWindows } from "../host/portal";
 import { useEffect, useRef, useState } from "react";
 import { MdAccountTree, MdChevronRight, MdCode, MdDevices, MdExpandMore, MdPalette, MdRedo, MdUndo, MdViewList } from "react-icons/md";
 import { SiClaude } from "react-icons/si";
@@ -76,11 +77,11 @@ export function Launcher({
         setOpen(false);
       }
     };
-    window.addEventListener("pointerdown", outside, true);
-    window.addEventListener("keydown", escape, true);
+    bothWindows.addEventListener("pointerdown", outside, true);
+    bothWindows.addEventListener("keydown", escape, true);
     return () => {
-      window.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("keydown", escape, true);
+      bothWindows.removeEventListener("pointerdown", outside, true);
+      bothWindows.removeEventListener("keydown", escape, true);
     };
   }, [open]);
   useEffect(() => {

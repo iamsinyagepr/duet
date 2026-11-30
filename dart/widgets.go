@@ -375,8 +375,16 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		return code
 
 	case "Positioned":
-		e.args(node, "child top right bottom left width height")
+		e.args(node, "child top right bottom left width height fixed")
 		named := fields("top right bottom left width height", true)
+		// fixed: pinned to the screen, in the app's overlay (StudioFixed).
+		if has("fixed") {
+			offsets := ""
+			if named != "" {
+				offsets = " " + named + ","
+			}
+			return "StudioFixed(fixed: studioTruthy(" + ex("fixed") + ")," + offsets + " child: " + child() + ")"
+		}
 		separator := ""
 		for _, key := range a.Keys() {
 			if key != "child" {
@@ -739,8 +747,12 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		return code
 
 	case "Icon":
-		e.args(node, "name size color")
+		e.args(node, "name size color web mobile")
+		// The app's own icon (mobile), else the one for every platform.
 		name := ex("name")
+		if has("mobile") {
+			name = ex("mobile")
+		}
 		size := when(has("size"), func() string { return "size: " + number("size") + "," })
 		color := when(has("color"), func() string { return "color: studioPaint(" + ex("color") + ")," })
 		return "Icon(" + name + ", " + size + color + ")"

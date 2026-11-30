@@ -30,7 +30,7 @@ var (
 		"@tanstack/react-start":            "1.169.4",
 		"react":                            "19.2.0",
 		"react-dom":                        "19.2.0",
-		"react-icons":                      "5.4.0",
+		"react-icons":                      "5.7.0", // the editor's (editor/package.json): its icon picker offers what the site can draw
 	}
 	devDependencies = map[string]string{
 		"@tanstack/virtual-file-routes": "1.162.0",

@@ -1,5 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/component-picker/ComponentPicker.tsx). Edit it there, then npm run sync.
-import { portalRoot } from "../../../../../host/portal";
+import { portalRoot, isTag } from "../../../../../host/portal";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { MdSearch, MdClose, MdChevronRight } from "react-icons/md";
@@ -89,7 +89,7 @@ export function ComponentPicker({
           } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && (event.target as HTMLElement).closest(".studio-picker-left, .studio-picker-modal > header")) {
             event.preventDefault();
             setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + results.length) % Math.max(1, results.length));
-          } else if (event.key === "Enter" && event.target instanceof HTMLInputElement && results[active]) {
+          } else if (event.key === "Enter" && isTag(event.target, "INPUT") && results[active]) {
             event.preventDefault();
             onPick(results[active]);
           }

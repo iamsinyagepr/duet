@@ -3,6 +3,7 @@
 // the page. A file saves on Ctrl+S (or Save); one changed on disk (by
 // another editor, or Claude) comes in as it is, unless it has unsaved edits
 // here, which say so.
+import { portalWindow, bothWindows } from "../host/portal";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CdslEditor } from "../studio/console/components/studio/cdsl-editor/CdslEditor";
 import type { ReferenceEntry } from "../studio/lib/studio/registry";
@@ -42,7 +43,7 @@ export function CodePanel({
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string }>();
   const [formatRequest, setFormatRequest] = useState(0);
-  const [width, setWidth] = useState(() => Number(storage.get(WIDTH_KEY)) || Math.round(window.innerWidth * 0.42));
+  const [width, setWidth] = useState(() => Number(storage.get(WIDTH_KEY)) || Math.round(portalWindow().innerWidth * 0.42));
   const dirty = text !== base;
   const disk = file?.source ?? "";
   const changedOnDisk = disk !== base;
@@ -89,17 +90,17 @@ export function CodePanel({
     event.preventDefault();
     const startX = event.clientX;
     const start = width;
-    const move = (e: PointerEvent) => setWidth(Math.max(320, Math.min(window.innerWidth - 120, start + startX - e.clientX)));
+    const move = (e: PointerEvent) => setWidth(Math.max(320, Math.min(portalWindow().innerWidth - 120, start + startX - e.clientX)));
     const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+      bothWindows.removeEventListener("pointermove", move);
+      bothWindows.removeEventListener("pointerup", up);
       setWidth((current) => {
         storage.set(WIDTH_KEY, String(current));
         return current;
       });
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    bothWindows.addEventListener("pointermove", move);
+    bothWindows.addEventListener("pointerup", up);
   };
 
   if (!file) return null;

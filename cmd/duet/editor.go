@@ -267,6 +267,8 @@ func (e *editor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		e.upload(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/__duet/events":
 		e.events(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/__duet/terminal":
+		e.serveTerminal(w, r)
 	case strings.HasPrefix(r.URL.Path, "/__duet/claude/"):
 		e.serveClaude(w, r)
 	default:

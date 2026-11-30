@@ -1,4 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-context-menu/SubMenu.tsx). Edit it there, then npm run sync.
+import { portalWindow } from "../../../../../host/portal";
 import { useState, useRef, useLayoutEffect } from "react";
 import type { MenuItem } from "../../../../components/studio/StudioContextMenu";
 import { narrow } from "../../../functions/studio/studio-context-menu/index";
@@ -22,7 +23,7 @@ export function SubMenu(props: {
   const probe = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const width = probe.current?.firstElementChild?.getBoundingClientRect().width ?? 0;
-    setX(props.x + width + 8 > window.innerWidth ? Math.max(8, props.flip - width - 2) : props.x);
+    setX(props.x + width + 8 > portalWindow().innerWidth ? Math.max(8, props.flip - width - 2) : props.x);
   }, [props.x, props.flip]);
   return (
     <div ref={probe} className="studio-context-submenu">

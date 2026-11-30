@@ -87,6 +87,9 @@ p {
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
+  /* Scrolls down, never across: a widget past its side (a Positioned moved
+     there) is cut off, as an app's would be, not a sideways scroll. */
+  overflow-x: hidden;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -189,6 +192,11 @@ p {
   grid-area: 1 / 1;
 }
 
+/* Positioned(fixed: true): pinned to the window, above the page (under drawers and dialogs). */
+.studio-positioned.is-fixed {
+  z-index: 35;
+}
+
 .studio-layers {
   position: relative;
 }
@@ -259,11 +267,26 @@ p {
 
 /* ------------------------------------------------------------ content */
 
+/* A Text is as wide as what it's in (a SizedBox around it gives it a width of
+   its own), its words placed as its column places its children unless it has
+   an align of its own. In a row, a wrap, a Stack or a Positioned it is its
+   words' width, as a tap is. */
 .studio-text {
+  box-sizing: border-box;
+  width: 100%;
+  text-align: var(--studio-text-align, start);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: inherit;
   font-weight: inherit;
+}
+.studio-flex.is-horizontal > .studio-text,
+.studio-wrap > .studio-text,
+.studio-stack > .studio-text,
+.studio-positioned > .studio-text,
+:is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > .studio-text,
+:is(.studio-flex.is-horizontal, .studio-wrap, .studio-stack, .studio-positioned) > :where([data-duet]) > :where([data-duet]) > .studio-text {
+  width: auto;
 }
 
 h1.studio-text,

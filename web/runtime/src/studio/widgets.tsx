@@ -37,6 +37,8 @@ const mainAlign: Record<string, string> = {
   evenly: "space-evenly", spaceBetween: "space-between", spaceAround: "space-around", spaceEvenly: "space-evenly",
 };
 // An Anchor as [justify-content, align-items] in a row.
+/** How a Text, as wide as what it's in, places its words where its parent would have placed it. */
+const textAligns: Record<string, string> = { "flex-start": "start", center: "center", "flex-end": "end" };
 const anchors: Record<string, [string, string]> = {
   topLeft: ["flex-start", "flex-start"], topCenter: ["center", "flex-start"], top: ["center", "flex-start"],
   topRight: ["flex-end", "flex-start"], centerLeft: ["flex-start", "center"], left: ["flex-start", "center"],
@@ -113,6 +115,8 @@ function FlexBox(p: P & { axis: "horizontal" | "vertical"; kind: "Column" | "Row
     width: !vertical && size === "min" ? "max-content" : undefined,
     height: vertical && size === "max" ? "100%" : undefined,
   };
+  // A column's Texts fill it: they place their words as it would place them.
+  if (vertical) (style as Record<string, unknown>)["--studio-text-align"] = textAligns[crossAlign[cross]] ?? "start";
   return (
     <div className={"studio-flex" + (vertical ? " is-vertical" : " is-horizontal")} style={style}>
       {rt.kids(p.children)}
@@ -231,9 +235,21 @@ export function Stack(p: P) {
   );
 }
 
+/**
+ * A Stack's child placed by its offsets from the Stack's sides; fixed: from
+ * the window's, where it stays as the page scrolls, above the page. Fixed,
+ * it's drawn in <body> once the page is running (on the server, and in the
+ * first render that takes over its HTML, where it is), so nothing it's
+ * inside (a transform, a clip) can hold it.
+ */
 export function Positioned(p: P) {
-  const anchor = useContext(StackContext);
-  const style: CSSProperties = { position: "absolute" };
+  const stackAnchor = useContext(StackContext);
+  const fixed = rt.truthy(p.fixed);
+  // Missing offsets: the window's top left, fixed; else where its Stack puts children.
+  const anchor = fixed ? "topLeft" : stackAnchor;
+  const [running, setRunning] = useState(false);
+  useEffect(() => setRunning(true), []);
+  const style: CSSProperties = { position: fixed ? "fixed" : "absolute" };
   for (const name of ["top", "right", "bottom", "left", "width", "height"] as const) {
     if (typeof p[name] === "number") (style as any)[name] = p[name];
   }
@@ -253,11 +269,12 @@ export function Positioned(p: P) {
       style.transform = (style.transform ?? "") + " translateY(-50%)";
     }
   }
-  return (
-    <div className="studio-positioned" style={style}>
+  const placed = (
+    <div className={"studio-positioned" + (fixed ? " is-fixed" : "")} style={style}>
       {p.child}
     </div>
   );
+  return fixed && running && typeof document !== "undefined" ? createPortal(placed, document.body) : placed;
 }
 
 export function Layers(p: P) {
@@ -369,7 +386,7 @@ export function Box(p: P) {
     margin: rt.padding(p.margin),
     backgroundColor: rt.paint(p.background),
     backgroundImage: typeof p.gradient === "string" ? p.gradient : undefined,
-    ...(placed && { display: "flex", justifyContent: placed[0], alignItems: placed[1] }),
+    ...(placed && { display: "flex", justifyContent: placed[0], alignItems: placed[1], "--studio-text-align": textAligns[placed[0]] }),
     transform: transform || undefined,
     opacity: has(p.opacity) ? Math.max(0, Math.min(1, n(p.opacity))) : undefined,
     transition: has(p.transition) ? `all ${Math.max(0, n(p.transition))}ms ease-out` : undefined,

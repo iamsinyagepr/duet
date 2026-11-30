@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/iamsinyagepr/duet/format"
 	"github.com/iamsinyagepr/duet/project"
 	"github.com/iamsinyagepr/duet/registry"
 )
@@ -118,9 +119,10 @@ func (s *server) handle(m message) {
 	case "initialize":
 		s.reply(m.ID, map[string]any{
 			"capabilities": map[string]any{
-				"textDocumentSync":   map[string]any{"openClose": true, "change": 1, "save": true},
-				"hoverProvider":      true,
-				"completionProvider": map[string]any{"triggerCharacters": []string{".", "(", ",", " "}},
+				"textDocumentSync":           map[string]any{"openClose": true, "change": 1, "save": true},
+				"hoverProvider":              true,
+				"completionProvider":         map[string]any{"triggerCharacters": []string{".", "(", ",", " "}},
+				"documentFormattingProvider": true,
 			},
 			"serverInfo": map[string]any{"name": "duet", "version": version},
 		})
@@ -155,6 +157,8 @@ func (s *server) handle(m message) {
 		s.reply(m.ID, s.hover(m.Params))
 	case "textDocument/completion":
 		s.reply(m.ID, s.complete(m.Params))
+	case "textDocument/formatting":
+		s.reply(m.ID, s.format(m.Params))
 	default:
 		if m.ID != nil && m.Method != "" {
 			s.send(message{ID: m.ID, Error: map[string]any{"code": -32601, "message": "not supported: " + m.Method}})
@@ -429,6 +433,35 @@ func lookup(name string) *registry.Entry {
 		return e
 	}
 	return registry.Functions[name]
+}
+
+// format is duet fmt for an open file: one edit replacing the whole text,
+// or none when it's already formatted (or doesn't parse).
+func (s *server) format(params json.RawMessage) any {
+	var p struct {
+		TextDocument textDocument `json:"textDocument"`
+	}
+	json.Unmarshal(params, &p)
+	path := pathOf(p.TextDocument.URI)
+	s.mu.Lock()
+	text, ok := s.open[path]
+	s.mu.Unlock()
+	if !ok {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return []any{}
+		}
+		text = strings.ReplaceAll(string(raw), "\r\n", "\n")
+	}
+	out, err := format.Source(text)
+	if err != nil || out == text {
+		return []any{}
+	}
+	lines := strings.Count(text, "\n")
+	return []map[string]any{{
+		"range":   lspRange{Start: position{0, 0}, End: position{lines + 1, 0}},
+		"newText": out,
+	}}
 }
 
 func (s *server) hover(params json.RawMessage) any {

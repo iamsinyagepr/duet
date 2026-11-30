@@ -8,6 +8,7 @@
 //	duet dev [--port 5173]
 //	duet migrate [dir | project.upskale.json]
 //	duet lsp
+//	duet code [file] [--here]
 //	duet version
 package main
 
@@ -33,6 +34,7 @@ Usage:
   duet dev [--port 5173]                        build the website and serve it, rebuilding as you edit
   duet migrate [dir | file.upskale.json]        .flx, .cdsl and flux.json → Duet's names, or a Studio project into a folder
   duet lsp                                      the language server, over stdio (for editors)
+  duet code [file] [--here]                     open the project in the Upskale terminal: agents and an editor
   duet version                                  the CLI's and the compiler's versions
 
 Docs: https://duet.upskalelabs.dev
@@ -63,6 +65,8 @@ func main() {
 		err = runMigrate(args)
 	case "lsp":
 		err = runLSP(args)
+	case "code":
+		err = runCode(args)
 	case "version", "--version", "-v":
 		fmt.Printf("duet %s (compiler %s)\n", version, dart.Version)
 	case "help", "--help", "-h":

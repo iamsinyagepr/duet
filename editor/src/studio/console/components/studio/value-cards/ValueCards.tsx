@@ -1,5 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/value-cards/ValueCards.tsx). Edit it there, then npm run sync.
-import { portalRoot } from "../../../../../host/portal";
+import { portalRoot, portalWindow, bothWindows, insideOf } from "../../../../../host/portal";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MdAdd, MdClose, MdDeleteOutline, MdSearch } from "react-icons/md";
@@ -7,7 +7,9 @@ import { ICON_CATALOG, ICON_GROUPS } from "../../../../lib/studio/iconCatalog";
 import { iconLibraries, type IconLibrary, type StudioConfig } from "../../../../lib/studio/projectConfig";
 import { tokenChoices } from "../../../../lib/studio/visualModel";
 import { colors as previewColors } from "../../../constants/studio/source-renderer/index";
-import { StudioIcon } from "../studio-icon/StudioIcon";
+import { Select } from "../../../../components/Select";
+import { StudioIcon, loadIconSet, loadedIconSet } from "../studio-icon/StudioIcon";
+import { type IconFamily, iconNameOf } from "../../../../lib/studio/iconNames";
 
 /**
  * The cards a context menu opens when a value needs choosing rather than
@@ -23,20 +25,20 @@ export function ValueCard({ x, y, title, onClose, wide = false, children }: { x:
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;
     setPosition({
-      left: Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)),
-      top: Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)),
+      left: Math.max(8, Math.min(x, portalWindow().innerWidth - rect.width - 8)),
+      top: Math.max(8, Math.min(y, portalWindow().innerHeight - rect.height - 8)),
     });
   }, [x, y]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setTimeout(onClose);
+      if (!insideOf(box.current, event)) setTimeout(onClose);
     };
-    window.addEventListener("keydown", key);
-    window.addEventListener("pointerdown", outside, true);
+    bothWindows.addEventListener("keydown", key);
+    bothWindows.addEventListener("pointerdown", outside, true);
     return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("pointerdown", outside, true);
+      bothWindows.removeEventListener("keydown", key);
+      bothWindows.removeEventListener("pointerdown", outside, true);
     };
   }, [onClose]);
   return createPortal(
@@ -79,6 +81,30 @@ export function IconPickerCard({
   const shown = ICON_CATALOG.filter((entry) => words.every((word) => (entry.name + " " + entry.keywords).toLowerCase().includes(word)));
   // The project's own library writes Icons.x, so changing the library in Config changes the icon too.
   const token = (name: string) => (library === projectLibrary ? "Icons." : iconLibraries[library].namespace + ".") + name;
+  // Every icon the library's package has, beyond the named ones above: its
+  // own names (MaterialIcons.local_pizza), from the set itself, fetched once.
+  const family = iconLibraries[library].namespace as IconFamily;
+  const [set, setSet] = useState(() => loadedIconSet(library));
+  useEffect(() => {
+    let live = true;
+    setSet(loadedIconSet(library));
+    void loadIconSet(library).then((next) => live && setSet(next));
+    return () => {
+      live = false;
+    };
+  }, [library]);
+  const everyIcon = useMemo(() => {
+    if (!set) return [];
+    const named = new Set(ICON_CATALOG.map((entry) => entry.name));
+    const names = Object.keys(set)
+      .filter((glyph) => /^(Md|Lu|Bs)[A-Z0-9]/.test(glyph))
+      .map((glyph) => iconNameOf(family, glyph))
+      .filter((name): name is string => !!name && !named.has(name));
+    return [...new Set(names)].sort();
+  }, [set, family]);
+  const matching = everyIcon.filter((name) => words.every((word) => name.toLowerCase().includes(word)));
+  const ALL_SHOWN = 240;
+  const own = (name: string) => family + "." + name;
   return (
     <ValueCard x={x} y={y} title={title} onClose={onClose} wide>
       <div className="studio-value-card-row">
@@ -93,16 +119,27 @@ export function IconPickerCard({
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && shown[0]) onPick(token(shown[0].name));
+              else if (event.key === "Enter" && matching[0]) onPick(own(matching[0]));
             }}
           />
         </label>
-        <div role="group" aria-label="Library" className="studio-value-card-segments">
-          {(Object.keys(iconLibraries) as IconLibrary[]).map((key) => (
-            <button key={key} type="button" aria-pressed={library === key} onClick={() => setLibrary(key)}>
-              {iconLibraries[key].label}
-            </button>
-          ))}
-        </div>
+        {/* The icon package to choose from: every icon it has is below. */}
+        <label className="studio-value-card-library">
+          <span>Icons</span>
+          <Select
+            look="studio"
+            aria-label="Icon package"
+            value={library}
+            onChange={(event) => setLibrary(event.target.value as IconLibrary)}
+          >
+            {(Object.keys(iconLibraries) as IconLibrary[]).map((key) => (
+              <option key={key} value={key}>
+                {iconLibraries[key].label}
+                {key === projectLibrary ? " (the project's)" : ""}
+              </option>
+            ))}
+          </Select>
+        </label>
       </div>
       <div className="studio-icon-picker-groups">
         {ICON_GROUPS.map((group) => {
@@ -124,7 +161,37 @@ export function IconPickerCard({
             </section>
           );
         })}
-        {!shown.length && <p className="studio-value-card-empty">No icon matches “{query}”.</p>}
+        <section aria-label={`Every ${iconLibraries[library].label} icon`}>
+          <h4>
+            Every {iconLibraries[library].label} icon
+            {set && (
+              <small>
+                {" "}
+                · {matching.length.toLocaleString()}
+                {words.length ? " matching" : ""}
+              </small>
+            )}
+          </h4>
+          {!set && <p className="studio-value-card-empty">Loading the {iconLibraries[library].label} icons…</p>}
+          {set && matching.length > 0 && (
+            <ul className="studio-icon-picker-grid">
+              {matching.slice(0, ALL_SHOWN).map((name) => (
+                <li key={name}>
+                  <button type="button" title={own(name)} aria-label={name} onClick={() => onPick(own(name))}>
+                    <StudioIcon token={own(name)} library={projectLibrary} aria-hidden="true" />
+                    <span>{name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {set && matching.length > ALL_SHOWN && (
+            <p className="studio-value-card-empty">
+              The first {ALL_SHOWN} of {matching.length.toLocaleString()}: search to find the one you want.
+            </p>
+          )}
+        </section>
+        {!shown.length && set && !matching.length && <p className="studio-value-card-empty">No icon matches “{query}”.</p>}
       </div>
     </ValueCard>
   );

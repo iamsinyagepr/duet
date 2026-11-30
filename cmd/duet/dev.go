@@ -19,6 +19,7 @@ import (
 
 	"github.com/iamsinyagepr/duet"
 	"github.com/iamsinyagepr/duet/project"
+	"github.com/iamsinyagepr/duet/web"
 )
 
 // runDev builds the website into .duet/web, installs its packages, runs its
@@ -54,6 +55,8 @@ func runDev(args []string) error {
 		}
 		options = duet.WebOptions{Marks: true, OverlayURL: overlay}
 	}
+	// Icons by any name their package has: checked against what the site installed.
+	options.Icons = web.InstalledIcons(filepath.Join(out, "node_modules"))
 
 	// The full check, once the edits pause: 3s after the latest build (its
 	// Flutter compile takes the machine for a second, which would slow the
@@ -85,6 +88,7 @@ func runDev(args []string) error {
 	serving := false
 	// given is the project as the editor's save left it (project.Patched),
 	// compiled without reading every file again; nil loads it.
+	onSandbox := false
 	build := func(given *project.Loaded) bool {
 		started := time.Now()
 		// The editor learns whether the page on screen is this build or the
@@ -103,6 +107,14 @@ func runDev(args []string) error {
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "duet:", err)
 				return failed(nil, nil, err)
+			}
+		}
+		// No API address in duet.json: Tenant.… data is the sandbox's. Said
+		// once, and again only if that changes.
+		if sandbox := loaded.Config.UsesSandbox(); sandbox != onSandbox {
+			onSandbox = sandbox
+			if sandbox {
+				fmt.Printf("duet: no API address in duet.json (providers.upskale.api): Tenant data comes from the sandbox, %s\n", loaded.Config.API())
 			}
 		}
 		// The website alone, compiled once: the page updates as soon as it's

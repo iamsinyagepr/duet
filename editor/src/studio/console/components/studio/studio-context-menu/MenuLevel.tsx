@@ -1,4 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-context-menu/MenuLevel.tsx). Edit it there, then npm run sync.
+import { portalWindow, isTag } from "../../../../../host/portal";
 import { type ReactNode, useRef, useState, useLayoutEffect, useEffect, type KeyboardEvent } from "react";
 import { MdChevronRight } from "react-icons/md";
 import type { MenuItem } from "../../../../components/studio/StudioContextMenu";
@@ -44,8 +45,8 @@ export function MenuLevel({
     const box = menu.current?.getBoundingClientRect();
     if (!box) return;
     setPosition({
-      left: Math.max(8, Math.min(x, window.innerWidth - box.width - 8)),
-      top: Math.max(8, Math.min(y, window.innerHeight - box.height - 8)),
+      left: Math.max(8, Math.min(x, portalWindow().innerWidth - box.width - 8)),
+      top: Math.max(8, Math.min(y, portalWindow().innerHeight - box.height - 8)),
     });
   }, [x, y, items.length]);
   useEffect(() => {
@@ -57,7 +58,7 @@ export function MenuLevel({
     setOpen({ index, x: box.right + 2, y: box.top - 5, flip: box.left });
   };
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.target instanceof HTMLInputElement && !["Escape", "Tab"].includes(event.key)) return;
+    if (isTag(event.target, "INPUT") && !["Escape", "Tab"].includes(event.key)) return;
     if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       event.stopPropagation();
@@ -201,8 +202,8 @@ function MenuInfo({ menu, children }: { menu: { current: HTMLDivElement | null }
     if (!box) return;
     const right = box.right + 6;
     setPlace({
-      left: right + width + 8 <= window.innerWidth ? right : Math.max(8, box.left - width - 6),
-      top: Math.max(8, Math.min(box.top, window.innerHeight - height - 8)),
+      left: right + width + 8 <= portalWindow().innerWidth ? right : Math.max(8, box.left - width - 6),
+      top: Math.max(8, Math.min(box.top, portalWindow().innerHeight - height - 8)),
     });
   }, [children, menu]);
   return (

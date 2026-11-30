@@ -3,12 +3,11 @@ import { toBlockSource } from "./blockSource";
 import { ensurePageFields } from "./pageSource";
 import { DART_CONFIG_PATH, DART_PROJECT_PATH, dartProjectProblem } from "./dartComponents";
 import { COMPONENT_PREFIX, SHELL_ID, validAppFiles } from "./appFiles";
-import { bindingFields, rootBindingTypes } from "./dataBindings";
 import { analyzeComponents, analyzeSource } from "./languageService";
 import { componentReferences } from "./projectComponents";
 import { validStudioConfig, withProjectConfig, type StudioConfig } from "./projectConfig";
-import { constructors, functions, tokenFamilies, type ReferenceEntry } from "./registry";
-import { WIDGET_RULES } from "./widgetRules";
+import { constructors, functions, type ReferenceEntry } from "./registry";
+import { entryText, groupsOf, dataTypes, lookupKinds, namesIndex, REFERENCE_KEY } from "./studioLookup";
 import { MAX_SOURCE_BYTES, sourceBytes, type StudioAppFiles, type StudioPage, type StudioProject } from "./types";
 
 /**
@@ -25,11 +24,12 @@ import { MAX_SOURCE_BYTES, sourceBytes, type StudioAppFiles, type StudioPage, ty
  *   shell.duet             an app's shared shell
  *   components/<Name>.duet the project's own components
  *   config.json            theme, colours and tokens
- *   CLAUDE.md              the rules, this project, and an index of the DSL, regenerated each session
- *   docs/reference.md      the DSL's full reference, read by Claude only when it needs a part
+ *   CLAUDE.md              the rules, this project, and a names-only index of Duet, regenerated each
+ *                          session: the session's whole system prompt (claude.rs, isolate_studio)
  *
- * CLAUDE.md goes with every message, so it stays short; the reference (most
- * of the words) costs only what Claude reads of it.
+ * CLAUDE.md goes with every step, so it stays short (npm run studio:context-size
+ * measures it); the reference (most of the words) is behind Studio's lookup,
+ * search and example tools (studioLookup.ts), and costs only what Claude asks.
  */
 
 /**
@@ -41,25 +41,6 @@ export const REFERENCE_DIR = "docs";
 export const FUNCTIONS_PATH = `${REFERENCE_DIR}/functions.md`;
 export const EXAMPLES_PATH = `${REFERENCE_DIR}/examples.md`;
 export const DATA_PATH = `${REFERENCE_DIR}/data.md`;
-
-/**
- * Every data type expressions reach (from the root bindings, two levels in),
- * each with its fields: `Store`: id, name, logo_url…
- */
-function dataTypes(): Map<string, string[]> {
-  const seen = new Map<string, string[]>();
-  const visit = (type: unknown, depth: number) => {
-    if (typeof type !== "string" || depth > 2) return;
-    const base = type.replace(/\s*\|\s*(null|undefined)/g, "").replace(/\[\]$/, "").trim();
-    if (seen.has(base)) return;
-    const fields = bindingFields(base);
-    if (!Object.keys(fields).length) return;
-    seen.set(base, Object.keys(fields));
-    for (const field of Object.values(fields)) visit(field.type, depth + 1);
-  };
-  for (const type of Object.values(rootBindingTypes)) visit(type, 0);
-  return seen;
-}
 
 /** A group's page of the reference: "Storefront controls" is docs/storefront-controls.md. */
 export function referencePath(group: string): string {
@@ -105,6 +86,25 @@ export function focusFile(project: StudioProject, documentId?: string): string {
   if (documentId === SHELL_ID) return project.componentSources?.SharedHeader !== undefined ? "components/SharedHeader.duet" : "shell.duet";
   const page = project.pages.find((item) => item.id === documentId) ?? project.pages.find((item) => item.id === project.entryPageId) ?? project.pages[0];
   return `pages/${page.id}.duet`;
+}
+
+/** The document a session file is, the other way from focusFile: "" for main.duet, undefined for no source. */
+export function documentOf(path: string): string | undefined {
+  if (path === "main.duet") return "";
+  if (path === "shell.duet") return SHELL_ID;
+  const page = /^pages\/([A-Za-z0-9_-]+)\.duet$/.exec(path);
+  if (page) return page[1];
+  const component = /^components\/([A-Za-z0-9_-]+)\.duet$/.exec(path);
+  return component ? COMPONENT_PREFIX + component[1] : undefined;
+}
+
+/** The offset of a line's first character past its indent (1-based line): where a widget starting there begins. */
+export function lineOffset(source: string, line: number): number {
+  let offset = 0;
+  for (let at = 1; at < line && offset >= 0; at++) offset = source.indexOf("\n", offset) + 1 || -1;
+  if (offset < 0) offset = 0;
+  while (offset < source.length && (source[offset] === " " || source[offset] === "\t")) offset++;
+  return offset;
 }
 
 /** "pages/menu.duet:24 · Text": the focus in a few characters, for the panel. */
@@ -328,40 +328,15 @@ export function formatProblems(problems: WorkspaceProblem[]): string {
   return problems.map((problem) => `${problem.path}:${problem.line}:${problem.column}: ${problem.message}`).join("\n");
 }
 
-function groupsOf(entries: ReferenceEntry[]): Map<string, ReferenceEntry[]> {
-  const groups = new Map<string, ReferenceEntry[]>();
-  for (const entry of entries) groups.set(entry.group, [...(groups.get(entry.group) ?? []), entry]);
-  return groups;
-}
-
-/**
- * One line per group: each name with its required parameters, and the page
- * of the reference that documents them (the index in CLAUDE.md). pathOf is
- * the group's page; one path for all (the functions) is said once, after.
- */
-function indexLines(entries: ReferenceEntry[], pathOf: (group: string) => string): string {
-  return [...groupsOf(entries)]
-    .map(([group, items]) => `- ${group} (\`${pathOf(group)}\`): ${items.map((item) => (item.required.length ? `${item.name}(${item.required.join(", ")})` : item.name)).join(", ")}`)
-    .join("\n");
-}
-
 function referenceLines(items: ReferenceEntry[]): string {
-  const out: string[] = [];
-  for (const item of items) {
-    const params = Object.entries(item.parameters)
-      .map(([name, type]) => `${name}${item.required.includes(name) ? "!" : ""}: ${type}`)
-      .join(", ");
-    out.push(`- **${item.name}**(${params}): ${item.description}`, `  \`${item.usage}\``);
-    // Where it can go and what it needs together, as the checker holds it.
-    for (const rule of WIDGET_RULES[item.name] ?? []) out.push(`  Rule: ${rule.rule} Right: \`${rule.right}\``);
-  }
-  return out.join("\n") + "\n";
+  return items.map(entryText).join("\n") + "\n";
 }
 
 /**
- * CLAUDE.md for the session: what the folder is, the rules, and the whole
- * DSL reference, generated from Studio's own registry so it can't drift from
- * what the editor accepts.
+ * CLAUDE.md for the session: what the folder is, the rules, and a names-only
+ * index of Duet, generated from Studio's own registry so it can't drift from
+ * what the editor accepts. The reference itself is behind Studio's lookup
+ * tools (studioLookup.ts).
  */
 /** The config a session's Dart project has, so it analyzes: no instance (a build writes the real one). */
 const DART_SESSION_CONFIG = `// Written by Upskale Studio on every build and run: the instance this app
@@ -403,88 +378,68 @@ export function claudeContext(project: StudioProject): string {
   if (project.language === "dart") return dartContext(project);
   const app = Boolean(project.pages?.length);
   const files = workspaceFiles(project).map((file) => `- \`${file.path}\``).join("\n");
-  // Families with the same names (the icon sets) are listed once, together.
-  const families = new Map<string, string[]>();
-  for (const [family, names] of Object.entries(tokenFamilies)) families.set(names.join(","), [...(families.get(names.join(",")) ?? []), family]);
-  const tokens = [...families]
-    .map(([joined, group]) => {
-      const names = joined.split(",");
-      if (group.length === 1) return `- **${group[0]}**: ${names.map((name) => `${group[0]}.${name}`).join(", ")}`;
-      return `- ${group.map((family) => `**${family}**`).join(", ")} (the same names in each: \`${group[0]}.${names[0]}\`, \`${group[1]}.${names[0]}\`…): ${names.join(", ")}`;
-    })
-    .join("\n");
-  const bindings = Object.entries(rootBindingTypes)
-    .map(([name, type]) => `- \`${name}\`: ${Array.isArray(type) ? `{ ${type.join(", ")} }` : type}`)
-    .join("\n");
   const custom = project.config
     ? Object.entries(project.config)
         .filter(([, value]) => value && typeof value === "object")
         .map(([group, value]) => `- ${group}: ${Object.keys(value as object).join(", ")}`)
         .join("\n")
     : "";
+  // It's the session's whole system prompt (claude.rs, isolate_studio), so it
+  // says how to work as well as what the project is; and it goes with every
+  // step, so the reference stays behind lookup (studioLookup.ts), named here.
   return `# ${project.name}: an Upskale Studio project
 
-You are editing one Upskale Studio ${app ? "app" : "component"} project, "${project.name}"${project.description ? `: ${project.description}` : ""}.
-This folder is the whole project, and the only thing you work on. Upskale Studio's editor has it open:
-every file you save appears in its live preview as an unsaved change, and the person decides what to keep.
+You are Upskale Studio's assistant, editing one Studio ${app ? "app" : "component"} project, "${project.name}"${project.description ? `: ${project.description}` : ""}.
+This folder is the whole project, and the only thing you work on. Studio's editor has it open: every file you save
+appears in its live preview as an unsaved change, and the person decides what to keep. Make the change in the fewest
+steps, then say what you changed in a sentence or two. No preamble, no plan unless asked.
 
 ## Rules
 
-- Write Studio's component DSL (\`.duet\`), described below. Nothing else runs here: no HTML, CSS, JavaScript or Dart.
-- After every edit, Studio's own checker runs on the folder and reports problems back to you. Fix every one before moving on:
-  a page with an error doesn't render in Studio.
-- Use design tokens (\`Color.primary\`, \`Space.md\`, \`Radius.lg\`), never raw colours or pixel sizes. Colours live in \`config.json\`.
-- Keep each source under 64 KB.${app
+- Write Duet (\`.duet\`), Studio's language. Nothing else runs here: no HTML, CSS, JavaScript or Dart.
+- After every edit Studio's checker runs and reports problems back: fix every one before moving on (a page with an
+  error doesn't render).
+- Use design tokens (\`Color.primary\`, \`Space.md\`, \`Radius.lg\`), never raw colours or pixel sizes. Colours live in
+  \`config.json\`. Keep each source under 64 KB.${app
     ? `
 - A new page is a file in \`pages/\` plus an entry in \`pages.json\` (\`id\` lowercase-with-dashes matching the file name, a \`name\`, a unique \`path\` starting with \`/\`). Exactly one page has \`"entry": true\`.
 - ${project.shellSource?.trim() ? "`shell.duet` wraps" : "There's no `shell.duet` yet: one would wrap"} every page (navigation, header, footer).`
     : ""}
-- A component the project needs in more than one place goes in \`components/<PascalCaseName>.duet\` (at most 20), and is then used by name like any built-in.
-- How the messages actions show look (ShowMessage, a failed order) is \`config.json\`'s \`notice\`: \`{ "background": "danger",
-  "color": "primaryInk", "position": "top", "seconds": 3 }\` (colour tokens the project has; position top or bottom; 1–10 seconds).
-- A light/dark switch is \`ToggleDarkMode()\` (an action: the app, the website and the preview switch for the rest of the
-  visit, with Config's dark palette), and \`isDarkMode()\` reads which is on: \`Button(label: isDarkMode() ? "Light mode" :
-  "Dark mode", onTap: ToggleDarkMode())\`, \`Icon(name: isDarkMode() ? Icons.sun : Icons.moon)\`.
-- For an animation or a map, use the Library: \`Lottie(src: "https://…")\` and \`GoogleMap(latitude:, longitude:, markers: [MapMarker(...)])\`
-  (docs/library.md). Upskale builds and reviews these for the app, the website and the preview; a project can't write
-  its own Dart or React. When something can't be built with Duet and the Library, say so plainly and suggest the person
-  asks for it with Add component → Request a component.
-- Don't create other files or folders: Studio only reads the ones listed below. Don't edit \`docs/\`.
-- Read only the files a change needs. Start from the file in the focus note and the components it uses; the file list
-  below is enough to know what else exists, so don't read every page to "understand the project" first.
-- Read only the reference page you need (each group's page is named in the index below), never all of \`${REFERENCE_DIR}/\`.
-- This file is already in front of you, all of it: never Grep or Read CLAUDE.md. Every widget, icon and token is listed
-  below; one that isn't listed doesn't exist (there's no IconButton: an icon-only button is \`Button(icon: …, ariaLabel: …)\`).
-- When the person names something the project doesn't have and this file doesn't list (an image, a page, a value), say
-  so and ask, after one search at most: don't hunt for it. A logo is the store's, \`store.logo_url\` (set in the store
-  editor, shown with \`Image(src: store.logo_url, …, fallback: ImageFallback.initials)\`); the app's own icon (its
-  App identity) is the launcher icon, not something a page can show.
+- A component used in more than one place goes in \`components/<PascalCaseName>.duet\` (at most 20), then is used by name like a built-in.
+- How messages from actions look (ShowMessage, a failed order) is \`config.json\`'s \`notice\`: \`{ "background": "danger",
+  "color": "primaryInk", "position": "top", "seconds": 3 }\`. Light/dark is \`ToggleDarkMode()\` (an action) and \`isDarkMode()\`.
+- Animations and maps come from the Library (\`Lottie\`, \`GoogleMap\`): a project can't write its own Dart or React. When
+  something can't be built with Duet and the Library, say so and suggest Add component → Request a component.
+- Don't create other files or folders than those below. Read only the files a change needs, starting from the focus
+  note's file. Never Grep or Read CLAUDE.md: it's all in front of you.
+- A name the index below doesn't have doesn't exist (there's no IconButton: an icon-only button is
+  \`Button(icon: …, ariaLabel: …)\`). When the person names something the project doesn't have (an image, a page, a
+  value), say so and ask, after one search at most. A logo is the store's, \`store.logo_url\` (shown with
+  \`Image(src: store.logo_url, …, fallback: ImageFallback.initials)\`).
 
 ## How to make a change
 
-Most changes are a puzzle: adding, removing, moving or replacing widgets, or changing their arguments. Work it out in that order:
-
-1. Which widgets it's about: the focus note's file and line, and that file's outline (a line per widget, each with an
-   id like \`#12\`), which comes with the message as \`<studio-outline>\`: don't outline that file again. Use \`outline\`
-   for other files instead of reading them whole; Read only the lines you need beyond an outline.
-2. Which widgets it needs: the index below, and the reference page for any you haven't used in this conversation.
-3. Make it with Studio's tools, by id: \`insert\`, \`replace\`, \`remove\`, \`move\`, \`set\` (a widget's own arguments) and \`wrap\`.
-   Each is checked before it's written and refused, with why, if it would break the page; ids change after each edit,
-   and each answer shows the new ones around what changed. Do several small changes as several calls, not one rewrite.
-4. Use Read and Edit only for what the tools don't do: states, options, \`pages.json\`, \`config.json\`, or a source that
+1. Where: each message starts with a \`<studio-focus>\` note (the file the person has open, their line, the widget
+   there: almost always what "this", "here" or "the button" means; never mention the note) and that file's
+   \`<studio-outline>\` (a line per widget, \`#id Lline Name(its own arguments)\`): don't outline it again. \`outline\`
+   other files rather than reading them whole. \`selection\` asks Studio what's selected now; \`select\` shows the
+   person a widget, \`open\` a file.
+2. With what: the index below names everything. \`lookup\` a widget before its first use in a conversation (its
+   parameters, a usage line and its rules) rather than guessing; it takes ${lookupKinds()}.
+   \`search\` finds a name by words; \`example\` shows a whole source.
+3. Make it with Studio's tools, by id: \`insert\`, \`replace\`, \`remove\`, \`move\`, \`set\` (a widget's own arguments) and
+   \`wrap\`. Each is checked first and refused, with why, if it would break the page; ids change after each edit, and each
+   answer shows the new ones. Several small calls, not one rewrite. \`check\` tries Duet text, or the project, without writing.
+4. Read and Edit only for what the tools don't do: states, options, \`pages.json\`, \`config.json\`, or a source that
    doesn't parse.
-- Each message starts with a \`<studio-focus>\` note from Studio: the file the person has open, the line their cursor
-  (or selection) is on, and the widget there. That's what they're looking at, so it's almost always what they mean
-  by "this", "here" or "the button": open that file first, at that line, and look elsewhere only when the request
-  needs it. Never mention the note itself.
 
 ## Files
 
 ${files}
 
-## The DSL
+## Duet in brief
 
-A file is a header call and then blocks, with no commas between them (Duet's block form):
+A file is a header call and then blocks, with no commas between them:
 
 \`\`\`
 Component(id: "acme/dish-card", name: "DishCard", kind: Kind.section, description: "A dish, passed in.")
@@ -492,7 +447,6 @@ Component(id: "acme/dish-card", name: "DishCard", kind: Kind.section, descriptio
 Options(
   product<Product>(required: true),
   title: String(label: "Title", maxLength: 40, default: "Today's pick"),
-  onTap: Action(label: "When tapped"),
 )
 
 State(
@@ -504,100 +458,15 @@ Build(
 )
 \`\`\`
 
-A component's blocks: \`Options\` (data as \`name<Type>(required: …)\`, \`name<Type[]>()\`; others \`name: String(…)\`,
-\`Number\`, \`Bool\`, \`Color\`, \`Enum\`, \`Slot\` (another component) or \`Action\`), \`State\` (\`name: String(default: …)\`,
-\`Number\`, \`Bool\`), \`Parts\` (\`name: <widget>\`, placed with \`Use(part: "name")\`), and \`Build(<widget>)\`, or for several
-layouts \`Variants(compact: Variant(label: "Compact", options: Options(…), Build(…)), …)\` with \`defaultVariant:\` in the header.
-An entry's name is its name: \`state.expanded\`, \`options.title\`. Inside a block, entries are comma separated.
-Calls take named arguments (\`Text(child: "Hi", style: TextStyle.title)\`), lists are \`[a, b]\`, strings interpolate \`\${expression}\`,
-and expressions support \`state.name\`, \`a ? b : c\`, comparisons and the functions listed below.
+Inside a block, entries are comma separated, read by name (\`state.expanded\`, \`options.title\`). Calls take named
+arguments, lists are \`[a, b]\`, strings interpolate \`\${expression}\`, and expressions have \`a ? b : c\`, comparisons and
+the functions. A page is \`Page(name:, route:, seo:)\` with its data in \`usingServer\`/\`usingClient\`: \`lookup(["page"])\`.
 
-Below is every widget and function, with its required parameters and the reference page that has each one's full
-parameters, types and a usage line. Before using a widget for the first time in a conversation, read its entry on
-that page (Grep the page for \`**Name**\`) rather than guessing parameters. Short example components are in
-\`${EXAMPLES_PATH}\`, for when the shape of a whole source is the question.
+## Index
 
-### Widgets
-
-${indexLines(constructors, referencePath)}
-
-### Functions
-
-${indexLines(functions, () => FUNCTIONS_PATH)}
-
-## Design tokens
-
-${tokens}
-${custom ? `\nThis project's own tokens (config.json):\n${custom}\n` : ""}
-## Pages and components
-
-A page file is a \`Page(name:, route:, seo:)\` header and then its blocks; it has no options, variants, kind,
-description or dsl:
-
-\`\`\`
-Page(name: "Dish", route: Route(path: "/dishes/$dish"), seo: Seo(title: "\${dish.name}", schema: Schema.product(of: dish)))
-
-usingServer(
-  dish<Product>(src: Tenant.product(id: route.dish)),
-  store<Store>(src: Tenant.store(store: dish.store_id)),
-)
-
-usingClient(
-  stores<Store[]>(src: Tenant.stores()),
-)
-
-State(
-  quantity: Number(default: 1),
-)
-
-Build(
-  Column(gap: Space.md, children: [Text(child: dish.name), DishCard(product: dish)])
-)
-\`\`\`
-
-\`usingServer\` is data the website fetches on its server and renders into the page (the SEO can read it);
-\`usingClient\`, data the browser fetches once the page shows (it can read server data, not the other way). A website
-sends each import with only the fields its page (and the components it places) reads; a record handed whole to an
-action (AddToCart, ChooseStore) or read whole is sent whole. Each entry
-is \`name<Type>(src: …)\`, read by its name (\`dish.name\`). For \`Tenant.…\` (the business's API; the Page group of the
-reference lists them) the type is the source's: \`Tenant.stores()\` is \`<Store[]>\` (its list), \`Tenant.product()\`
-\`<Product>\`; the checker says when it isn't. \`Http(url: ..., params: [Param(...)])\` reads another API, typed as one of
-the API's types or \`<Json>\`, with \`select:\` for a part of the answer. \`Client.…\` is what the app itself holds,
-read live as it changes, in \`usingClient\` only and without parameters: \`cart<Cart>(src: Client.cart())\` (lines,
-count, total_cents), \`Client.store()\` (the chosen store), \`Client.stores()\` (StoreSearch: results, loading),
-\`Client.location()\` (label, latitude, longitude, set, locating, error, places, cities), \`Client.checkout()\` (the
-choices and their quote), \`Client.session()\` (signed_in, signing_in, error), \`Client.choices()\` (the open product's
-option groups) and \`Client.review()\`. Nothing is assumed: a name that isn't imported is an error, and the checker
-says which import to add. Each parameter says where its value comes
-from: \`route.x\` (a $param of the path), \`query.x\`, \`site.store\`, an earlier entry's field (\`dish.store_id\`) or
-a value. pages.json only names pages: their route, data and SEO are in their files.
-
-A store's own pages carry the store in their address and read it on the server: the menu at \`/stores/$storeId\`, a
-product at \`/stores/$storeId/products/$productId\`, \`/stores/$storeId/cart\` and \`/stores/$storeId/checkout\`, each with
-\`store<Store>(src: Tenant.store(store: route.storeId))\` first in usingServer (not Client.store()), so the store and its
-currency are in the first render. Route.menu / Route.cart / Route.checkout fill $storeId themselves.
-
-A route may declare its search params, \`?city=\` in its address:
-\`Route(path: "/stores", search: Search(city: String(default: ""), page: Number(default: 1)))\`, read by its data as
-\`query.city\` (one it doesn't declare is a mistake; one the address doesn't give is its default). A
-\`Navigate(to: "/stores", search: Search(city: state.city))\` passes them. In \`Seo(...)\`, \`sitemap: false\` leaves the page
-out of the website's sitemap.xml, and \`index: false\` asks search engines not to index it.
-
-A component never has a route or data of its own: what it shows of a page's data comes in through a typed option
-(\`product<Product>(required: true)\` in its Options), read as \`options.product.name\` and passed where it's placed
-(\`DishCard(product: dish)\`). A component may import the customer's own data in its own \`usingClient\`
-(\`cart<Cart>(src: Client.cart())\`, for a header's cart count); anything else a page passes it.
-
-## Names every file can read without importing them
-
-${bindings}
-
-Each type's fields are in \`${DATA_PATH}\` (Grep it for the type, like \`Store:\`). The store's, which brand a page
-(its logo, banner, colours, address), are: ${(dataTypes().get("Store") ?? []).join(", ")}.
-`;
+${namesIndex()}
+${custom ? `\nThis project's own tokens (config.json):\n${custom}\n` : ""}`;
 }
-
-const REFERENCE_KEY = "`!` marks a required parameter. Each entry: **Name**(parameters): what it is, then a usage line.";
 
 /**
  * The DSL's full reference, as the session's docs/ pages: a page per group
@@ -665,7 +534,9 @@ export function quickRequest(message: string, outline: string): boolean {
 export function claudeSettings(checkCommand = CHECK_PLACEHOLDER) {
   return {
     permissions: {
-      allow: ["Read", "Edit", "Write", "MultiEdit", "Glob", "Grep"],
+      // Studio's own tools too: a session run elsewhere (foreman, a terminal)
+      // reads these settings, and shouldn't ask before each of them.
+      allow: ["Read", "Edit", "Write", "MultiEdit", "Glob", "Grep", "mcp__studio"],
       deny: [
         "Bash",
         "PowerShell",

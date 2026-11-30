@@ -1,4 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/components/studio/studio-chrome/StudioPanel.tsx). Edit it there, then npm run sync.
+import { bothWindows } from "../../../../host/portal";
 import { type ReactNode, useId, useRef, useEffect } from "react";
 
 /**
@@ -39,9 +40,9 @@ export function StudioPanel({
       if (document.querySelector("dialog[open]")) return;
       close.current();
     };
-    window.addEventListener("keydown", onKey);
+    bothWindows.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      bothWindows.removeEventListener("keydown", onKey);
       if (previous?.isConnected) previous.focus();
     };
   }, []);

@@ -13,7 +13,7 @@
   {
    "code": "local-check",
    "severity": "error",
-   "message": "Positioned must be a direct Stack child.",
+   "message": "Positioned must be a direct Stack child (or fixed: true, pinned to the window).",
    "from": 247,
    "to": 312,
    "documentId": ""

@@ -144,18 +144,41 @@ type Auth struct {
 
 // Upskale is the upskale provider's settings.
 type Upskale struct {
-	// API is the business's API address. Empty runs on sample data.
+	// API is the business's API address. Empty is the sandbox's (SandboxAPI).
 	API string `json:"api,omitempty"`
 	// Store pins the app to one store (id or slug). Empty is a store picker.
 	Store string `json:"store,omitempty"`
 }
 
-// API is the provider's API address, or "" (sample data).
-func (c Config) API() string {
-	if c.Providers.Upskale == nil {
-		return ""
+// SandboxAPI is the sandbox's tenant API: a public, read-only business on
+// the shared instance (Sunday Kitchen) with believable stores and a menu,
+// as upskaleapp's lib/sandbox.ts names it. Tenant.… queries go to it when
+// duet.json gives no API address. DUET_SANDBOX_URL replaces it.
+const SandboxAPI = "https://shared-instance-production.up.railway.app/t/sandbox"
+
+// sandboxAPI is SandboxAPI, or DUET_SANDBOX_URL when it's set.
+func sandboxAPI() string {
+	if own := strings.TrimRight(strings.TrimSpace(os.Getenv("DUET_SANDBOX_URL")), "/"); own != "" {
+		return own
 	}
-	return c.Providers.Upskale.API
+	return SandboxAPI
+}
+
+// API is the provider's API address; with none given (no upskale provider,
+// or no api in it), the sandbox's, so Tenant.… queries always have a
+// tenant to ask.
+func (c Config) API() string {
+	if c.Providers.Upskale != nil {
+		if api := strings.TrimSpace(c.Providers.Upskale.API); api != "" {
+			return api
+		}
+	}
+	return sandboxAPI()
+}
+
+// UsesSandbox reports whether API() is the sandbox's: duet.json gives no API address.
+func (c Config) UsesSandbox() bool {
+	return c.Providers.Upskale == nil || strings.TrimSpace(c.Providers.Upskale.API) == ""
 }
 
 // Store is the pinned store, or "".

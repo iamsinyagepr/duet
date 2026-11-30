@@ -666,8 +666,9 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 			}
 		}
 		if node.Name == "Positioned" {
-			if parentName != "Stack" {
-				issue(node, "Positioned must be a direct Stack child.")
+			// Pinned to the window (fixed: true), it needs no Stack.
+			if fixed := LiteralValue(node.Arg("fixed")); parentName != "Stack" && !(fixed.Kind() == js.Boolean && fixed.Bool()) {
+				issue(node, "Positioned must be a direct Stack child (or fixed: true, pinned to the window).")
 			}
 			for _, axis := range [][]string{{"left", "right", "width"}, {"top", "bottom", "height"}} {
 				all := true
@@ -680,6 +681,10 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 					issue(node, "Positioned accepts at most two of "+strings.Join(axis, "/")+".")
 				}
 			}
+		}
+		// An icon for each platform: name, or one of its own for each.
+		if node.Name == "Icon" && node.Arg("name") == nil && !(node.Arg("web") != nil && node.Arg("mobile") != nil) {
+			issue(node, "Icon needs a name, or a web and a mobile icon.")
 		}
 		if node.Name == "Layer" && parentName != "Layers" {
 			issue(node, "Layer must be a direct Layers overlay.")

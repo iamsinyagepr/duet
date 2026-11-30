@@ -1,5 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/studio-select/StudioSelect.tsx). Edit it there, then npm run sync.
-import { portalRoot } from "../../../../../host/portal";
+import { portalRoot, portalWindow, bothWindows, bothDocuments } from "../../../../../host/portal";
 import { type Ref, type FocusEvent, useId, useRef, useState, useLayoutEffect, useEffect, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { MdExpandMore, MdSearch, MdCheck } from "react-icons/md";
@@ -87,20 +87,20 @@ export function StudioSelect({
     const place = () => {
       const box = button.current!.getBoundingClientRect();
       const height = list.current?.offsetHeight ?? 240;
-      const below = box.bottom + 4 + height <= window.innerHeight;
+      const below = box.bottom + 4 + height <= portalWindow().innerHeight;
       setPosition({
-        left: Math.max(8, Math.min(box.left, window.innerWidth - Math.max(box.width, 200) - 8)),
+        left: Math.max(8, Math.min(box.left, portalWindow().innerWidth - Math.max(box.width, 200) - 8)),
         top: below ? box.bottom + 4 : Math.max(8, box.top - height - 4),
         width: Math.max(box.width, 200),
       });
     };
     place();
     // Follow the button when the page (or a panel) scrolls under it.
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
+    bothWindows.addEventListener("scroll", place, true);
+    bothWindows.addEventListener("resize", place);
     return () => {
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
+      bothWindows.removeEventListener("scroll", place, true);
+      bothWindows.removeEventListener("resize", place);
     };
   }, [open, shown.length]);
   useEffect(() => {
@@ -109,8 +109,8 @@ export function StudioSelect({
       const target = event.target as Node;
       if (!list.current?.contains(target) && !button.current?.contains(target)) close(false);
     };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    bothDocuments.addEventListener("pointerdown", outside);
+    return () => bothDocuments.removeEventListener("pointerdown", outside);
   }, [open]);
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });

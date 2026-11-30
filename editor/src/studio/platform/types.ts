@@ -186,8 +186,8 @@ export interface ClaudeSessions {
   signIn(): Promise<void>;
   onSetupLog(callback: (log: { step: string; line: string }) => void): Promise<() => void>;
   onSetupEnd(callback: (end: { step: string; code: number | null }) => void): Promise<() => void>;
-  /** Writes the project's folder from the current draft (CLAUDE.md, and the full DSL reference in docs/), and watches it. Before every message. Returns the folder. */
-  /** reference: the DSL reference's pages, written under docs/. */
+  /** Writes the project's folder from the current draft (its files, CLAUDE.md, the tools' config), and watches it. Before every message. Returns the folder. */
+  /** reference: pages written under docs/ (none now: the reference is behind Studio's lookup tool). */
   prepare(projectId: string, files: ClaudeFile[], context: string, reference: ClaudeFile[], settings: string): Promise<string>;
   /** Sends one message (`claude -p` in the folder); `resume` continues that conversation. The reply arrives through onEvent, then onTurnEnd. */
   /** quick: a quick edit's prompt (a Studio project), in place of the full session's. */
@@ -211,6 +211,19 @@ export interface ClaudeSessions {
   /** A tool call from Claude, to run in the console and answer with toolResult. */
   onToolCall(callback: (call: { callId: string; name: string; input: unknown }) => void): Promise<() => void>;
   toolResult(callId: string, ok: boolean, content: string): Promise<void>;
+  /**
+   * A live tool call from a Studio session's MCP server (selection, select, open), for the editor that has
+   * `input.project` open to answer with studioToolResult. Other editors ignore it.
+   */
+  onStudioToolCall(callback: (call: { callId: string; name: string; input: Record<string, unknown> }) => void): Promise<() => void>;
+  studioToolResult(callId: string, ok: boolean, content: string): Promise<void>;
+  /** Where foreman (Upskale's Claude Code terminal) is installed, or null. */
+  foremanStatus(): Promise<string | null>;
+  /**
+   * Sends a prompt to foreman, in the project's prepared session folder: to a foreman already open there, or a new
+   * one in a terminal. Fails when foreman isn't installed.
+   */
+  foremanSend(projectId: string, title: string, prompt: string): Promise<void>;
   /**
    * The console's attachments (a menu, a logo): copied into its session's
    * folder on this computer, never uploaded by attaching. Returns where Claude

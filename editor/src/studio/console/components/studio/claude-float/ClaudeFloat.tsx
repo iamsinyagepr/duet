@@ -1,4 +1,5 @@
 // Synced from Upskale Studio (upskaleapp/src/console/components/studio/claude-float/ClaudeFloat.tsx). Edit it there, then npm run sync.
+import { portalWindow, bothWindows } from "../../../../../host/portal";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { MdDragIndicator } from "react-icons/md";
 import { storage } from "../../../../platform";
@@ -10,13 +11,13 @@ const MIN_W = 320,
 
 /** Inside the window, at least its minimum size. */
 function fit(rect: Rect): Rect {
-  const w = Math.round(Math.max(MIN_W, Math.min(window.innerWidth - 16, rect.w)));
-  const h = Math.round(Math.max(MIN_H, Math.min(window.innerHeight - 16, rect.h)));
+  const w = Math.round(Math.max(MIN_W, Math.min(portalWindow().innerWidth - 16, rect.w)));
+  const h = Math.round(Math.max(MIN_H, Math.min(portalWindow().innerHeight - 16, rect.h)));
   return {
     w,
     h,
-    x: Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, rect.x))),
-    y: Math.round(Math.max(8, Math.min(window.innerHeight - h - 8, rect.y))),
+    x: Math.round(Math.max(8, Math.min(portalWindow().innerWidth - w - 8, rect.x))),
+    y: Math.round(Math.max(8, Math.min(portalWindow().innerHeight - h - 8, rect.y))),
   };
 }
 
@@ -28,7 +29,7 @@ function initial(): Rect {
     // A convenience only.
   }
   // First time: on the right, below the app bar, as tall as fits.
-  return fit({ w: 400, h: window.innerHeight - 96, x: window.innerWidth - 416, y: 72 });
+  return fit({ w: 400, h: portalWindow().innerHeight - 96, x: portalWindow().innerWidth - 416, y: 72 });
 }
 
 /**
@@ -43,8 +44,8 @@ export function ClaudeFloat({ children }: { children: ReactNode }) {
   // Kept inside the window when it's resized.
   useEffect(() => {
     const onResize = () => setRect((current) => fit(current));
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    bothWindows.addEventListener("resize", onResize);
+    return () => bothWindows.removeEventListener("resize", onResize);
   }, []);
 
   const start = (mode: "move" | "resize", event: ReactPointerEvent) => {

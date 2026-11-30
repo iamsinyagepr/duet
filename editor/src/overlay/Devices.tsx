@@ -3,6 +3,9 @@
 // device's own), in a frame or bare, one device at a time. The editor runs
 // inside it too (it knows it's in one by DEVICE_FRAME): hover, select,
 // edit and see it at that size; the page's own editor steps back meanwhile.
+// That editor's own pieces (its launcher, menus, cards, panels) draw here,
+// in the window, at full size (host/portal.ts), above the bar along the
+// bottom.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { storage } from "../studio/platform";
 
@@ -92,6 +95,8 @@ export function Devices({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
+      // Esc in the device's editor (a menu, a card) is that editor's.
+      if (event.composedPath().some((node) => (node as Element).hasAttribute?.("data-duet-device-chrome"))) return;
       if (event.key === "Escape") {
         event.stopPropagation();
         onClose();
@@ -112,6 +117,25 @@ export function Devices({ onClose }: { onClose: () => void }) {
   // Fit: one scale for all, so they keep their sizes against each other, and
   // the tallest fits the room there is.
   const stage = useRef<HTMLDivElement>(null);
+  // The bar along the bottom: the device's editor's pieces sit above it
+  // (--duet-chrome-bottom, on the overlay's host). Closing, what that editor
+  // drew here goes with it.
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    const root = element?.getRootNode();
+    const host = root instanceof ShadowRoot ? (root.host as HTMLElement) : undefined;
+    if (!element || !host || !(root instanceof ShadowRoot)) return;
+    const measure = () => host.style.setProperty("--duet-chrome-bottom", element.offsetHeight + "px");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      host.style.removeProperty("--duet-chrome-bottom");
+      root.querySelectorAll("[data-duet-device-chrome]").forEach((left) => left.remove());
+    };
+  }, []);
   const [room, setRoom] = useState({ width: window.innerWidth, height: window.innerHeight - 120 });
   useLayoutEffect(() => {
     const measure = () => {
@@ -143,7 +167,51 @@ export function Devices({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="duet-devices" role="dialog" aria-label="Devices">
-      <header className="duet-devices-bar">
+      <div className="duet-devices-stage" ref={stage}>
+        {shown.map((device) => {
+          const frame = frameOf(device.kind, framed, rotated);
+          const outerWidth = device.width + frame.side * 2;
+          const outerHeight = device.height + frame.top + frame.bottom;
+          return (
+            <figure key={device.id + (rotated ? "-l" : "")} className="duet-device">
+              <figcaption>
+                {device.name} <small>{device.width} × {device.height}</small>
+              </figcaption>
+              <div className="duet-device-room" style={{ width: outerWidth * scale, height: outerHeight * scale }}>
+                <div
+                  className={"duet-device-frame" + (framed ? ` is-framed is-${device.kind}` : "")}
+                  style={{ width: outerWidth, height: outerHeight, transform: `scale(${scale})` }}
+                >
+                  {framed && device.kind === "desktop" && (
+                    <div className="duet-device-browser" aria-hidden="true">
+                      <span className="duet-device-dots">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <span className="duet-device-address">{address}</span>
+                    </div>
+                  )}
+                  {frame.status > 0 && (
+                    <div className="duet-device-screen-top" style={{ top: frame.top, left: frame.side, width: device.width }}>
+                      <StatusBar kind={device.kind} height={frame.status} />
+                      {device.kind === "phone" && <span className="duet-device-island" aria-hidden="true" />}
+                    </div>
+                  )}
+                  <iframe
+                    key={reload}
+                    name={DEVICE_FRAME}
+                    title={`${device.name}, ${device.width} by ${device.height - frame.status}`}
+                    src={address}
+                    style={{ width: device.width, height: device.height - frame.status, top: frame.top + frame.status, left: frame.side }}
+                  />
+                </div>
+              </div>
+            </figure>
+          );
+        })}
+      </div>
+      <footer className="duet-devices-bar" ref={bar}>
         <strong>Devices</strong>
         <div className="duet-devices-chips" role="radiogroup" aria-label="Device">
           {(["phone", "tablet", "desktop"] as const).map((kind) => (
@@ -192,51 +260,7 @@ export function Devices({ onClose }: { onClose: () => void }) {
         <button type="button" className="duet-devices-close" aria-label="Close Devices (Esc)" title="Close (Esc)" onClick={onClose}>
           ×
         </button>
-      </header>
-      <div className="duet-devices-stage" ref={stage}>
-        {shown.map((device) => {
-          const frame = frameOf(device.kind, framed, rotated);
-          const outerWidth = device.width + frame.side * 2;
-          const outerHeight = device.height + frame.top + frame.bottom;
-          return (
-            <figure key={device.id + (rotated ? "-l" : "")} className="duet-device">
-              <figcaption>
-                {device.name} <small>{device.width} × {device.height}</small>
-              </figcaption>
-              <div className="duet-device-room" style={{ width: outerWidth * scale, height: outerHeight * scale }}>
-                <div
-                  className={"duet-device-frame" + (framed ? ` is-framed is-${device.kind}` : "")}
-                  style={{ width: outerWidth, height: outerHeight, transform: `scale(${scale})` }}
-                >
-                  {framed && device.kind === "desktop" && (
-                    <div className="duet-device-browser" aria-hidden="true">
-                      <span className="duet-device-dots">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                      <span className="duet-device-address">{address}</span>
-                    </div>
-                  )}
-                  {frame.status > 0 && (
-                    <div className="duet-device-screen-top" style={{ top: frame.top, left: frame.side, width: device.width }}>
-                      <StatusBar kind={device.kind} height={frame.status} />
-                      {device.kind === "phone" && <span className="duet-device-island" aria-hidden="true" />}
-                    </div>
-                  )}
-                  <iframe
-                    key={reload}
-                    name={DEVICE_FRAME}
-                    title={`${device.name}, ${device.width} by ${device.height - frame.status}`}
-                    src={address}
-                    style={{ width: device.width, height: device.height - frame.status, top: frame.top + frame.status, left: frame.side }}
-                  />
-                </div>
-              </div>
-            </figure>
-          );
-        })}
-      </div>
+      </footer>
     </div>
   );
 }

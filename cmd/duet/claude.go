@@ -99,7 +99,20 @@ func (e *editor) serveClaude(w http.ResponseWriter, r *http.Request) {
 		}
 		e.claude.mu.Unlock()
 		reply(w, http.StatusOK, map[string]bool{"ok": true})
-	case r.Method == http.MethodPost && (r.URL.Path == "/__duet/claude/terminal" || r.URL.Path == "/__duet/claude/sign-in"):
+	case r.Method == http.MethodPost && r.URL.Path == "/__duet/claude/terminal":
+		// "Open in a terminal" opens the Upskale terminal (Claude Code agents
+		// and an editor) in the project; without it, Claude Code's own.
+		if findUpskaleTerminal() != "" {
+			e.serveTerminal(w, r)
+			return
+		}
+		if err := e.claudeTerminal(); err != nil {
+			problem(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		reply(w, http.StatusOK, map[string]bool{"ok": true})
+	case r.Method == http.MethodPost && r.URL.Path == "/__duet/claude/sign-in":
+		// Signing in happens in Claude Code itself.
 		if err := e.claudeTerminal(); err != nil {
 			problem(w, http.StatusInternalServerError, err.Error())
 			return

@@ -2,14 +2,16 @@
 // field for it (PropertyField, as Studio's properties panel draws each one).
 // Changes are made on a draft of the source, and saved together with Done;
 // Cancel (or Esc) leaves the file as it was.
+import { portalWindow, bothWindows, isElement } from "../host/portal";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PropertyField, fieldContextFor } from "../studio/components/studio/VisualFields";
 import { parseSource, type CallExpr } from "../studio/lib/studio/parser";
 import type { StudioConfig } from "../studio/lib/studio/projectConfig";
 import type { ReferenceEntry } from "../studio/lib/studio/registry";
-import { callLocations, definitionOf, removeArgument, setArgument, type SourceEdit } from "../studio/lib/studio/sourceEdits";
+import { callLocations, definitionOf, editArguments, removeArgument, setArgument, type SourceEdit } from "../studio/lib/studio/sourceEdits";
 import { propertyDefault, propertyRows } from "../studio/lib/studio/visualModel";
 import type { Box } from "./marks";
+import { VisualControl } from "./VisualControls";
 
 export interface PropertyCardRequest {
   documentId: string;
@@ -22,6 +24,7 @@ export interface PropertyCardRequest {
 }
 
 const WIDTH = 340;
+const ALIASES: Record<string, string> = { align: "crossAxisAlignment", justify: "mainAxisAlignment" };
 const GAP = 10;
 const MARGIN = 12;
 
@@ -80,8 +83,14 @@ export function PropertyCard({
   });
   const [problem, setProblem] = useState("");
   const at = useMemo(() => callAt(draft, request.from), [draft, request.from]);
-  const row = useMemo(
-    () => at && propertyRows(draft, at.node, definitionOf(at.node, context)).rows.find((item) => item.name === request.name),
+  const row = useMemo(() => {
+    if (!at) return undefined;
+    const rows = propertyRows(draft, at.node, definitionOf(at.node, context)).rows;
+    // align and justify, written as crossAxisAlignment and mainAxisAlignment by the
+    // alignment grid: the card goes on with the property that says it now.
+    const written = ALIASES[request.name];
+    return rows.find((item) => item.name === request.name) ?? (written ? rows.find((item) => item.name === written) : undefined);
+  },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [draft, at, request.name, components, currentComponent],
   );
@@ -114,7 +123,7 @@ export function PropertyCard({
   const finish = () => {
     const root = card.current?.getRootNode() as Document | ShadowRoot | undefined;
     const active = root?.activeElement;
-    if (active instanceof HTMLElement && card.current?.contains(active)) active.blur();
+    if (isElement(active) && card.current?.contains(active)) active.blur();
     setTimeout(() => {
       if (card.current?.querySelector(".studio-visual-error, .is-invalid")) return;
       latest.current.done();
@@ -129,7 +138,9 @@ export function PropertyCard({
       if (event.key === "Escape") {
         // In a code field, Esc is the field's: it closes the suggestions,
         // then puts the field back. Out of one, it cancels the card.
-        if (event.composedPath().some((node) => node instanceof HTMLElement && node.classList.contains("cm-editor"))) return;
+        if (event.composedPath().some((node) => isElement(node) && node.classList.contains("cm-editor"))) return;
+        // A card opened from this one (the icon picker) closes on its own Esc; this one stays.
+        if (event.composedPath().some((node) => isElement(node) && node.classList.contains("studio-value-card"))) return;
         event.stopPropagation();
         latest.current.onCancel();
       } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -137,8 +148,8 @@ export function PropertyCard({
         finish();
       }
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    bothWindows.addEventListener("keydown", onKey, true);
+    return () => bothWindows.removeEventListener("keydown", onKey, true);
   }, []);
 
   // Next to the element, never over it: beside its top-right corner; else
@@ -149,11 +160,11 @@ export function PropertyCard({
   useLayoutEffect(() => {
     if (card.current) setHeight(card.current.offsetHeight);
   });
-  const width = Math.min(WIDTH, window.innerWidth - 2 * MARGIN);
+  const width = Math.min(WIDTH, portalWindow().innerWidth - 2 * MARGIN);
   const tall = Math.max(height, 120);
-  const fitsX = (x: number) => x >= MARGIN && x + width <= window.innerWidth - MARGIN;
-  const fitsY = (y: number) => y >= MARGIN && y + tall <= window.innerHeight - MARGIN;
-  let left = window.innerWidth - width - MARGIN;
+  const fitsX = (x: number) => x >= MARGIN && x + width <= portalWindow().innerWidth - MARGIN;
+  const fitsY = (y: number) => y >= MARGIN && y + tall <= portalWindow().innerHeight - MARGIN;
+  let left = portalWindow().innerWidth - width - MARGIN;
   let top = MARGIN;
   if (point) {
     // Where it was asked for: its corner at the pointer, turned to the
@@ -163,15 +174,15 @@ export function PropertyCard({
   } else if (box) {
     const right = box.left + box.width;
     const bottom = box.top + box.height;
-    const alignedRight = Math.min(Math.max(right - width, MARGIN), window.innerWidth - width - MARGIN);
+    const alignedRight = Math.min(Math.max(right - width, MARGIN), portalWindow().innerWidth - width - MARGIN);
     if (fitsX(right + GAP)) [left, top] = [right + GAP, box.top];
     else if (fitsX(box.left - width - GAP)) [left, top] = [box.left - width - GAP, box.top];
     else if (fitsY(bottom + GAP)) [left, top] = [alignedRight, bottom + GAP];
     else if (fitsY(box.top - tall - GAP)) [left, top] = [alignedRight, box.top - tall - GAP];
     else [left, top] = [alignedRight, bottom + GAP];
   }
-  left = Math.max(MARGIN, Math.min(left, window.innerWidth - width - MARGIN));
-  top = Math.max(MARGIN, Math.min(top, window.innerHeight - tall - MARGIN));
+  left = Math.max(MARGIN, Math.min(left, portalWindow().innerWidth - width - MARGIN));
+  top = Math.max(MARGIN, Math.min(top, portalWindow().innerHeight - tall - MARGIN));
 
   return (
     <div
@@ -196,15 +207,24 @@ export function PropertyCard({
         {!at && <p className="duet-card-note">This widget isn't in its file any more: it was changed elsewhere.</p>}
         {at && !row && <p className="duet-card-note">{at.node.name} has no {request.name} now.</p>}
         {at && row && fieldContext && (
+          <VisualControl
+            node={at.node}
+            row={row}
+            context={fieldContext}
+            onSet={(text) => edit((text0, range) => setArgument(text0, range, row.name, text))}
+            onSetMany={(entries) => edit((text0, range) => editArguments(text0, range, entries))}
+          />
+        )}
+        {at && row && fieldContext && (
           <PropertyField
-            key={request.name + ":" + at.node.from}
+            key={row.name + ":" + at.node.from}
             layout={(row.spec.kind === "color" || row.spec.kind === "token") && row.value.mode !== "expression" ? "card" : "form"}
             row={row}
-            expr={at.node.args[request.name]}
+            expr={at.node.args[row.name]}
             context={fieldContext}
             error={problem || undefined}
-            onSet={(text) => edit((text0, range) => setArgument(text0, range, request.name, text))}
-            onRemove={() => edit((text0, range) => removeArgument(text0, range, request.name))}
+            onSet={(text) => edit((text0, range) => setArgument(text0, range, row.name, text))}
+            onRemove={() => edit((text0, range) => removeArgument(text0, range, row.name))}
           />
         )}
       </div>

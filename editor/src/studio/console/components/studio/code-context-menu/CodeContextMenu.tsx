@@ -20,6 +20,8 @@ import type { CodeMenuRequest, PickerRequest } from "../../../../components/stud
 import { imageAlt, pickImageFile, valueMenu, type ValueCardKind } from "../../../functions/studio/value-menu/index";
 import { cdslString } from "../../../../lib/studio/sourceEdits";
 import { BorderCard, GradientCard, IconPickerCard, ImageDataCard } from "../value-cards/ValueCards";
+import { MdChatBubbleOutline } from "react-icons/md";
+import PromptAtCard from "../prompt-at-card/PromptAtCard";
 
 /**
  * The code editor's context menu: what the Visual editor offers at the same
@@ -45,6 +47,7 @@ export function CodeContextMenu({
   onClose,
   only,
   onProperty,
+  onPromptAt,
 }: {
   request: CodeMenuRequest;
   source: string;
@@ -69,7 +72,18 @@ export function CodeContextMenu({
    * property's values are picked in the menu, or on a card at the menu.
    */
   onProperty?: (name: string, adding: boolean) => void;
+  /**
+   * "Prompt at…" (desktop, with Claude): a request about the widget here,
+   * sent with where it is. `at` is the offset the menu opened at and the
+   * widget there; `label` says where for the box's title.
+   */
+  onPromptAt?: { label: (at: { offset: number; widget?: string }) => string; send: (text: string, at: { offset: number; widget?: string }) => Promise<"foreman" | "claude"> };
 }) {
+  const [prompting, setPromptingState] = useState(false);
+  const setPrompting = () => {
+    opening.current = true;
+    setPromptingState(true);
+  };
   const [picker, setPickerState] = useState<PickerRequest>();
   // "Add property": its value is chosen on a card first (AddPropertyCard).
   const [adding, setAddingState] = useState<{ title: string; row: PropertyRow; range: { from: number; to: number } }>();
@@ -379,6 +393,21 @@ export function CodeContextMenu({
       disabled: readOnly,
       onSelect: () => run(() => deleteNode(source, doomed, context)),
     });
+
+  const promptTarget = { offset: request.offset, widget: target.widget ? displayName(target.widget.call.name) : undefined };
+  if (prompting && onPromptAt)
+    return (
+      <PromptAtCard
+        x={request.x}
+        y={request.y}
+        target={onPromptAt.label(promptTarget)}
+        onSend={(text) => onPromptAt.send(text, promptTarget)}
+        onClose={onClose}
+      />
+    );
+  // First, above the edits: a request in words about this place.
+  if (onPromptAt && !only)
+    items.unshift({ section: "Claude", label: "Prompt at…", icon: <MdChatBubbleOutline />, hint: promptTarget.widget, onSelect: setPrompting });
 
   if (card) {
     const done = (text: string) => {

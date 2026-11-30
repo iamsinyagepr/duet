@@ -13,14 +13,6 @@
   {
    "code": "local-check",
    "severity": "error",
-   "message": "Unknown token: MaterialIcons.not_an_icon",
-   "from": 223,
-   "to": 248,
-   "documentId": ""
-  },
-  {
-   "code": "local-check",
-   "severity": "error",
    "message": "Unknown token: FeatherIcons.local_pizza",
    "from": 262,
    "to": 286,

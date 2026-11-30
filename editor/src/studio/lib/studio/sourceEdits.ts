@@ -534,6 +534,14 @@ export function hasScaffold(source: string): boolean {
  * e.g. every style a condition card drives when its condition changes.
  */
 export function setArguments(source: string, range: SourceRangeRef, entries: [string, string][]): SourceEdit {
+  return editArguments(source, range, entries);
+}
+
+/**
+ * Set, or (null) remove, several arguments of the call at `range` as one
+ * edit (one undo step): a Positioned's right written in place of its left.
+ */
+export function editArguments(source: string, range: SourceRangeRef, entries: [string, string | null][]): SourceEdit {
   // Each edit reformats the document, so the widget is found again by its
   // place among the calls: nothing before it changes, only what is inside.
   const calls = (text: string) => {
@@ -546,7 +554,8 @@ export function setArguments(source: string, range: SourceRangeRef, entries: [st
   for (const [key, text] of entries) {
     const node = calls(current)[ordinal];
     if (!node) throw new Error("Select the widget again and retry.");
-    current = setArgument(current, { from: node.from, to: node.to }, key, text).source;
+    const at = { from: node.from, to: node.to };
+    current = text === null ? removeArgument(current, at, key).source : setArgument(current, at, key, text).source;
   }
   const node = calls(current)[ordinal];
   return { source: current, selection: { from: node.from, to: node.from + node.name.length } };

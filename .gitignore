@@ -5,3 +5,5 @@ dist/
 *.vsix
 release/
 release-*/
+/flux
+/flux.exe

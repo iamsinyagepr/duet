@@ -5,7 +5,8 @@
 .duet-launcher {
   position: fixed;
   left: 20px;
-  bottom: 20px;
+  /* Above the Devices bar, when it's the device's editor's. */
+  bottom: calc(20px + var(--duet-chrome-bottom, 0px));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -230,7 +231,7 @@
   top: 16px;
   left: 16px;
   width: 280px;
-  max-height: calc(100vh - 110px);
+  max-height: calc(100vh - 110px - var(--duet-chrome-bottom, 0px));
   display: flex;
   flex-direction: column;
   background: var(--color-surface, #fff);
@@ -427,7 +428,7 @@
   position: fixed;
   /* Above the launcher's row (its Undo, Redo and status). */
   left: 20px;
-  bottom: 86px;
+  bottom: calc(86px + var(--duet-chrome-bottom, 0px));
   max-width: min(480px, calc(100vw - 40px));
   margin: 0;
   display: flex;
@@ -449,23 +450,74 @@
   cursor: pointer;
 }
 
-/* The theme dialog: its own layer, scrolled, above everything of the page. */
-.duet-modal {
+/* The theme and settings: a drawer from the right, the window's height (above
+   the Devices bar, in a device's editor). It doesn't scroll: its head and its
+   Apply row stay put, and its content (StudioPanel's .studio-panel) scrolls. */
+.duet-drawer-layer {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--duet-chrome-bottom, 0px) 0;
   z-index: 2;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 24px 16px;
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  animation: duet-drawer-shade 160ms ease-out both;
 }
-.duet-modal-panel {
-  max-width: 1040px;
-  margin: 0 auto;
-  border-radius: 16px;
-  background: var(--color-canvas);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
+.duet-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--color-canvas);
+  border-left: 1px solid var(--color-hairline);
+  box-shadow: -18px 0 48px rgb(0 0 0 / 0.22);
+  animation: duet-drawer-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.duet-drawer > section {
+  flex: 1;
+  min-height: 0;
+}
+.duet-drawer .studio-panel-head {
+  flex: none;
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.duet-drawer .studio-panel {
+  overscroll-behavior: contain;
+  padding-bottom: 0;
+  /* The drawer's width, not the window's, sets its gutter and its form. */
+  --panel-gutter: 24px;
+}
+.duet-drawer .studio-form-column {
+  max-width: none;
+}
+/* Apply, Cancel, Reset: along the drawer's foot, over what scrolls under them. */
+.duet-drawer .studio-form-column > :last-child {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--panel-gutter, 24px));
+  padding: 14px var(--panel-gutter, 24px);
+  background: var(--color-canvas);
+  border-top: 1px solid var(--color-hairline);
+}
+@keyframes duet-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes duet-drawer-shade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duet-drawer,
+  .duet-drawer-layer {
+    animation: none;
+  }
 }
 
 /* --- An image file dragged over the page ------------------------------------ */

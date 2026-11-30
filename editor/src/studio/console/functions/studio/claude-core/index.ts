@@ -4,6 +4,7 @@ import { chatReducer, MAX_ITEMS, type ChatState, type UsageLimits } from "../../
 import { DEFAULT_MODEL, knownModel } from "../../../../lib/studio/claudeModels";
 import { platform, storage } from "../../../../platform";
 import type { ClaudeTurnOptions } from "../../../../platform/types";
+import type { StudioFocus } from "../../../../lib/studio/claudeWorkspace";
 
 /*
  * What every Claude session shares (Studio's projects, the console, duet
@@ -203,6 +204,8 @@ export interface ClaudeMode {
   ask: (text: string, override?: Partial<ClaudeTurnOptions>, carry?: boolean, again?: boolean) => Promise<void>;
   approvePlan: () => void;
   cancel: () => void;
+  /** "Prompt at…": a message about one place (Studio projects), to foreman when installed, else this session. */
+  promptAt?: (text: string, at: StudioFocus) => Promise<"foreman" | "claude">;
   newConversation: () => void;
   openTerminal: () => Promise<void>;
   end: () => Promise<void>;

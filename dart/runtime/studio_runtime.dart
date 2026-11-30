@@ -761,6 +761,45 @@ class _StudioSelectFieldState extends State<StudioSelectField> implements Studio
 }
 
 /// Drawer: its trigger (a TriggerButton) slides its child in from the side.
+/// Positioned(fixed: ...): while fixed, pinned to the screen rather than its
+/// Stack, drawn in the app's overlay above the page, where it stays as the
+/// page scrolls; not fixed, a Positioned in its Stack like any other.
+class StudioFixed extends StatefulWidget {
+  const StudioFixed({super.key, required this.fixed, this.top, this.right, this.bottom, this.left, this.width, this.height, required this.child});
+  final bool fixed;
+  final double? top, right, bottom, left, width, height;
+  final Widget child;
+
+  @override
+  State<StudioFixed> createState() => _StudioFixedState();
+}
+
+class _StudioFixedState extends State<StudioFixed> {
+  final _overlay = OverlayPortalController();
+
+  @override
+  void initState() {
+    super.initState();
+    _overlay.show();
+  }
+
+  Widget _placed() => Positioned(
+        top: widget.top,
+        right: widget.right,
+        bottom: widget.bottom,
+        left: widget.left,
+        width: widget.width,
+        height: widget.height,
+        child: widget.child,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.fixed) return _placed();
+    return OverlayPortal(controller: _overlay, overlayChildBuilder: (context) => _placed(), child: const SizedBox.shrink());
+  }
+}
+
 /// Navigating from inside closes it (see studioNavigate).
 /// Opened from its trigger, or (open given) while open is true: onClose runs
 /// when the person closes it, so the page can set open back. Side.bottom is
