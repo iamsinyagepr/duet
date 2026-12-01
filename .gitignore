@@ -3,7 +3,7 @@ dist/
 /duet
 /duet.exe
 *.vsix
-release/
-release-*/
+/release/
+/release-*/
 /flux
 /flux.exe
