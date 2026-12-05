@@ -2314,14 +2314,11 @@ kbd {
   --hero-soft: color-mix(in srgb, var(--on-closing) 78%, var(--closing-bg));
   /* The darkened blue the screenshot fades into, under the words. */
   --hero-scrim: color-mix(in srgb, var(--closing-bg) 55%, var(--band));
+  /* As tall as the screenshot, no taller: the words are laid over its foot
+     (absolutely, below), so they never push the hero into the next section. */
   position: relative;
-  display: grid;
-  grid-template-areas: "hero";
-  height: 100vh;
-  height: 100svh;
-  min-height: 640px;
   margin-top: calc(-1 * var(--header));
-  padding: calc(var(--header) + clamp(8px, 2vh, 24px)) 0 clamp(28px, 5vh, 56px);
+  padding: calc(var(--header) + clamp(8px, 2vh, 24px)) 0 0;
   overflow: hidden;
   isolation: isolate;
   background:
@@ -2350,7 +2347,7 @@ kbd {
   position: absolute;
   inset: auto 0 0;
   z-index: 1;
-  height: 62%;
+  height: 70%;
   background: linear-gradient(
     to top,
     var(--hero-scrim) 0%,
@@ -2361,10 +2358,8 @@ kbd {
   pointer-events: none;
 }
 .studio-hero-stage {
-  grid-area: hero;
-  align-self: start;
-  justify-self: center;
-  width: min(100vw - 2 * var(--gutter), 1640px);
+  /* As wide as the window allows, but no taller than it: the whole hero fits on one screen. */
+  width: min(100vw - 2 * var(--gutter), 1640px, (100svh - var(--header) - 24px) * 1298 / 768);
   max-width: none;
   padding: 0;
 }
@@ -2398,11 +2393,9 @@ kbd {
   50% { transform: translateY(-8px); }
 }
 .studio-hero-foot {
-  position: relative;
+  position: absolute;
+  inset: auto 0 clamp(24px, 4vh, 48px);
   z-index: 2;
-  grid-area: hero;
-  align-self: end;
-  width: 100%;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -2484,22 +2477,22 @@ kbd {
   font-size: 12.5px;
   line-height: 1.5;
 }
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   /* Too small to cover: the shot, then the words, one after the other. */
   .studio-hero {
-    grid-template-areas: "shot" "foot";
-    gap: 32px;
-    height: auto;
-    min-height: 0;
+    padding-bottom: 48px;
   }
   .studio-hero::after {
     display: none;
   }
   .studio-hero-stage {
-    grid-area: shot;
+    width: auto;
+    padding: 0 var(--gutter);
   }
   .studio-hero-foot {
-    grid-area: foot;
+    position: relative;
+    inset: auto;
+    margin-top: 32px;
   }
   .studio-hero-foot {
     flex-direction: column;
