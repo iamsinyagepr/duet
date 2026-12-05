@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 type IconName =
   | "arrow-right"
   | "book"
+  | "browser"
   | "check"
   | "code"
   | "copy"
@@ -16,11 +17,13 @@ type IconName =
   | "rotate"
   | "sparkles"
   | "sun"
-  | "terminal";
+  | "terminal"
+  | "windows";
 
 const paths: Record<IconName, ReactNode> = {
   "arrow-right": <path d="M5 12h14m-7-7 7 7-7 7" />,
   book: <path d="M12 7v14m0-14C9.5 5.3 6.4 5 3 6v13c3.4-1 6.5-.7 9 1m0-13c2.5-1.7 5.6-2 9-1v13c-3.4-1-6.5-.7-9 1" />,
+  browser: <path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm-1 5h18M6 6.5h.01m2.5 0h.01m2.5 0h.01" />,
   check: <path d="m5 12 4 4L19 6" />,
   code: <path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-12-2 16" />,
   copy: <path d="M8 8V4h12v12h-4M4 8h12v12H4z" />,
@@ -40,6 +43,7 @@ const paths: Record<IconName, ReactNode> = {
   sparkles: <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm7 11 1 2.5 2.5 1-2.5 1L19 21l-1-2.5-2.5-1 2.5-1L19 14ZM5 3l.8 2.2L8 6l-2.2.8L5 9l-.8-2.2L2 6l2.2-.8L5 3Z" />,
   sun: <path d="M12 3v2m0 14v2M5.6 5.6 7 7m10 10 1.4 1.4M3 12h2m14 0h2M5.6 18.4 7 17m10-10 1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />,
   terminal: <path d="M4 5h16v14H4zm4 5 3 2-3 2m5 0h3" />,
+  windows: <path className="icon-fill" d="M2.5 4.6 10.2 3.5v7.9H2.5zm8.7-1.2L21.5 2v9.4H11.2zM2.5 12.6h7.7v7.9l-7.7-1.1zm8.7 0h10.3V22l-10.3-1.4z" />,
 };
 
 export function Icon({ name }: { name: IconName }) {

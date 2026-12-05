@@ -1,7 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { url } from "../base";
 import { Code } from "../components/Code";
 import { Icon } from "../components/Icon";
-import { url } from "../base";
+import { Workbench } from "./Studio";
 
 const EXAMPLE = `
 Page(
@@ -32,100 +33,6 @@ Build(
   ])
 )
 `;
-const EDITOR_SHORTCUTS = [
-  ["E", "Edit the page", "Select widgets and change them"],
-  ["T", "Page tree", "Find widgets in the layout"],
-  ["C", "Code", "The page's source, with completion and checks"],
-  ["K", "Claude", "Your Claude Code, with duet check after each edit"],
-  ["D", "Devices", "The page at phone, tablet and desktop sizes"],
-  ["Shift click", "Select several", "Then wrap, move or delete them"],
-  ["Ctrl drag", "Move", "Before, after or into another widget"],
-  ["Ctrl ↵", "Save to .duet", "The browser updates on rebuild"],
-];
-
-const MOCKUP_PRODUCTS = [
-  ["☕", "Breakfast bowl", "Fresh, seasonal and delicious"],
-  ["🥐", "Sunday toast", "Sourdough, whipped butter"],
-  ["🥗", "Garden salad", "Greens from our local farm"],
-  ["🍰", "Daily bake", "Made fresh every morning"],
-  ["🥑", "Avocado toast", "Chilli, lemon and herbs"],
-  ["🍵", "House blend", "Coffee or tea, your way"],
-];
-
-const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
-
-function VisualEditorScreenshot() {
-  return (
-    <figure
-      className="editor-mockup"
-      data-parallax="0.06"
-      role="img"
-      aria-label="Duet's visual editor over a running storefront: a selected product card with resize handles and its property card, and the editor's menu"
-    >
-      <div className="editor-mockup-browserbar">
-        <span>◉</span><span>‹</span><span>›</span>
-        <b>localhost:5173/stores/sunday-kitchen/menu</b><span>↻</span>
-      </div>
-      <div className="editor-mockup-preview">
-        <div className="editor-mockup-store">
-          <div className="editor-mockup-store-nav">
-            <b>Sunday Kitchen</b>
-            <span>MENU&nbsp;&nbsp; ABOUT&nbsp;&nbsp; LOCATIONS&nbsp;&nbsp; CONTACT</span>
-            <strong>ORDER NOW</strong>
-          </div>
-          <div className="editor-mockup-store-heading">
-            <small>FRESH FROM OUR KITCHEN</small>
-            <b>Sunday Kitchen</b>
-            <span>Made fresh daily, with love.</span>
-          </div>
-          <div className="editor-mockup-menu">
-            <div className="editor-mockup-categories">
-              <b>All items</b><span>Breakfast</span><span>Lunch</span><span>Drinks</span>
-            </div>
-            <div className="editor-mockup-products">
-              {MOCKUP_PRODUCTS.map(([icon, name, description], index) => (
-                <div className={"editor-mockup-product" + (index === 0 ? " is-selected" : "")} key={name}>
-                  <span className="editor-mockup-food">{icon}</span>
-                  <span><b>{name}</b><small>{description}</small></span>
-                  <strong>R 85</strong>
-                  {index === 0 && (
-                    <>
-                      <em className="editor-mockup-chip">Box</em>
-                      {HANDLES.map((at) => (
-                        <i key={at} className={`editor-mockup-handle at-${at}`} />
-                      ))}
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="editor-mockup-property">
-          <div className="editor-mockup-property-head"><b>Box</b><span>radius</span></div>
-          <div className="editor-mockup-property-options">
-            <span>none</span><span>sm</span><b>md</b><span>lg</span><span>full</span>
-          </div>
-          <div className="editor-mockup-property-actions">
-            <span>Cancel <kbd>Esc</kbd></span>
-            <b>Done <kbd>Ctrl ↵</kbd></b>
-          </div>
-        </div>
-        <div className="editor-mockup-launcher">
-          <div className="editor-mockup-launcher-menu">
-            {EDITOR_SHORTCUTS.slice(0, 5).map(([key, label], index) => (
-              <p key={key} className={index === 0 ? "is-on" : undefined}>
-                <span>{label}</span><kbd>{key}</kbd>
-              </p>
-            ))}
-          </div>
-          <span className="editor-mockup-launcher-button">D</span>
-        </div>
-      </div>
-    </figure>
-  );
-}
-
 /* The pages/stores.duet the Foreman picture's editor pane shows, line by line, as [kind, text] runs. */
 type Run = [string, string];
 const FOREMAN_CODE: Run[][] = [
@@ -393,6 +300,65 @@ function useScrollEffects(root: RefObject<HTMLDivElement>) {
   }, [root]);
 }
 
+const DISHES = [
+  ["Breakfast bowl", "R89"],
+  ["Sunday toast", "R65"],
+  ["Shakshuka", "R95"],
+] as const;
+
+/** What the EXAMPLE page draws: the same menu, once as a website in a browser and once as a Flutter app on a phone. */
+function MenuPicture({ compact }: { compact?: boolean }) {
+  return (
+    <div className="pic-menu">
+      <p className="pic-title">Today's menu</p>
+      {DISHES.slice(0, compact ? 2 : 3).map(([name, price], index) => (
+        <div className="pic-row" key={name}>
+          <span className={`pic-thumb pic-thumb-${index}`} />
+          <span className="pic-name">
+            <b>{name}</b>
+            <small>{price}</small>
+          </span>
+          <span className="pic-add">Add</span>
+        </div>
+      ))}
+      <p className="pic-count">2 in your order</p>
+    </div>
+  );
+}
+
+function Outputs() {
+  return (
+    <div className="outputs" aria-label="The page above, built twice: as a server-rendered website and as a Flutter app">
+      <figure className="output output-web">
+        <figcaption>
+          <span className="target-dot" /> Website <small>--target web · React, rendered on the server</small>
+        </figcaption>
+        <div className="browser" aria-hidden="true">
+          <div className="browser-bar">
+            <i />
+            <i />
+            <i />
+            <span>my-app.com/menu</span>
+          </div>
+          <MenuPicture />
+        </div>
+      </figure>
+      <figure className="output output-app">
+        <figcaption>
+          <span className="target-dot" /> Flutter app <small>--target flutter</small>
+        </figcaption>
+        <div className="phone" aria-hidden="true">
+          <div className="phone-status">
+            <span>9:41</span>
+            <span>●●●</span>
+          </div>
+          <MenuPicture compact />
+        </div>
+      </figure>
+    </div>
+  );
+}
+
 export function Home() {
   const root = useRef<HTMLDivElement>(null);
   useScrollEffects(root);
@@ -401,124 +367,133 @@ export function Home() {
     <div className="home-page" ref={root}>
       <section className="hero">
         <div className="wrap">
-          <div className="hero-intro" data-parallax="-0.08">
-            <span className="eyebrow">.duet · visual editor · open source · MIT</span>
-            <h1>
-              Write it once.
-              <br />
-              Ship <span className="hl">everywhere.</span>
-            </h1>
-            <p className="lede">
-              Duet is a small, readable language for interfaces, with a visual editor over your running site. One source builds a
-              server-rendered website and a Flutter app.
-            </p>
-            <div className="hero-install window-code">
-              <Code lang="sh" title="Terminal">{`$ npm create @upskale/duet@latest my-app`}</Code>
-            </div>
-          </div>
-          <VisualEditorScreenshot />
-        </div>
-      </section>
-
-      <section className="home-section">
-        <div className="wrap">
-          <header className="section-head" data-reveal>
+          <div className="hero-intro">
             <div>
-              <span className="eyebrow">Visual editor</span>
-              <h2>
-                Edit the page where you see it.
-                <span className="muted"> Saved to your .duet files.</span>
-              </h2>
+              <span className="eyebrow">An open-source language for interfaces</span>
+              <h1>
+                Write it once. Ship a <span className="is-web">website</span> and an <span className="is-app">app</span>.
+              </h1>
             </div>
-            <div>
-              <p>
-                <code>npx duet dev</code> serves your site with the editor over it. Press <kbd>E</kbd> on the page to start.
+            <div className="hero-side">
+              <p className="lede">
+                Duet is one readable source that compiles to a server-rendered React website and a Flutter app, with a
+                visual editor and a checker that tells you what's wrong and where.
               </p>
-              <a className="text-link" href={url("/docs/getting-started#visual-editing")}>
-                Explore visual editing <Icon name="arrow-right" />
-              </a>
+              <div className="hero-actions">
+                <a className="button primary" href={url("/docs/getting-started")}>
+                  Get started <Icon name="arrow-right" />
+                </a>
+                <a className="button secondary" href={url("/studio")}>
+                  Duet Studio
+                </a>
+              </div>
+              <div className="hero-install window-code">
+                <Code lang="sh" title="Terminal">{`$ npm create @upskale/duet@latest my-app`}</Code>
+              </div>
             </div>
-          </header>
-          <div className="feature-grid">
-            {EDITOR_FEATURES.map((feature, index) => (
-              <article className="feature-card" key={feature.title} data-reveal style={delay(index)}>
-                <Keys keys={feature.keys} />
-                <h3>{feature.title}</h3>
-                <p>{feature.text}</p>
-              </article>
-            ))}
           </div>
-          <p className="shortcut-strip" data-reveal>
-            <span><kbd>T</kbd> Page tree</span>
-            <span><kbd>D</kbd> Devices</span>
-            <span><kbd>Ctrl</kbd><kbd>Z</kbd> Undo</span>
-            <span><kbd>Ctrl</kbd><kbd>↵</kbd> Save to .duet</span>
-            <span><kbd>Esc</kbd> Cancel</span>
-          </p>
+          <div className="hero-plate">
+            <Workbench />
+          </div>
         </div>
       </section>
 
-      <section className="home-section">
+      <section className="home-section home-language">
         <div className="wrap">
           <header className="section-head" data-reveal>
             <div>
               <span className="eyebrow">The language</span>
               <h2>
-                A language with one job.
-                <span className="muted"> Reads top to bottom.</span>
+                One file, <em>two</em> compilers.
               </h2>
             </div>
-            <div>
-              <p>
-                Duet describes what a screen shows and what it does: its route, its data, its state, then what it draws. It
-                doesn't try to be a general-purpose language.
-              </p>
-              <a className="text-link" href={url("/docs/language")}>
-                Read the language guide <Icon name="arrow-right" />
-              </a>
-            </div>
+            <p>
+              A page says what it shows, what it reads and what it remembers. <code>duet build</code> turns the same file
+              into a website and an app; neither one is a port of the other.
+            </p>
           </header>
-          <div className="split">
-            <div className="window-code split-code" data-reveal>
-              <Code lang="duet" title="pages/menu.duet">{EXAMPLE}</Code>
+          <div className="showcase">
+            <div className="window-code showcase-code" data-reveal>
+              <Code lang="duet" title="pages/menu.duet">{EXAMPLE.trim()}</Code>
             </div>
-            <ul className="point-list">
-              {LANGUAGE_POINTS.map((point, index) => (
-                <li key={point.title} data-reveal style={delay(index + 1)}>
-                  <span className="icon-tile">
-                    <Icon name={point.icon} />
-                  </span>
+            <div data-reveal style={delay(1)}>
+              <Outputs />
+            </div>
+          </div>
+          <ol className="point-cols">
+            {LANGUAGE_POINTS.map((point, index) => (
+              <li key={point.title} data-reveal style={delay(index)}>
+                <span className="point-icon">
+                  <Icon name={point.icon} />
+                </span>
+                <h3>{point.title}</h3>
+                <p>{point.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="home-section home-editor">
+        <div className="wrap editor-split">
+          <header className="editor-head" data-reveal>
+            <span className="eyebrow">Duet Studio</span>
+            <h2>
+              Build it visually. <em>Keep it in your files.</em>
+            </h2>
+            <p>
+              A live preview, widget tree, properties and source side by side. Open source, no account; changes stay in your
+              project folder.
+            </p>
+            <a className="text-link" href={url("/studio")}>
+              Explore Duet Studio <Icon name="arrow-right" />
+            </a>
+          </header>
+          <div>
+            <ol className="feature-list">
+              {EDITOR_FEATURES.map((feature, index) => (
+                <li key={feature.title} data-reveal style={delay(index)}>
+                  <span className="feature-num">0{index + 1}</span>
                   <div>
-                    <h3>{point.title}</h3>
-                    <p>{point.text}</p>
+                    <h3>{feature.title}</h3>
+                    <p>{feature.text}</p>
                   </div>
+                  <Keys keys={feature.keys} />
                 </li>
               ))}
-            </ul>
+            </ol>
+            <p className="shortcut-strip" data-reveal>
+              <span><kbd>T</kbd> Page tree</span>
+              <span><kbd>D</kbd> Devices</span>
+              <span><kbd>Ctrl</kbd><kbd>Z</kbd> Undo</span>
+              <span><kbd>Ctrl</kbd><kbd>↵</kbd> Save to .duet</span>
+              <span><kbd>Esc</kbd> Cancel</span>
+            </p>
           </div>
         </div>
       </section>
 
-      <section className="home-section">
+      <section className="home-section home-steps">
         <div className="wrap">
-          <div className="split split-steps">
-            <div data-reveal>
+          <header className="section-head" data-reveal>
+            <div>
               <span className="eyebrow">Getting started</span>
               <h2>
-                From nothing to a running site.
-                <span className="muted"> In three commands.</span>
+                From nothing to a running site, <em>in three commands.</em>
               </h2>
-              <ol className="step-list">
-                {STEPS.map(([title, text]) => (
-                  <li key={title}>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
-                  </li>
-                ))}
-              </ol>
             </div>
-            <div className="window-code" data-reveal style={delay(1)}>
-              <Code lang="sh" title="Terminal">{`# start a project
+          </header>
+          <ol className="timeline">
+            {STEPS.map(([title, text], index) => (
+              <li key={title} data-reveal style={delay(index)}>
+                <span className="timeline-num">{index + 1}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="window-code steps-terminal" data-reveal>
+            <Code lang="sh" title="Terminal">{`# start a project
 $ npm create @upskale/duet@latest my-app
 
 # run it, with the visual editor
@@ -527,19 +502,17 @@ $ npx duet dev
 
 # build it
 $ npx duet build --target web`}</Code>
-            </div>
           </div>
         </div>
       </section>
 
-      <section className="home-section home-foreman">
+      <section className="home-section home-foreman band">
         <div className="wrap">
           <header className="section-head" data-reveal>
             <div>
               <span className="eyebrow">Foreman</span>
               <h2>
-                Build it with agents.
-                <span className="muted"> Side by side.</span>
+                Build it with agents, <em>side by side.</em>
               </h2>
             </div>
             <div>
@@ -552,29 +525,29 @@ $ npx duet build --target web`}</Code>
               </a>
             </div>
           </header>
-          <div data-reveal data-parallax="0.04">
+          <div className="foreman-stage" data-reveal data-parallax="0.04">
             <ForemanScreenshot />
           </div>
         </div>
       </section>
 
-      <section className="home-section home-cta">
+      <section className="home-cta">
         <div className="wrap">
           <div className="cta-panel" data-reveal>
-            <div>
-              <h2>Start building with Duet.</h2>
+            <h2>Start building with Duet.</h2>
+            <div className="cta-side">
               <p>Open source, MIT licensed. A website and a Flutter app from the same files.</p>
+              <div className="window-code">
+                <Code lang="sh" title="Terminal">{`$ npm create @upskale/duet@latest my-app`}</Code>
+              </div>
               <div className="cta-links">
-                <a className="text-link" href={url("/docs/getting-started")}>
+                <a className="button inverse" href={url("/docs/getting-started")}>
                   Read the docs <Icon name="arrow-right" />
                 </a>
-                <a className="text-link" href={url("/templates")}>
-                  Browse templates <Icon name="arrow-right" />
+                <a className="button ghost" href={url("/templates")}>
+                  Browse templates
                 </a>
               </div>
-            </div>
-            <div className="window-code">
-              <Code lang="sh" title="Terminal">{`$ npm create @upskale/duet@latest my-app`}</Code>
             </div>
           </div>
         </div>

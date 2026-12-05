@@ -1,12 +1,14 @@
+import { url } from "../base";
 import { Code } from "../components/Code";
 import { Icon } from "../components/Icon";
-import { url } from "../base";
 import { GITHUB } from "../pages";
 
 /** The desktop app's installer: its releases repo's latest (Velopack's Setup.exe). */
 const WINDOWS = "https://github.com/iamsinyagepr/studio-desktop/releases/latest/download/UpskaleStudio-win-Setup.exe";
 /** The web app, built into this site (pages.yml). */
 const WEB = url("/studio/app/index.html");
+/** A real capture of Studio: the hero's picture. */
+const SHOT = url("/studio-preview-image.png");
 
 const PAGE = `Page(name: "Menu", route: Route(path: "/menu"))
 
@@ -25,7 +27,7 @@ const TREE = [
 ] as const;
 
 /** The workbench: the tree, the canvas and the code, the way Studio lays them out. */
-function Workbench() {
+export function Workbench() {
   return (
     <figure className="bench" aria-label="Duet Studio: a page's widget tree, its live preview, and its .duet source side by side">
       <div className="bench-bar" aria-hidden="true">
@@ -108,33 +110,41 @@ export function Studio() {
   return (
     <div className="studio-page">
       <section className="studio-hero">
-        <div className="wrap">
-          <p className="studio-kicker">
-            <Icon name="edit" /> Duet Studio
-          </p>
-          <h1>
-            Build it visually.
-            <br />
-            <span>Keep it in your files.</span>
-          </h1>
-          <p className="studio-lede">
-            The visual editor for Duet: a live preview, the widget tree, properties and the code side by side, for websites and Flutter apps.
-            Open source, no account, and your project is always a folder you own.
-          </p>
-          <div className="studio-actions">
-            <a className="button primary" href={WINDOWS}>
-              <Icon name="monitor" /> Download for Windows
-            </a>
-            <a className="button secondary" href={WEB}>
-              Open in the browser <Icon name="arrow-right" />
-            </a>
-          </div>
-          <p className="studio-fine">
-            The browser version needs Chrome or Edge to open folders. macOS: build it from source (below) for now.
-          </p>
+        <div className="wrap studio-hero-stage">
+          <figure className="studio-shot">
+            <img
+              src={SHOT}
+              width={1298}
+              height={768}
+              alt="Duet Studio: a storefront's menu in a live laptop preview, beside Claude's summary of the change it just made"
+            />
+          </figure>
         </div>
-        <div className="wrap">
-          <Workbench />
+        <div className="wrap studio-hero-foot">
+          <div className="studio-hero-copy">
+            <p className="studio-kicker">
+              <Icon name="edit" /> Duet Studio
+            </p>
+            <h1>
+              Build it visually. <span>Keep it in your files.</span>
+            </h1>
+            <p className="studio-lede">
+              The visual editor for Duet: a live preview, the widget tree, properties and the code side by side, for websites and Flutter
+              apps. Open source, no account, and your project is always a folder you own.
+            </p>
+          </div>
+          <div className="studio-hero-cta">
+            <a className="button inverse" href={WINDOWS}>
+              <Icon name="windows" /> Download for Windows
+            </a>
+            <a className="button ghost" href={WEB}>
+              <Icon name="browser" /> Open in the browser
+            </a>
+            <a className="button ghost" href="#source">
+              <Icon name="github" /> Build from source
+            </a>
+            <p className="studio-fine">The browser version needs Chrome or Edge to open folders. macOS: build from source for now.</p>
+          </div>
         </div>
       </section>
 
@@ -191,7 +201,8 @@ export function Studio() {
         </ol>
       </section>
 
-      <section className="studio-source wrap" aria-labelledby="source">
+      <section className="studio-source" aria-labelledby="source">
+        <div className="wrap studio-source-inner">
         <div>
           <h2 id="source">Open source</h2>
           <p>
@@ -212,6 +223,7 @@ $ cd duet/studio
 $ npm install
 $ npm run dev            # the web app
 $ npm run desktop:dev    # the desktop app (Rust)`}</Code>
+        </div>
       </section>
     </div>
   );

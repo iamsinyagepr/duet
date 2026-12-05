@@ -1,78 +1,106 @@
-/* The shared site palette, type and spacing. */
+/* The shared site palette, type and spacing. The only place the site's colours are written.
+   Editorial light: warm paper, deep ink, and two accents, one per target: indigo for the website, vermilion for the
+   Flutter app. Wherever both appear, that's what they mean. */
 :root {
-  --ink: #141b18;
-  --ink-soft: #3b4943;
-  --muted: #65756d;
-  --page: #f7faf8;
-  --surface: #ffffff;
-  --surface-alt: #eef4f0;
-  --line: #d7e2db;
-  --accent: #00a884;
-  --accent-strong: #00d2a6;
-  --on-accent: #0b0d10;
-  --highlight: #b4f17a;
-  --on-highlight: #10150d;
+  --ink: #1a1814;
+  --ink-soft: #45413a;
+  --muted: #77716a;
+  --page: #f6f3ec;
+  --surface: #fffdf8;
+  --surface-alt: #ece7dc;
+  --line: #ddd6c8;
+  --accent: #3b3bf5;
+  --accent-warm: #e8512a;
+  --accent-strong: #3b3bf5;
+  --on-accent: #ffffff;
+  --highlight: #e8512a;
+  --on-highlight: #ffffff;
+  --closing-bg: #3b3bf5;
+  --on-closing: #ffffff;
+
+  /* The one dark band on a light page (Foreman), and the Studio workbench. */
+  --band: #1a1814;
+  --on-band: #f1ede4;
+  --band-muted: #a39c90;
+  --band-line: #34312c;
 
   /* Code: the editor's colours, in both themes. */
-  --code-bg: #14161b;
-  --code-ink: #e6e8eb;
-  --code-muted: #7d8590;
-  --code-block: #ff9e64;
-  --code-widget: #7dcfff;
-  --code-param: #c0caf5;
-  --code-string: #9ece6a;
-  --code-token: #00a884;
-  --code-number: #ffd84d;
-  --code-type: #bb9af7;
+  --code-bg: #1c1b22;
+  --code-ink: #e8e6f0;
+  --code-muted: #8a8799;
+  --code-block: #ff8a5c;
+  --code-widget: #8fb4ff;
+  --code-param: #d2d0e6;
+  --code-string: #b5e08a;
+  --code-token: #a9a9ff;
+  --code-number: #ffd166;
+  --code-type: #d0a6ff;
 
+  /* Pictured apps (the Studio workbench's phone, the showcase's outputs): someone's storefront, on paper. */
+  --pic-bg: #fffdf8;
+  --pic-card: #ffffff;
+  --pic-ink: #1a1814;
+  --pic-muted: #77716a;
+  --pic-line: #ece7dc;
+  --pic-thumb-a: #f2c27b;
+  --pic-thumb-b: #e8512a;
+
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, monospace;
-  --font-sans: var(--font-mono);
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --max: 1120px;
-  --gutter: 16px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --max: 1200px;
+  --gutter: clamp(20px, 3vw, 40px);
+  --header: 64px;
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ink: #edf4ef;
-    --ink-soft: #bac9c1;
-    --muted: #87968e;
-    --page: #060908;
-    --surface: #121a17;
-    --surface-alt: #1b2620;
-    --line: #2d3b34;
-    --accent: #b4f17a;
-    --accent-strong: #b4f17a;
-    --on-accent: #10150d;
-    --code-bg: #17211b;
-    --code-token: #b4f17a;
+    --ink: #f1ede4;
+    --ink-soft: #c9c3b8;
+    --muted: #918a7f;
+    --page: #121110;
+    --surface: #1b1a18;
+    --surface-alt: #24221f;
+    --line: #34312c;
+    --accent: #8f8fff;
+    --accent-warm: #ff7a4d;
+    --accent-strong: #8f8fff;
+    --on-accent: #121110;
+    --highlight: #ff7a4d;
+    --on-highlight: #121110;
+    --closing-bg: #2a2a8f;
+    --on-closing: #f1ede4;
+    --band: #0b0a09;
+    --band-line: #2a2824;
+    --code-bg: #0f0f14;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --ink: #edf4ef;
-  --ink-soft: #bac9c1;
-  --muted: #87968e;
-  --page: #060908;
-  --surface: #121a17;
-  --surface-alt: #1b2620;
-  --line: #2d3b34;
-  --accent: #b4f17a;
-  --accent-strong: #b4f17a;
-  --on-accent: #10150d;
-  --code-bg: #17211b;
-  --code-token: #b4f17a;
+  --ink: #f1ede4;
+  --ink-soft: #c9c3b8;
+  --muted: #918a7f;
+  --page: #121110;
+  --surface: #1b1a18;
+  --surface-alt: #24221f;
+  --line: #34312c;
+  --accent: #8f8fff;
+  --accent-warm: #ff7a4d;
+  --accent-strong: #8f8fff;
+  --on-accent: #121110;
+  --highlight: #ff7a4d;
+  --on-highlight: #121110;
+  --closing-bg: #2a2a8f;
+  --on-closing: #f1ede4;
+  --band: #0b0a09;
+  --band-line: #2a2824;
+  --code-bg: #0f0f14;
   color-scheme: dark;
-}
-
-@media (min-width: 720px) {
-  :root {
-    --gutter: 32px;
-  }
 }
