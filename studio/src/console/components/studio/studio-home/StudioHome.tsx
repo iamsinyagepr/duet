@@ -3,7 +3,7 @@ import { usePageMenu } from "../../../functions/page-menu/index";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { HubSkeleton } from "../../../../components/studio/StudioSkeletons";
 import { useState, useMemo } from "react";
-import { MdOutlineFileUpload, MdAdd, MdArrowForward, MdSearch, MdOutlineEdit, MdOutlineContentCopy, MdOutlineFileDownload, MdDeleteOutline, MdOutlineFolderOpen, MdOutlineDriveFolderUpload, MdOutlineFolder, MdOutlineSettings, MdOutlineCommit } from "react-icons/md";
+import { MdOutlineFileUpload, MdAdd, MdArrowForward, MdSearch, MdOutlineEdit, MdOutlineContentCopy, MdOutlineFileDownload, MdDeleteOutline, MdOutlineFolderOpen, MdOutlineDriveFolderUpload, MdOutlineFolder, MdOutlineCommit } from "react-icons/md";
 import { SourceControlDialog } from "../source-control/SourceControlDialog";
 import { getExample } from "../../../../lib/studio/exampleSources";
 import { PROJECT_FILE_EXTENSION, projectFileName, projectFileOf } from "../../../../lib/studio/projectFile";
@@ -120,9 +120,6 @@ export function StudioHome() {
           <Link to="/new" className="studio-primary">
             <MdAdd />
             New project
-          </Link>
-          <Link to="/settings" className="studio-icon-button" aria-label="Settings" title="Settings">
-            <MdOutlineSettings />
           </Link>
         </div>
       </div>

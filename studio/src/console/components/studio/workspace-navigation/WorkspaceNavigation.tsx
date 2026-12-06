@@ -1,11 +1,13 @@
-import { platform } from "../../../../platform";
 import type { NavigationProps } from "../../../../components/studio/WorkspaceNavigation";
-import { PillNavigation } from "./PillNavigation";
 import { RailNavigation } from "./RailNavigation";
 
-/** The desktop app gets the pill; the web keeps its rail. */
+/**
+ * The editor's side menu: a named column down the left, on the web and in the
+ * desktop app alike. (The desktop app had a pill of icons that widened on
+ * hover, PillNavigation; one menu shape everywhere replaced it.)
+ */
 export function WorkspaceNavigation(props: NavigationProps) {
-  return platform().windowFrame ? <PillNavigation {...props} /> : <RailNavigation {...props} />;
+  return <RailNavigation {...props} />;
 }
 
 export default WorkspaceNavigation;

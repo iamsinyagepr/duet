@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { MdArrowBack } from "react-icons/md";
 import { api, ApiError } from "../../../../api/client";
 import { isTwoFactorChallenge } from "../../../../api/types";
 import { Button } from "../../../../components/ui";
@@ -20,9 +18,6 @@ export function StudioSettings() {
     <div className="studio-page">
       <div className="studio-page-heading">
         <div>
-          <Link to="/" className="studio-muted inline-flex items-center gap-1 text-sm">
-            <MdArrowBack /> Projects
-          </Link>
           <h1>Settings</h1>
           <p>Nothing here is needed to build. Your projects are files in folders you own; these only add what you choose to.</p>
         </div>
