@@ -17,6 +17,10 @@ copy it, open it in any editor.
   in that browser. Other browsers keep projects in the browser, and download
   them as files.
 
+**From the CLI:** `duet studio` opens the project you're in in the desktop app
+(already open: it comes to the front on that project). If Studio isn't
+installed, it asks, then downloads and installs it (`--yes` doesn't ask).
+
 Optional, in Settings: **Connect a business** (a Tillset business: its live
 stores and menu in the preview, and releases to its storefront apps and
 website).

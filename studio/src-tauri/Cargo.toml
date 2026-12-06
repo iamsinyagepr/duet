@@ -31,6 +31,8 @@ tauri-plugin-notification = "2"
 # OS randomness for the live tools' bridge token.
 getrandom = "0.3"
 velopack = "1.2"
+# `duet studio <dir>` while Studio is open: the folder goes to the running app.
+tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
 tempfile = "3.27.0"

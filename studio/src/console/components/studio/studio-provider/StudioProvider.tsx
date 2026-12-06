@@ -212,8 +212,8 @@ export function StudioProvider({
     loading,
     mode,
     folderTrouble,
-    openFolder: async () => {
-      const folder = await platform().folders.pick();
+    openFolder: async (given) => {
+      const folder = given ?? (await platform().folders.pick());
       return folder ? addFromFolder(folder) : null;
     },
     saveToFolder: async (id) => {

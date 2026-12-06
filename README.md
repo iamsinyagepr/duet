@@ -31,6 +31,7 @@ npx duet dev
 | `duet check` | check every `.duet`, as `file:line:col: severity: message` |
 | `duet build [--target web\|flutter]` | compile to `dist/web` (React) or `dist/flutter` |
 | `duet dev` | serve the website, rebuilding as you save |
+| `duet studio [--yes] [--web]` | open the project in [Duet Studio](studio/), installing it first if you say so (Windows; elsewhere, or with `--web`, its web app) |
 | `duet migrate` | `.cdsl` → `.duet`, or an Upskale Studio export into a folder |
 | `duet lsp` | the language server, for editors |
 

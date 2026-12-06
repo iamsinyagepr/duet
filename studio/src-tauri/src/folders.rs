@@ -178,6 +178,68 @@ pub async fn folder_pick(app: AppHandle, window: WebviewWindow, granted: State<'
     Ok(Some(path.display().to_string()))
 }
 
+/// The project folder Studio was started with (`duet studio <dir>`, or
+/// `upskale-studio.exe <dir>`), until the page takes it.
+#[derive(Default)]
+pub struct Launched(Mutex<Option<String>>);
+
+/// The folder a command line names: its first argument after the program
+/// that is a folder. Velopack's own (`--veloapp-*`) and any other flags are
+/// skipped.
+pub fn launch_folder(args: &[String]) -> Option<PathBuf> {
+    args.iter()
+        .skip(1)
+        .filter(|arg| !arg.starts_with('-'))
+        .map(PathBuf::from)
+        .find(|path| path.is_dir())
+        .map(|path| std::fs::canonicalize(&path).map(|full| crate::claude::plain_path(&full)).unwrap_or(path))
+}
+
+/// A folder named on the command line: naming it there is choosing it, so
+/// Studio may use it from then on, as one picked in the dialog.
+pub fn grant_launched(app: &AppHandle, args: &[String]) -> Option<String> {
+    let folder = launch_folder(args)?;
+    let granted = app.state::<Granted>();
+    if let Err(error) = granted.remember(app, folder.clone()) {
+        eprintln!("couldn't remember {}: {error}", folder.display());
+        return None;
+    }
+    Some(folder.display().to_string())
+}
+
+/// Studio started on a folder: kept until the page asks for it, once.
+pub fn launched_at_start(app: &AppHandle) {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(folder) = grant_launched(app, &args) {
+        if let Ok(mut held) = app.state::<Launched>().0.lock() {
+            *held = Some(folder);
+        }
+    }
+}
+
+/// Studio, already open, started again on a folder (the single-instance
+/// plugin hands the second launch's arguments here): the main window comes
+/// to the front and opens it.
+pub fn launched_again(app: &AppHandle, args: Vec<String>) {
+    use tauri::Emitter;
+    let main = app.get_webview_window("main");
+    if let Some(window) = &main {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    if let (Some(folder), Some(window)) = (grant_launched(app, &args), main) {
+        let _ = window.emit("folder-launched", folder);
+    }
+}
+
+/// The folder Studio was started on, if any: given once.
+#[tauri::command]
+pub fn folder_launched(window: WebviewWindow, launched: State<'_, Launched>) -> Result<Option<String>, String> {
+    editor_window(&window)?;
+    Ok(launched.0.lock().map_err(|_| "Folders are unavailable.")?.take())
+}
+
 #[tauri::command]
 pub fn folder_read(app: AppHandle, window: WebviewWindow, granted: State<'_, Granted>, path: String) -> Result<Vec<FolderFile>, String> {
     editor_window(&window)?;
@@ -200,6 +262,27 @@ pub fn folder_write(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_launch_folder_is_the_first_folder_argument() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("my-site");
+        std::fs::create_dir(&folder).unwrap();
+        let file = dir.path().join("notes.txt");
+        std::fs::write(&file, "").unwrap();
+        let arg = |path: &Path| path.display().to_string();
+        let exe = "upskale-studio.exe".to_string();
+        let full = crate::claude::plain_path(&std::fs::canonicalize(&folder).unwrap());
+
+        assert_eq!(launch_folder(&[exe.clone()]), None);
+        assert_eq!(launch_folder(&[exe.clone(), arg(&file)]), None);
+        assert_eq!(launch_folder(&[exe.clone(), arg(&dir.path().join("gone"))]), None);
+        assert_eq!(launch_folder(&[exe.clone(), arg(&folder)]), Some(full.clone()));
+        assert_eq!(launch_folder(&[exe.clone(), "--veloapp-updated".into(), "1.2.3".into(), arg(&folder)]), Some(full.clone()));
+        assert_eq!(launch_folder(&[exe.clone(), arg(&file), arg(&folder)]), Some(full));
+        // The program itself never counts, even when it's a folder.
+        assert_eq!(launch_folder(&[arg(&folder)]), None);
+    }
 
     #[test]
     fn only_a_projects_own_files() {

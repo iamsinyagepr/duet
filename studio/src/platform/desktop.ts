@@ -103,12 +103,21 @@ export async function createDesktopPlatform(invoke: Invoke = tauriInvoke): Promi
       available: true,
       pick: async () => {
         const path = await invoke<string | null>("folder_pick");
-        return path ? ({ id: path, name: path.split(/[\/]/).filter(Boolean).pop() ?? path } satisfies FolderRef) : null;
+        return path ? folderRef(path) : null;
       },
       read: (folder) => invoke<FolderFile[]>("folder_read", { path: folder.id }),
       write: (folder, write, remove) => invoke<void>("folder_write", { path: folder.id, files: write, remove }),
       grant: async () => true,
       granted: async () => true,
+      // `duet studio <dir>` (src-tauri/src/folders.rs): the folder Studio started on, or was started on again.
+      launched: async () => {
+        const path = await invoke<string | null>("folder_launched");
+        return path ? folderRef(path) : null;
+      },
+      onLaunched: (open) => {
+        const stop = listen<string>("folder-launched", (event) => open(folderRef(event.payload)));
+        return () => void stop.then((unlisten) => unlisten());
+      },
     },
     // The person's own git (src-tauri/src/git.rs): their credential helper or SSH keys authenticate.
     git: {
@@ -232,4 +241,9 @@ function sendLinksOutToTheBrowser() {
     },
     true,
   );
+}
+
+/** A folder on this computer, named as the editor shows it: its last part. */
+function folderRef(path: string): FolderRef {
+  return { id: path, name: path.split(/[\\/]/).filter(Boolean).pop() ?? path };
 }

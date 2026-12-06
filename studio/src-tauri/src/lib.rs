@@ -32,6 +32,9 @@ fn notify(app: tauri::AppHandle, title: String, body: String) -> Result<(), Stri
 
 pub fn run() {
     tauri::Builder::default()
+        // First: Studio started again (`duet studio <dir>` while it's open)
+        // hands its folder to this one instead of opening a second app.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| folders::launched_again(app, args)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -76,6 +79,8 @@ pub fn run() {
             }
             app.manage(menu::Opened::default());
             app.manage(folders::Granted::default());
+            app.manage(folders::Launched::default());
+            folders::launched_at_start(app.handle());
             app.manage(flutter::Runs::default());
             app.manage(flutter::Found::default());
             app.manage(claude::Sessions::default());
@@ -119,6 +124,7 @@ pub fn run() {
             foreman::foreman_status,
             foreman::foreman_send,
             folders::folder_pick,
+            folders::folder_launched,
             folders::folder_read,
             folders::folder_write,
             git::git_available,
