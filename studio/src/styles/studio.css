@@ -11071,6 +11071,41 @@ html:has(.studio-detached-preview.is-frameless) #root {
     outline: none;
 }
 
+/* Below sm the editor's drawer (RailNavigation) takes over, and Studio's
+   other pages have their header's menu below md (StudioSideMenu). */
+@media (max-width: 639px) {
+    .studio-nav-pill-slot {
+        display: none;
+    }
+}
+
+/* Studio's pages other than the editor: the pill's column stays in view as
+   the page scrolls, with the mark above it on the web. */
+.studio-nav-pill-slot.is-page {
+    position: sticky;
+    top: 0;
+    height: var(--app-height, 100dvh);
+}
+
+.studio-nav-pill-brand {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    display: flex;
+    border-radius: 8px;
+}
+
+.studio-nav-pill a[aria-current=page] {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-weight: 600;
+}
+
+.studio-nav-pill a[aria-current=page] svg,
+.studio-nav-pill button[aria-pressed=true] svg {
+    color: var(--color-accent);
+}
+
 .studio-nav-pill button[aria-pressed=true] {
     background: var(--color-canvas);
     color: var(--color-ink);
