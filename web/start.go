@@ -212,7 +212,7 @@ export function getRouter() {
       breakpoints: { tablet: ` + js.NumberString(tablet) + `, desktop: ` + js.NumberString(desktop) + ` },
       // What the pages fetch themselves (their Data settings), so the site
       // doesn't load it for every page: a chosen store loads only the store.
-      pageResources: [` + strings.Join(own, ", ") + `],` + messagesSetting(in) + accountSetting(in) + `
+      pageResources: [` + strings.Join(own, ", ") + `],` + messagesSetting(in) + accountSetting(in) + fontSettingJS(in) + `
     },
     queryClient,
   );
@@ -864,6 +864,15 @@ export const Route = createFileRoute("/studio-data/$page/$name")({
 
 // accountSetting tells the runtime the project has its own sign-in: its
 // addresses stay on the server (auth.server.ts).
+// fontSettingJS is the site's typeface (Config's font), for its font link.
+func fontSettingJS(in Input) string {
+	font := in.Config.Field("font")
+	if font == nil || font.Kind != js.JSONString || !config.FontFamily.MatchString(font.String) {
+		return ""
+	}
+	return "\n      // The typeface everything is set in (Config's font).\n      font: " + q(font.String) + ","
+}
+
 func accountSetting(in Input) string {
 	if in.Auth == nil {
 		return ""

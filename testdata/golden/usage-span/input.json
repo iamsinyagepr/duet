@@ -1,0 +1,4 @@
+{
+ "name": "usage",
+ "source": "Component(dsl: 1, id: \"test/usage\", name: \"usage\", kind: Kind.section, description: \"Golden case\",\n  states: [StringState(name: \"quantity\", default: \"1\"), BoolState(name: \"open\", default: false)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: Text(child: \"I agree to the \", spans: [Span(text: \"Terms\", weight: FontWeight.bold, decoration: TextDecoration.underline, onTap: Navigate(to: \"/terms\"))]))])"
+}

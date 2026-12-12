@@ -9,6 +9,7 @@ import {
   createContext,
   Fragment,
   type ReactElement,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   isValidElement,
   useContext,
@@ -46,16 +47,6 @@ const anchors: Record<string, [string, string]> = {
   bottomLeft: ["flex-start", "flex-end"], bottomCenter: ["center", "flex-end"], bottom: ["center", "flex-end"],
   bottomRight: ["flex-end", "flex-end"],
 };
-const shadows: Record<string, string> = {
-  sm: "0 1px 3px rgba(0,0,0,0.14)",
-  md: "0 4px 14px rgba(0,0,0,0.14)",
-  lg: "0 10px 30px rgba(0,0,0,0.14)",
-};
-const textShadows: Record<string, string> = {
-  sm: "0 0.5px 1.5px rgba(0,0,0,0.25)",
-  md: "0 2px 7px rgba(0,0,0,0.25)",
-  lg: "0 5px 15px rgba(0,0,0,0.25)",
-};
 
 // ------------------------------------------------------------------ layout
 
@@ -73,16 +64,61 @@ export function Scaffold(p: P) {
   );
 }
 
+/**
+ * Pull to refresh: a touch dragging down from the top of a scroll region.
+ * Pulled 64px it runs onRefresh, and a spinner shows for a moment.
+ */
+function usePull(onRefresh: ((event: P) => void) | undefined, touchOnly: boolean) {
+  const start = useRef<number | null>(null);
+  const [pull, setPull] = useState(0);
+  const [busy, setBusy] = useState(false);
+  if (!onRefresh) return { pull: 0, busy: false, handlers: {} };
+  const handlers = {
+    onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (busy || (touchOnly && event.pointerType !== "touch") || event.currentTarget.scrollTop > 0) return;
+      start.current = event.clientY;
+    },
+    onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (start.current == null) return;
+      const d = event.clientY - start.current;
+      if (d <= 0 || event.currentTarget.scrollTop > 0) {
+        setPull(0);
+        return;
+      }
+      setPull(Math.min(96, d / 2));
+    },
+    onPointerUp: () => {
+      if (start.current == null) return;
+      start.current = null;
+      // Half the finger's travel shows: 64px of it pulls far enough.
+      if (pull >= 32) {
+        setBusy(true);
+        onRefresh({});
+        window.setTimeout(() => setBusy(false), 600);
+      }
+      setPull(0);
+    },
+    onPointerCancel: () => {
+      start.current = null;
+      setPull(0);
+    },
+  };
+  return { pull, busy, handlers };
+}
+
 export function ScrollView(p: P) {
   const horizontal = p.direction === "horizontal";
   // onScrollEnd: once each time it's scrolled to its end.
   const atEnd = useRef(false);
+  const { pull, busy, handlers } = usePull(horizontal ? undefined : p.onRefresh, true);
   return (
     <div
       className={"studio-scroll" + (horizontal ? " is-horizontal" : "")}
       role="region"
       aria-label={p.label != null ? rt.text(p.label) : undefined}
-      style={{ padding: rt.padding(p.padding) }}
+      aria-busy={busy || undefined}
+      style={{ padding: p.header ? undefined : rt.padding(p.padding), overscrollBehaviorY: p.onRefresh ? "contain" : undefined }}
+      {...handlers}
       onScroll={
         p.onScrollEnd
           ? (event) => {
@@ -95,7 +131,89 @@ export function ScrollView(p: P) {
           : undefined
       }
     >
-      <div className="studio-scroll-content">{p.child}</div>
+      {(pull > 0 || busy) && (
+        <div className="studio-pull" style={{ height: busy ? 48 : pull }} aria-hidden="true">
+          <span style={{ display: "inline-flex", opacity: busy ? 1 : Math.min(1, pull / 32) }}>
+            <Spinner size={24} />
+          </span>
+        </div>
+      )}
+      {p.header}
+      <div className="studio-scroll-content" style={p.header ? { padding: rt.padding(p.padding) } : undefined}>
+        {p.child}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * How a CollapsingBar moves as its ScrollView scrolls to [scrollTop]: how
+ * much of it shows (its natural place, a pinned bar's height at least, and a
+ * floating one shown again as it's scrolled back up), so its sticky top, how
+ * far it's collapsed (t, 0 to 1), the pixels its bar is down inside it, and its
+ * picture's opacity (FlexibleSpaceBar's: held until the last 56 of the way).
+ */
+export function collapsingMotion(tall: number, bar: number, pinned: boolean, floating: boolean) {
+  const range = Math.max(0, tall - bar);
+  const fadeStart = range > 0 ? Math.max(0, 1 - 56 / range) : 0;
+  let last = 0;
+  let revealed = tall;
+  return (scrollTop: number) => {
+    const top = Math.max(0, scrollTop);
+    const natural = tall - top;
+    // Floating: scrolled up, it comes back that much; scrolled down, it goes again.
+    revealed = Math.min(tall, Math.max(0, revealed - (top - last)));
+    last = top;
+    const shown = Math.max(natural, floating ? revealed : 0, pinned ? bar : 0, 0);
+    const shrunk = Math.min(range, tall - Math.min(tall, shown));
+    const t = range > 0 ? shrunk / range : 1;
+    return { top: Math.min(tall, shown) - tall, t, shrunk, fade: 1 - Math.min(1, Math.max(0, (t - fadeStart) / (1 - fadeStart || 1))) };
+  };
+}
+
+/**
+ * CollapsingBar: a ScrollView's header, height tall at the top and shrinking
+ * to its bar as it's scrolled (Flutter's SliverAppBar with a FlexibleSpaceBar).
+ * Sticky, its top from collapsingMotion; how far it's shrunk
+ * (--studio-collapse, 0 to 1) moves the rest.
+ */
+export function CollapsingBar(p: P) {
+  const box = useRef<HTMLDivElement>(null);
+  const tall = Math.max(0, n(p.height));
+  const bar = has(p.collapsedHeight) ? Math.max(0, n(p.collapsedHeight)) : 56;
+  const pinned = !has(p.pinned) || rt.truthy(p.pinned);
+  const floating = rt.truthy(p.floating);
+  useEffect(() => {
+    const el = box.current;
+    const scroller = el?.closest(".studio-scroll") as HTMLElement | null;
+    if (!el || !scroller) return;
+    el.style.setProperty("--studio-collapse-top", "0px");
+    const move = collapsingMotion(tall, bar, pinned, floating);
+    const update = () => {
+      const m = move(scroller.scrollTop);
+      el.style.setProperty("--studio-collapse-top", m.top + "px");
+      el.style.setProperty("--studio-collapse", String(m.t));
+      el.style.setProperty("--studio-collapse-px", m.shrunk + "px");
+      el.style.setProperty("--studio-collapse-fade", String(m.fade));
+    };
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    return () => scroller.removeEventListener("scroll", update);
+  }, [tall, bar, pinned, floating]);
+  const actions = rt.kids(p.actions);
+  return (
+    <div
+      ref={box}
+      className="studio-collapsing"
+      style={{ "--studio-collapsing-tall": tall + "px", "--studio-collapsing-bar": bar + "px", background: rt.paint(p.color) } as CSSProperties}
+    >
+      {p.background != null && <div className="studio-collapsing-background">{p.background}</div>}
+      {p.title != null && <div className={"studio-collapsing-title" + (p.leading != null ? " has-leading" : "")}>{p.title}</div>}
+      <div className="studio-collapsing-bar">
+        {p.leading}
+        <div className="studio-collapsing-bar-title">{p.barTitle}</div>
+        {actions.length > 0 && <div className="studio-collapsing-actions">{actions}</div>}
+      </div>
     </div>
   );
 }
@@ -186,16 +304,34 @@ export function Wrap(p: P) {
 }
 
 export function Grid(p: P) {
-  const cols = has(p.cols) ? Math.min(100, Math.max(1, Math.trunc(n(p.cols)))) : 0;
+  // maxItemWidth: as many columns as keep each at most that wide, counted from the grid's width.
+  const box = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState(0);
+  const max = has(p.maxItemWidth) && !has(p.cols) ? Math.max(40, n(p.maxItemWidth)) : 0;
+  const gap = has(p.gap) ? n(p.gap) : 0;
+  useEffect(() => {
+    const el = box.current;
+    if (!max || !el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      if (el.clientWidth) setMeasured(Math.min(100, Math.max(1, Math.ceil(el.clientWidth / (max + gap)))));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, [max, gap]);
+  const cols = has(p.cols) ? Math.min(100, Math.max(1, Math.trunc(n(p.cols)))) : measured;
   return (
     <div
+      ref={box}
       className="studio-grid"
       style={{
         gap: px(p.gap),
+        rowGap: has(p.rowGap) ? px(p.rowGap) : undefined,
         padding: rt.padding(p.padding),
         gridTemplateColumns: cols
           ? `repeat(${cols}, minmax(0, 1fr))`
-          : `repeat(auto-fill, minmax(min(100%, ${Math.max(40, n(p.minItemWidth) || 180)}px), 1fr))`,
+          : `repeat(auto-fill, minmax(min(100%, ${max || Math.max(40, n(p.minItemWidth) || 180)}px), 1fr))`,
       }}
     >
       {rt.kids(p.children)}
@@ -205,7 +341,7 @@ export function Grid(p: P) {
 
 export function SizedBox(p: P) {
   return (
-    <div className="studio-sized" style={{ width: px(p.width), height: px(p.height), flexShrink: has(p.width) || has(p.height) ? 0 : undefined }}>
+    <div className={`studio-sized${has(p.width) ? " fills-width" : ""}${has(p.height) ? " fills-height" : ""}`} style={{ width: px(p.width), height: px(p.height), flexShrink: has(p.width) || has(p.height) ? 0 : undefined }}>
       {p.child}
     </div>
   );
@@ -372,6 +508,175 @@ function useLongPress(onLongPress: ((event: object) => void) | undefined) {
   };
 }
 
+/** Switcher's effect: where the new child starts and the old one ends (its own size away, from nothing, unseen). */
+const SWITCH_EFFECTS: Record<string, [opacity: number, x: string, y: string, scale: number]> = {
+  fade: [0, "0", "0", 1],
+  scale: [1, "0", "0", 0],
+  pop: [0, "0", "0", 0],
+  slideLeft: [1, "100%", "0", 1],
+  slideRight: [1, "-100%", "0", 1],
+  slideUp: [1, "0", "100%", 1],
+  slideDown: [1, "0", "-100%", 1],
+};
+
+/**
+ * Switcher: when value changes, the child it showed fades out over the new
+ * one fading in (Flutter's AnimatedSwitcher). Nothing plays at first.
+ */
+export function Switcher(p: P) {
+  const key = rt.text(p.value);
+  const ms = has(p.duration) ? Math.max(0, n(p.duration)) : 300;
+  // What it showed last, to fade out when value changes.
+  const latest = useRef<{ key: string; node: ReactNode }>({ key, node: p.child });
+  const [shown, setShown] = useState(key);
+  const [leaving, setLeaving] = useState<{ key: string; node: ReactNode } | null>(null);
+  if (shown !== key) {
+    setShown(key);
+    setLeaving(latest.current);
+  }
+  useEffect(() => {
+    latest.current = { key, node: p.child };
+  });
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setLeaving(null), ms);
+    return () => window.clearTimeout(timer);
+  }, [leaving, ms]);
+  const timing = { animationDuration: `${ms}ms` };
+  const [o, x, y, s] = SWITCH_EFFECTS[p.effect] ?? SWITCH_EFFECTS.fade;
+  const look = { "--studio-switch-o": o, "--studio-switch-x": x, "--studio-switch-y": y, "--studio-switch-s": s } as CSSProperties;
+  return (
+    <div className="studio-switcher" style={look}>
+      {leaving && (
+        <div key={"out:" + leaving.key} className="studio-switcher-leaving" style={timing} aria-hidden="true">
+          {leaving.node}
+        </div>
+      )}
+      <div key={"in:" + key} className={leaving ? "studio-switcher-entering" : undefined} style={timing}>
+        {p.child}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * FittedBox: its child laid out at its own size, then scaled to the space
+ * it's given, keeping its shape (Flutter's FittedBox).
+ */
+export function FittedBox(p: P) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const fit = typeof p.fit === "string" ? p.fit : "contain";
+  useEffect(() => {
+    const box = outer.current;
+    const child = inner.current;
+    if (!box || !child || typeof ResizeObserver === "undefined") return;
+    const measure = () => setScale(fittedScale(fit, box.clientWidth, box.clientHeight, child.offsetWidth, child.offsetHeight));
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    observer.observe(child);
+    measure();
+    return () => observer.disconnect();
+  }, [fit]);
+  const [x, y] = anchorPercent(p.alignment);
+  return (
+    <div ref={outer} className="studio-fitted" style={{ justifyContent: x === 0 ? "flex-start" : x === 100 ? "flex-end" : "center", alignItems: y === 0 ? "flex-start" : y === 100 ? "flex-end" : "center" }}>
+      <div ref={inner} className="studio-fitted-child" style={{ transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: `${x}% ${y}%` }}>
+        {p.child}
+      </div>
+    </div>
+  );
+}
+
+/** How much a FittedBox scales a child of w×h into a space of W×H (0 is a side that isn't bounded). */
+function fittedScale(fit: string, W: number, H: number, w: number, h: number): number {
+  if (!w || !h) return 1;
+  const sx = W ? W / w : Infinity;
+  const sy = H ? H / h : Infinity;
+  const contain = Math.min(sx, sy);
+  if (!Number.isFinite(contain)) return 1;
+  if (fit === "cover") return Number.isFinite(Math.max(sx, sy)) ? Math.max(sx, sy) : contain;
+  if (fit === "scaleDown") return Math.min(1, contain);
+  return contain;
+}
+
+/** An Anchor token as percentages across and down (left/top 0, centre 50, right/bottom 100). */
+function anchorPercent(anchor: unknown): [number, number] {
+  const name = typeof anchor === "string" ? anchor : "center";
+  const x = /Left$|^left|start/i.test(name) ? 0 : /Right$|^right|end/i.test(name) ? 100 : 50;
+  const y = /^top/.test(name) ? 0 : /^bottom/.test(name) ? 100 : 50;
+  return [x, y];
+}
+
+/**
+ * Dismissible: dragged sideways past 40% of its width it slides out and
+ * onDismiss runs; short of that it springs back. Its background shows
+ * behind it as it moves.
+ */
+export function Dismissible(p: P) {
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; moving: boolean } | null>(null);
+  const [dx, setDx] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const direction = typeof p.direction === "string" ? p.direction : "horizontal";
+  const allowed = (d: number) => (direction === "endToStart" ? Math.min(0, d) : direction === "startToEnd" ? Math.max(0, d) : d);
+  const settle = (to: number, then?: () => void) => {
+    setSettling(true);
+    setDx(to);
+    window.setTimeout(() => {
+      then?.();
+      setSettling(false);
+      setDx(0);
+    }, 200);
+  };
+  return (
+    <div
+      ref={box}
+      className="studio-dismissible"
+      style={{ touchAction: "pan-y" }}
+      onPointerDown={(event) => {
+        if (settling) return;
+        drag.current = { x: event.clientX, y: event.clientY, moving: false };
+      }}
+      onPointerMove={(event) => {
+        const d = drag.current;
+        if (!d) return;
+        const x = event.clientX - d.x;
+        if (!d.moving) {
+          if (Math.abs(x) < 8 || Math.abs(x) < Math.abs(event.clientY - d.y)) return;
+          d.moving = true;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+        setDx(allowed(x));
+      }}
+      onPointerUp={() => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d?.moving) return;
+        const width = box.current?.offsetWidth || 1;
+        if (Math.abs(dx) > width * 0.4) settle(Math.sign(dx) * width, () => p.onDismiss?.({}));
+        else settle(0);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        settle(0);
+      }}
+      // The tap that ends a swipe isn't a tap on what's inside.
+      onClickCapture={(event) => {
+        if (dx !== 0 || settling) event.stopPropagation();
+      }}
+    >
+      {dx !== 0 && (dx < 0 && p.endBackground != null ? p.endBackground : p.background) != null ? (
+        <div className="studio-dismissible-background">{dx < 0 && p.endBackground != null ? p.endBackground : p.background}</div>
+      ) : null}
+      <div className="studio-dismissible-child" style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: settling ? "transform 200ms ease-out" : undefined }}>
+        {p.child}
+      </div>
+    </div>
+  );
+}
+
 export function Box(p: P) {
   const appear = useAppear(p.onAppear);
   const long = useLongPress(p.onLongPress);
@@ -380,7 +685,21 @@ export function Box(p: P) {
     : {};
   const placed = has(p.alignment) ? anchors[String(p.alignment)] : undefined;
   const circle = p.shape === "circle";
-  const transform = [has(p.rotate) && `rotate(${n(p.rotate)}deg)`, has(p.scale) && `scale(${n(p.scale)})`].filter(Boolean).join(" ");
+  const moved = has(p.translateX) || has(p.translateY);
+  // quarterTurns: an odd number lays it out on its side (writing-mode), so its width and height swap.
+  const turns = has(p.quarterTurns) ? ((Math.trunc(n(p.quarterTurns)) % 4) + 4) % 4 : 0;
+  const transform = [
+    moved && `translate(${n(p.translateX) || 0}px, ${n(p.translateY) || 0}px)`,
+    turns >= 2 && "rotate(180deg)",
+    has(p.rotate) && `rotate(${n(p.rotate)}deg)`,
+    has(p.scale) && `scale(${n(p.scale)})`,
+  ].filter(Boolean).join(" ");
+  // A share of the space it's offered, centred as Flutter centres it.
+  const share = (factor: unknown) => (has(factor) ? `${Math.max(0, n(factor)) * 100}%` : undefined);
+  // Like Flutter's Container, a set size with no alignment is its child's
+  // size: a Button directly inside fills it.
+  const fills = placed ? "" : `${has(p.width) || has(p.widthFactor) ? " fills-width" : ""}${has(p.height) || has(p.heightFactor) ? " fills-height" : ""}`;
+  const blur = has(p.blur) && n(p.blur) > 0 ? `blur(${n(p.blur)}px)` : undefined;
   const style: CSSProperties = {
     padding: rt.padding(p.padding),
     margin: rt.padding(p.margin),
@@ -390,17 +709,22 @@ export function Box(p: P) {
     transform: transform || undefined,
     opacity: has(p.opacity) ? Math.max(0, Math.min(1, n(p.opacity))) : undefined,
     transition: has(p.transition) ? `all ${Math.max(0, n(p.transition))}ms ease-out` : undefined,
-    borderRadius: circle ? "50%" : has(p.radius) ? px(p.radius) : undefined,
-    border: rt.borderCss(p.border),
-    width: px(p.width),
-    height: px(p.height),
+    borderRadius: circle ? "50%" : typeof p.radius === "string" ? p.radius : has(p.radius) ? px(p.radius) : undefined,
+    ...rt.borderStyle(p.border),
+    width: px(p.width) ?? share(p.widthFactor),
+    height: px(p.height) ?? share(p.heightFactor),
+    ...(has(p.widthFactor) && !has(p.margin) && { marginInline: "auto", alignSelf: "center" }),
+    backdropFilter: blur,
+    WebkitBackdropFilter: blur,
     minWidth: px(p.minWidth),
     minHeight: px(p.minHeight),
     maxWidth: px(p.maxWidth),
     maxHeight: px(p.maxHeight),
     aspectRatio: has(p.aspectRatio) && n(p.aspectRatio) > 0 ? String(n(p.aspectRatio)) : undefined,
     overflow: rt.truthy(p.clip) || circle ? "hidden" : undefined,
-    boxShadow: shadows[p.shadow],
+    pointerEvents: rt.truthy(p.ignoreTaps) ? "none" : undefined,
+    writingMode: turns % 2 ? "vertical-rl" : undefined,
+    boxShadow: rt.shadowCss(p.shadow),
     flexShrink: has(p.width) || has(p.height) ? 0 : undefined,
   };
   const id = has(p.id) ? "studio-" + rt.text(p.id) : undefined;
@@ -410,7 +734,7 @@ export function Box(p: P) {
         type="button"
         id={id}
         ref={appear}
-        className="studio-box studio-tap"
+        className={`studio-box studio-tap${fills}`}
         aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}
         style={style}
         {...long.handlers}
@@ -433,7 +757,7 @@ export function Box(p: P) {
     <div
       id={id}
       ref={appear}
-      className="studio-box"
+      className={`studio-box${fills}`}
       role={has(p.ariaLabel) ? "group" : undefined}
       aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}
       style={style}
@@ -533,9 +857,47 @@ export function Animate(p: P) {
 
 // ----------------------------------------------------------------- content
 
+const decorations: Record<string, string> = { none: "none", underline: "underline", overline: "overline", lineThrough: "line-through" };
+
+/** One run of Text(spans:): its own style; a button when it has onTap. */
+function Run({ span }: { span: P }) {
+  const style: CSSProperties = {
+    fontSize: has(span.size) ? n(span.size) : undefined,
+    fontWeight: has(span.weight) ? n(span.weight) : undefined,
+    fontStyle: span.fontStyle === "italic" ? "italic" : undefined,
+    color: rt.paint(span.color),
+    backgroundColor: rt.paint(span.background),
+    textDecorationLine: span.decoration != null ? decorations[span.decoration] : undefined,
+    letterSpacing: has(span.letterSpacing) ? n(span.letterSpacing) : undefined,
+    fontFamily: has(span.fontFamily) ? `${rt.text(span.fontFamily)}, var(--studio-font)` : undefined,
+  };
+  const tap = typeof span.onTap === "function" ? (span.onTap as (event: P) => void) : undefined;
+  if (!tap) return <span style={style}>{rt.text(span.text)}</span>;
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      className="studio-span-tap"
+      style={style}
+      onClick={(event) => {
+        event.stopPropagation();
+        tap({});
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        tap({});
+      }}
+    >
+      {rt.text(span.text)}
+    </span>
+  );
+}
+
 export function Text(p: P) {
   const content = p.child;
-  if (content == null || content === "") return null;
+  const spans = Array.isArray(p.spans) ? (p.spans as P[]).filter((span) => span && span.$ === "Span") : [];
+  if ((content == null || content === "") && !spans.length) return null;
   const decoration =
     p.decoration != null
       ? ({ none: "none", underline: "underline", overline: "overline", lineThrough: "line-through" } as Record<string, string>)[p.decoration]
@@ -559,7 +921,7 @@ export function Text(p: P) {
     wordSpacing: has(p.wordSpacing) ? n(p.wordSpacing) : undefined,
     lineHeight: has(p.lineHeight) ? Math.max(0.5, n(p.lineHeight) || 1.5) : undefined,
     fontFamily: has(p.fontFamily) ? `${rt.text(p.fontFamily)}, var(--studio-font)` : undefined,
-    textShadow: textShadows[p.shadow],
+    textShadow: rt.shadowCss(p.shadow, true),
     direction: p.textDirection,
     whiteSpace: noWrap ? "pre" : undefined,
     overflow: p.overflow && p.overflow !== "visible" ? "hidden" : undefined,
@@ -572,7 +934,16 @@ export function Text(p: P) {
     style.overflow = "hidden";
   }
   const label = has(p.semanticsLabel) ? rt.text(p.semanticsLabel) : undefined;
-  const body = rt.text(content);
+  const body = spans.length ? (
+    <>
+      {content != null && content !== "" && rt.text(content)}
+      {spans.map((span, i) => (
+        <Run key={i} span={span} />
+      ))}
+    </>
+  ) : (
+    rt.text(content)
+  );
   const level = has(p.level) ? Math.min(6, Math.max(1, Math.trunc(n(p.level)))) : p.role === "heading" ? 2 : 0;
   if (level) {
     const Heading = ("h" + level) as "h1";
@@ -647,7 +1018,7 @@ export function Image(p: P) {
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        style={{ objectFit: p.fit === "contain" ? "contain" : p.fit === "fill" ? "fill" : "cover" }}
+        style={{ objectFit: p.fit === "contain" ? "contain" : p.fit === "fill" ? "fill" : p.fit === "scaleDown" ? "scale-down" : "cover" }}
       />
     </span>
   );
@@ -863,9 +1234,19 @@ export function Menu(p: P) {
   }, [open]);
   return (
     <div className="studio-menu" ref={box}>
-      <button type="button" className="studio-button studio-button-outline studio-menu-button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        {rt.text(p.label)} <span aria-hidden="true">▾</span>
-      </button>
+      {typeof p.icon === "function" ? (
+        // An icon alone (PopupMenuButton's ⋮), named by its label.
+        <button type="button" className="studio-button is-ghost is-icon studio-menu-button" aria-label={rt.text(p.label)} title={rt.text(p.label)} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {(() => {
+            const Glyph = p.icon as IconType;
+            return <Glyph aria-hidden="true" />;
+          })()}
+        </button>
+      ) : (
+        <button type="button" className="studio-button studio-button-outline studio-menu-button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {rt.text(p.label)} <span aria-hidden="true">▾</span>
+        </button>
+      )}
       {open && (
         <div className="studio-menu-list" role="menu" id={id}>
           <MenuClose.Provider value={() => setOpen(false)}>{p.items}</MenuClose.Provider>
@@ -896,7 +1277,17 @@ export function MenuItem(p: P) {
 export function Accordion(p: P) {
   return (
     <details className="studio-accordion" open={rt.truthy(p.open) || undefined}>
-      <summary>{rt.text(p.title)}</summary>
+      <summary>
+        {typeof p.icon === "function" &&
+          (() => {
+            const Glyph = p.icon as IconType;
+            return <Glyph className="studio-accordion-icon" aria-hidden="true" />;
+          })()}
+        <span className="studio-accordion-title">
+          {rt.text(p.title)}
+          {has(p.subtitle) && <small className="studio-accordion-subtitle">{rt.text(p.subtitle)}</small>}
+        </span>
+      </summary>
       <div className="studio-accordion-body">{p.child}</div>
     </details>
   );
@@ -1142,6 +1533,8 @@ export function Form(p: P) {
 
 /** The preview's field rules and messages (formRuntime's validateField). */
 function validate(value: unknown, p: P, label: string): string | null {
+  // A check of the page's own (error: …): its message, first.
+  if (has(p.error) && rt.text(p.error)) return rt.text(p.error);
   const empty =
     value == null ||
     (typeof value === "string" && value.trim() === "") ||
@@ -1206,11 +1599,16 @@ function useField(p: P, initial: unknown) {
 }
 
 function fieldStyle(p: P): CSSProperties {
+  // underline: a line under the field only, unfilled unless a background is set.
+  const under = rt.truthy(p.underline);
+  const border = rt.borderStyle(p.border);
   return {
-    background: rt.paint(p.background),
+    background: rt.paint(p.background) ?? (under ? "transparent" : undefined),
     color: rt.paint(p.color),
-    border: rt.borderCss(p.border),
-    borderRadius: has(p.radius) ? px(p.radius) : undefined,
+    ...(under
+      ? { borderTop: "none", borderRight: "none", borderLeft: "none", borderBottom: border.border ?? border.borderBottom ?? "1px solid var(--studio-border)", borderRadius: 0 }
+      : border),
+    ...(under ? {} : { borderRadius: has(p.radius) ? px(p.radius) : undefined }),
     padding: rt.padding(p.padding),
     fontSize: has(p.fontSize) ? n(p.fontSize) : undefined,
     ...(p.placeholderColor ? ({ "--studio-placeholder": rt.paint(p.placeholderColor) } as CSSProperties) : {}),
@@ -1242,8 +1640,47 @@ function Labelled(p: P & { id: string; error: string | null; children: ReactNode
   );
 }
 
+/** A field's prefixIcon/prefixText and suffixIcon/suffixText, over the input's ends; the input padded clear of them. */
+function affixes(p: P): { before?: ReactNode; after?: ReactNode; pad: CSSProperties } {
+  const part = (icon: unknown, text: unknown, side: "before" | "after") => {
+    const Glyph = typeof icon === "function" ? (icon as IconType) : null;
+    const words = has(text) ? rt.text(text) : "";
+    if (!Glyph && !words) return { node: undefined, width: "" };
+    const node = (
+      <span className={"studio-input-affix is-" + side} aria-hidden="true">
+        {side === "before" && Glyph && <Glyph />}
+        {words}
+        {side === "after" && Glyph && <Glyph />}
+      </span>
+    );
+    // Where the typing starts: past the icon (20px) and the words, with a gap.
+    return { node, width: `calc(12px + ${Glyph ? "20px" : "0px"} + ${words.length}ch + ${Glyph && words ? "4px" : "0px"} + 8px)` };
+  };
+  const before = part(p.prefixIcon, p.prefixText, "before");
+  const after = part(p.suffixIcon, p.suffixText, "after");
+  // A suffix icon that does something (a password's show/hide) is a button.
+  const Tap = typeof p.suffixIcon === "function" && p.onSuffixTap ? (p.suffixIcon as IconType) : null;
+  return {
+    before: before.node,
+    after: Tap ? (
+      <button
+        type="button"
+        className="studio-input-affix is-after is-button"
+        aria-label={has(p.suffixLabel) ? rt.text(p.suffixLabel) : undefined}
+        disabled={rt.truthy(p.disabled)}
+        onClick={() => p.onSuffixTap({})}
+      >
+        {has(p.suffixText) && rt.text(p.suffixText)}
+        <Tap />
+      </button>
+    ) : after.node,
+    pad: { ...(before.width && { paddingLeft: before.width }), ...(after.width && { paddingRight: after.width }) },
+  };
+}
+
 function TextInput(p: P & { search?: boolean }) {
   const id = useId();
+  const affix = affixes(p);
   const field = useField(p, p.value ?? "");
   const type = p.search ? "search" : (p.type as string) || "text";
   const changed = (raw: string) => {
@@ -1261,14 +1698,13 @@ function TextInput(p: P & { search?: boolean }) {
     "aria-label": has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined,
     "aria-invalid": field.error ? true : undefined,
     maxLength: has(p.maxLength) ? Math.trunc(n(p.maxLength)) : undefined,
-    style: fieldStyle(p),
+    style: { ...fieldStyle(p), ...affix.pad },
     className: "studio-input",
     onFocus: p.onFocus ? () => p.onFocus({}) : undefined,
     onBlur: p.onBlur ? () => p.onBlur({}) : undefined,
   };
-  return (
-    <Labelled {...p} id={id} error={field.error}>
-      {n(p.rows) > 1 ? (
+  const control =
+    n(p.rows) > 1 ? (
         <textarea {...common} rows={Math.trunc(n(p.rows))} onChange={(event) => changed(event.target.value)} />
       ) : (
         <input
@@ -1283,6 +1719,17 @@ function TextInput(p: P & { search?: boolean }) {
             }
           }}
         />
+      );
+  return (
+    <Labelled {...p} id={id} error={field.error}>
+      {affix.before || affix.after ? (
+        <span className="studio-input-affixed">
+          {affix.before}
+          {control}
+          {affix.after}
+        </span>
+      ) : (
+        control
       )}
     </Labelled>
   );
@@ -1397,6 +1844,7 @@ export function Checkbox(p: P & { toggle?: boolean }) {
           type="checkbox"
           role={p.toggle ? "switch" : undefined}
           name={field.name || undefined}
+          aria-label={!rt.text(p.label) && has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}
           checked={rt.truthy(field.value)}
           disabled={rt.truthy(p.disabled)}
           onChange={(event) => {
@@ -1405,7 +1853,7 @@ export function Checkbox(p: P & { toggle?: boolean }) {
             p.onChanged?.({ value: event.target.checked, input: { value: event.target.checked, checked: event.target.checked, name: field.name } });
           }}
         />
-        <span>{rt.text(p.label)}</span>
+        {rt.text(p.label) && <span>{rt.text(p.label)}</span>}
       </label>
       {field.error ? <small className="studio-field-error">{field.error}</small> : has(p.helperText) && <small className="studio-field-helper">{rt.text(p.helperText)}</small>}
     </div>
@@ -1507,6 +1955,10 @@ export function RadioGroup(p: P) {
   const values = choices.map((option) => rt.text(option.value));
   const first = values.includes(rt.text(p.value)) ? rt.text(p.value) : (values[0] ?? "");
   const field = useField(p, first);
+  // Given a value and an onChanged but no state (a checkout's payment method,
+  // as Flutter's groupValue): it shows that value, and none when it's none of them.
+  const follows = !has(p.stateValue) && !has(p.state) && has(p.value) && !!p.onChanged;
+  const current = follows ? rt.text(p.value) : rt.text(field.value);
   return (
     <Labelled {...p} id={id} error={field.error}>
       <div className="studio-radios" role="radiogroup" id={id} aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}>
@@ -1518,7 +1970,7 @@ export function RadioGroup(p: P) {
                 type="radio"
                 name={field.name || id}
                 value={value}
-                checked={rt.text(field.value) === value}
+                checked={current === value}
                 disabled={rt.truthy(p.disabled) || rt.truthy(option.disabled)}
                 onChange={() => {
                   field.set(value);
@@ -1631,6 +2083,50 @@ export function Carousel(p: P) {
               ›
             </button>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** PageView: pages as wide as it is, snapping one at a time; onPage with each's number. */
+export function PageView(p: P) {
+  const track = useRef<HTMLDivElement>(null);
+  const items = rt.kids(p.children);
+  const [index, setIndex] = useState(0);
+  // direction: Axis.vertical: the pages go up and down.
+  const vertical = p.direction === "vertical";
+  const go = (next: number) => {
+    const el = track.current;
+    const at = Math.max(0, Math.min(items.length - 1, next));
+    if (el) el.scrollTo(vertical ? { top: at * el.clientHeight, behavior: "smooth" } : { left: at * el.clientWidth, behavior: "smooth" });
+  };
+  return (
+    <div className={"studio-pageview" + (vertical ? " is-vertical" : "")}>
+      <div
+        ref={track}
+        className="studio-pageview-track"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          const [offset, size] = vertical ? [el.scrollTop, el.clientHeight] : [el.scrollLeft, el.clientWidth];
+          const at = Math.round(offset / (size || 1));
+          if (at !== index && Math.abs(offset - at * size) < 2) {
+            setIndex(at);
+            p.onPage?.({ value: at });
+          }
+        }}
+      >
+        {items.map((item, i) => (
+          <div key={i} className="studio-pageview-page" aria-roledescription="page" aria-label={`${i + 1} of ${items.length}`}>
+            {item}
+          </div>
+        ))}
+      </div>
+      {rt.truthy(p.showDots) && items.length > 1 && (
+        <div className="studio-pageview-dots">
+          {items.map((_, i) => (
+            <button key={i} type="button" aria-label={`Page ${i + 1}`} aria-current={i === index} onClick={() => go(i)} />
+          ))}
         </div>
       )}
     </div>

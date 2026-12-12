@@ -51,9 +51,16 @@ import { productsForFixture, previewStore } from "../../../../lib/studio/fixture
 import { StudioDialog } from "../../../../components/studio/StudioChrome";
 import { Button } from "../../../../components/ui";
 import type { Props, RuntimeScope } from "../../../../components/studio/SourceRenderer";
-import { key, stateDefaults, bounded, tokenColor, gradientCss, boxShadow, textShadow } from "../../../functions/studio/source-renderer/index";
+import { key, stateDefaults, bounded, tokenColor, gradientCss, boxShadow, textShadow, pickNative } from "../../../functions/studio/source-renderer/index";
 import { colors } from "../../../constants/studio/source-renderer/index";
 import { productDefinition, anchors, weights } from "../../../constants/studio/source-renderer/index";
+import { SourceDismissible } from "./SourceDismissible";
+import { SourceCollapsingBar } from "./SourceCollapsingBar";
+import { SourceFittedBox } from "./SourceFittedBox";
+import { SourceMaxGrid } from "./SourceMaxGrid";
+import { SourcePullScroll } from "./SourcePullScroll";
+import { SourceSwitcher } from "./SourceSwitcher";
+import { SourcePageView } from "./SourcePageView";
 import { SourceTabs } from "./SourceTabs";
 import { PagedCarousel } from "./PagedCarousel";
 import { PreviewGoogleMap, PreviewLottie } from "./LibraryWidgets";
@@ -277,7 +284,8 @@ export function SourceContent({
     ...clientBindings(analysis.root, bindings),
     // Where each import is (imports.dish), as the runtimes say it.
     imports: importStatuses(imported.entries),
-    route: activeRoute,
+    // A page's $params read as route.storeId, as in its data; and as route.params.
+    route: { ...ownParams(routeParams), ...activeRoute, params: ownParams(routeParams) },
     viewport: { width, height: viewportHeight },
     title: "Fresh favorites",
     items: [
@@ -729,6 +737,22 @@ export function SourceContent({
       const next = !Boolean((scope.state as Scope)[name]);
       if ((scope[stateStoreKey] ?? runtimeState).set(name, next))
         scope.state = { ...(scope.state as Scope), [name]: next };
+    } else if (expr.name === "PickDate" || expr.name === "PickTime") {
+      // The browser's own picker; what's chosen goes into the state.
+      const name = String(value(expr.args.state, scope));
+      const store = scope[stateStoreKey] ?? runtimeState;
+      pickNative(
+        expr.name === "PickDate" ? "date" : "time",
+        (scope.state as Scope)?.[name],
+        expr.args.first ? value(expr.args.first, scope) : undefined,
+        expr.args.last ? value(expr.args.last, scope) : undefined,
+      ).then((picked) => {
+        if (picked != null) store.set(name, picked);
+      });
+    } else if (expr.name === "GoBack") {
+      if (app?.back) app.back();
+      else setNotice("Back goes to the page before, in the app and on the website.");
+      setDrawer(undefined);
     } else if (expr.name === "Navigate") {
       const target = String(value(expr.args.to, scope) ?? "");
       if (app) {
@@ -931,12 +955,17 @@ export function SourceContent({
       "--source-input-background": tokenColor(v("background")),
       "--source-input-color": tokenColor(v("color")),
       "--source-input-border-color": tokenColor(border?.color),
-      "--source-input-border-width": a.border
-        ? bounded(border?.width, 1, 4) + "px"
-        : undefined,
-      "--source-input-radius": a.radius
-        ? (radii[key(v("radius"))] ?? 0) + "px"
-        : undefined,
+      "--source-input-border-width": v("underline")
+        ? `0 0 ${a.border ? bounded(border?.width, 1, 4) : 1}px 0`
+        : a.border
+          ? bounded(border?.width, 1, 4) + "px"
+          : undefined,
+      "--source-input-radius": v("underline")
+        ? "0px"
+        : a.radius
+          ? (radii[key(v("radius"))] ?? 0) + "px"
+          : undefined,
+      ...(v("underline") && !a.background ? { "--source-input-background": "transparent" } : {}),
       "--source-input-padding": a.padding ? padding(v("padding")) : undefined,
       "--source-input-font-size": a.fontSize
         ? (sizes[key(v("fontSize"))] ?? sizes.md) + "px"
@@ -1146,6 +1175,8 @@ export function SourceContent({
       case "RadioGroup":
       case "FileInput": {
         const stateName = a.state ? String(v("state")) : undefined;
+        // A RadioGroup given a value and an onChanged, no state: it shows that value (Flutter's groupValue).
+        const follows = expr.name === "RadioGroup" && !stateName && !!a.value && !!a.onChanged;
         const name = a.name ? String(v("name")) : (stateName ?? "field");
         const store = (scope as RuntimeScope)[stateStoreKey] ?? runtimeState;
         const type =
@@ -1163,6 +1194,13 @@ export function SourceContent({
                 : "";
         const numeric = (name: string) =>
           a[name] && typeof v(name) === "number" ? Number(v(name)) : undefined;
+        // An icon and words before or after what's typed.
+        const affix = (icon: string, text: string, side: "before" | "after") => {
+          const words = a[text] ? String(v(text) ?? "") : "";
+          const glyph = a[icon] ? <StudioIcon token={String(v(icon))} library={config?.iconLibrary} aria-hidden="true" style={{ fontSize: 20, flexShrink: 0 }} /> : null;
+          if (!glyph && !words) return undefined;
+          return side === "before" ? <>{glyph}{words}</> : <>{words}{glyph}</>;
+        };
         const textArg = (name: string) => {
           const value = a[name] ? v(name) : undefined;
           return value == null ? undefined : String(value);
@@ -1212,20 +1250,32 @@ export function SourceContent({
             value={
               stateName
                 ? (scope.state as Record<string, InputValue>)[stateName]
-                : undefined
+                : follows
+                  ? (v("value") as InputValue)
+                  : undefined
             }
             setBound={
-              stateName ? (next) => store.set(stateName, next) : undefined
+              stateName
+                ? (next) => store.set(stateName, next)
+                : // Following its value: onChanged changes what it's given.
+                  follows
+                  ? () => undefined
+                  : undefined
             }
             rows={
               a.rows ? Math.min(12, Math.max(1, Number(v("rows")))) : undefined
             }
             clearable={expr.name === "SearchField" || !!v("clearable")}
+            prefix={affix("prefixIcon", "prefixText", "before")}
+            suffix={affix("suffixIcon", "suffixText", "after")}
+            onSuffixTap={a.onSuffixTap && a.suffixIcon ? () => action(a.onSuffixTap, scope) : undefined}
+            suffixLabel={textArg("suffixLabel")}
             rules={{
               label: String(v("label") ?? v("ariaLabel") ?? name),
               type,
               required: !!v("required"),
               disabled: !!v("disabled"),
+              error: a.error ? String(v("error") ?? "") : undefined,
               minLength: numeric("minLength"),
               maxLength: numeric("maxLength") ?? 8000,
               min: numeric("min"),
@@ -1337,6 +1387,7 @@ export function SourceContent({
           gap: wrapping
             ? `${tokenSpace(v(vertical ? "spacing" : "runSpacing")) ?? 0}px ${tokenSpace(v(vertical ? "runSpacing" : "spacing")) ?? 0}px`
             : tokenSpace(v("gap")),
+          rowGap: expr.name === "Grid" && a.rowGap ? tokenSpace(v("rowGap")) : undefined,
           padding: padding(v("padding")),
           alignItems:
             align[
@@ -1386,6 +1437,12 @@ export function SourceContent({
           minWidth: 0,
           minHeight: 0,
         };
+        if (expr.name === "Grid" && a.maxItemWidth && !a.cols)
+          return (
+            <SourceMaxGrid max={bounded(v("maxItemWidth"), 180, 1200)} gap={tokenSpace(v("gap")) ?? 0} style={style}>
+              {children(a.children)}
+            </SourceMaxGrid>
+          );
         if (expr.name === "Grid")
           style.gridTemplateColumns = a.cols
             ? `repeat(${Math.max(1, Math.floor(bounded(v("cols"), 2, 12)))}, minmax(0, 1fr))`
@@ -1427,6 +1484,17 @@ export function SourceContent({
         );
       case "ScrollView": {
         const horizontal = key(v("direction")) === "horizontal";
+        if (a.onRefresh && !horizontal)
+          return (
+            <SourcePullScroll
+              label={String(v("label") ?? "Scrollable page content")}
+              style={{ height: "100%", width: "100%", minWidth: 0, minHeight: 0, overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain", padding: a.header ? undefined : padding(v("padding")) }}
+              onRefresh={() => action(a.onRefresh!, scope)}
+            >
+              {a.header && child(a.header)}
+              {a.header ? <div style={{ padding: padding(v("padding")) }}>{child(a.child)}</div> : child(a.child)}
+            </SourcePullScroll>
+          );
         return (
           <div
             className="source-scrollview"
@@ -1446,12 +1514,13 @@ export function SourceContent({
               overflowX: horizontal ? "auto" : "hidden",
               overflowY: horizontal ? "hidden" : "auto",
               overscrollBehavior: "contain",
-              padding: padding(v("padding")),
+              padding: a.header ? undefined : padding(v("padding")),
             }}
           >
+            {a.header && !horizontal && child(a.header)}
             <div
               className="source-scrollview-content"
-              style={{ minWidth: horizontal ? "max-content" : 0 }}
+              style={{ minWidth: horizontal ? "max-content" : 0, padding: a.header ? padding(v("padding")) : undefined }}
             >
               {child(a.child)}
             </div>
@@ -1502,7 +1571,7 @@ export function SourceContent({
       case "SizedBox":
         return (
           <div
-            className="source-sizedbox"
+            className={`source-sizedbox${a.width ? " fills-width" : ""}${a.height ? " fills-height" : ""}`}
             style={{
               width: a.width ? bounded(v("width"), 0, 4000) : undefined,
               height: a.height ? bounded(v("height"), 0, 4000) : undefined,
@@ -1633,12 +1702,43 @@ export function SourceContent({
         const border = v("border") as Scope | null;
         const gradient = v("gradient") as Scope | null;
         const placed = a.alignment ? anchors[key(v("alignment"))] : undefined;
+        // Like Flutter's Container, a set size with no alignment is its
+        // child's size: a Button directly inside fills it.
+        const fills = placed ? "" : `${a.width || a.widthFactor ? " fills-width" : ""}${a.height || a.heightFactor ? " fills-height" : ""}`;
+        // quarterTurns: an odd number lays it out on its side (writing-mode), so its width and height swap.
+        const turns = a.quarterTurns ? ((Math.trunc(Number(v("quarterTurns")) || 0) % 4) + 4) % 4 : 0;
         const transform = [
+          (a.translateX || a.translateY) && `translate(${Number(v("translateX")) || 0}px, ${Number(v("translateY")) || 0}px)`,
+          turns >= 2 && "rotate(180deg)",
           a.rotate && `rotate(${Number(v("rotate")) || 0}deg)`,
           a.scale && `scale(${Number(v("scale")) || 1})`,
         ]
           .filter(Boolean)
           .join(" ");
+        // Corners(...): each corner its own Radius, else the side's.
+        const corners = v("radius");
+        const cornerRadius =
+          corners && typeof corners === "object"
+            ? (
+                [
+                  ["topLeft", "top", "left"],
+                  ["topRight", "top", "right"],
+                  ["bottomRight", "bottom", "right"],
+                  ["bottomLeft", "bottom", "left"],
+                ] as const
+              )
+                .map((names) => {
+                  const value = names.map((name) => (corners as Scope)[name]).find((value) => value != null);
+                  return (typeof value === "number" ? bounded(value, 0, 999) : (radii[key(value)] ?? 0)) + "px";
+                })
+                .join(" ")
+            : undefined;
+        const share = (name: string) =>
+          a[name] ? `${bounded(v(name), 0, 1) * 100}%` : undefined;
+        const blur = a.blur ? `blur(${bounded(v("blur"), 0, 100)}px)` : undefined;
+        const line = border && `${Math.max(0, bounded(border.width, 1, 16))}px solid ${tokenColor(border.color) ?? "var(--fixture-border)"}`;
+        // Border(top: true, ...): only the sides it names true.
+        const sided = border && ["top", "right", "bottom", "left"].some((side) => border[side] != null);
         const style: CSSProperties = {
           padding: padding(v("padding")),
           margin: a.margin ? padding(v("margin")) : undefined,
@@ -1648,12 +1748,21 @@ export function SourceContent({
           transform: transform || undefined,
           opacity: a.opacity ? Math.max(0, Math.min(1, Number(v("opacity")))) : undefined,
           transition: a.transition ? `all ${Math.max(0, Number(v("transition")) || 0)}ms ease-out` : undefined,
-          borderRadius: key(v("shape")) === "circle" ? "50%" : radii[key(v("radius"))],
-          border: border
-            ? `${Math.max(1, bounded(border.width, 1, 4))}px solid ${tokenColor(border.color) ?? "var(--fixture-border)"}`
-            : undefined,
-          width: a.width ? bounded(v("width")) : undefined,
-          height: a.height ? bounded(v("height")) : undefined,
+          borderRadius: key(v("shape")) === "circle" ? "50%" : (cornerRadius ?? radii[key(v("radius"))]),
+          ...(line && !sided ? { border: line } : {}),
+          ...(line && sided
+            ? {
+              borderTop: border.top ? line : "none",
+              borderRight: border.right ? line : "none",
+              borderBottom: border.bottom ? line : "none",
+              borderLeft: border.left ? line : "none",
+            }
+            : {}),
+          width: a.width ? bounded(v("width")) : share("widthFactor"),
+          height: a.height ? bounded(v("height")) : share("heightFactor"),
+          ...(a.widthFactor && !a.margin ? { marginInline: "auto", alignSelf: "center" } : {}),
+          backdropFilter: blur,
+          WebkitBackdropFilter: blur,
           minHeight: a.minHeight ? bounded(v("minHeight")) : undefined,
           maxWidth: a.maxWidth ? bounded(v("maxWidth")) : undefined,
           maxHeight: a.maxHeight ? bounded(v("maxHeight")) : undefined,
@@ -1661,13 +1770,15 @@ export function SourceContent({
             ? bounded(v("aspectRatio"), 1, 100)
             : undefined,
           overflow: v("clip") ? "hidden" : undefined,
+          pointerEvents: v("ignoreTaps") ? "none" : undefined,
+          writingMode: turns % 2 ? "vertical-rl" : undefined,
           minWidth: a.minWidth ? bounded(v("minWidth")) : 0,
           boxShadow: a.shadow ? boxShadow(v("shadow")) : undefined,
         };
         return a.onTap ? (
           <button
             type="button"
-            className="source-box source-clickable"
+            className={`source-box source-clickable${fills}`}
             aria-label={String(v("ariaLabel"))}
             style={style}
             // Only the innermost tap runs, as in the app (a button on a tappable card).
@@ -1680,7 +1791,7 @@ export function SourceContent({
           </button>
         ) : (
           <div
-            className="source-box"
+            className={`source-box${fills}`}
             id={a.id ? "preview-" + String(v("id")) : undefined}
             style={style}
           >
@@ -1688,6 +1799,44 @@ export function SourceContent({
           </div>
         );
       }
+      case "Switcher":
+        return (
+          <SourceSwitcher value={String(v("value") ?? "")} duration={a.duration ? Math.max(0, bounded(v("duration"), 300, 5000)) : 300} effect={key(v("effect")) || "fade"}>
+            {child(a.child)}
+          </SourceSwitcher>
+        );
+      case "FittedBox":
+        return (
+          <SourceFittedBox fit={key(v("fit")) || "contain"} alignment={key(v("alignment")) || "center"}>
+            {child(a.child)}
+          </SourceFittedBox>
+        );
+      case "CollapsingBar":
+        return (
+          <SourceCollapsingBar
+            height={Math.max(0, Number(v("height")) || 0)}
+            collapsedHeight={a.collapsedHeight ? Math.max(0, Number(v("collapsedHeight")) || 0) : 56}
+            pinned={!a.pinned || !!v("pinned")}
+            floating={!!v("floating")}
+            color={a.color ? tokenColor(v("color")) : undefined}
+            title={a.title ? child(a.title) : undefined}
+            background={a.background ? child(a.background) : undefined}
+            leading={a.leading ? child(a.leading) : undefined}
+            barTitle={a.barTitle ? child(a.barTitle) : undefined}
+            actions={a.actions ? children(a.actions) : []}
+          />
+        );
+      case "Dismissible":
+        return (
+          <SourceDismissible
+            direction={key(v("direction")) || "horizontal"}
+            background={a.background ? child(a.background) : undefined}
+            endBackground={a.endBackground ? child(a.endBackground) : undefined}
+            onDismiss={() => a.onDismiss && action(a.onDismiss, scope)}
+          >
+            {child(a.child)}
+          </SourceDismissible>
+        );
       case "Expanded":
       case "Flexible":
         return (
@@ -1763,7 +1912,21 @@ export function SourceContent({
       }
       case "Text": {
         const text = v("child");
-        if (text == null || text === "") return null;
+        // spans: runs of their own inline; written out, each keeps its onTap.
+        const runs: { args: Scope; onTap?: Expr }[] =
+          a.spans?.type === "list"
+            ? a.spans.items
+                .filter((item): item is CallExpr => item.type === "call" && item.name === "Span")
+                .map((item) => ({
+                  args: Object.fromEntries(Object.entries(item.args).filter(([name]) => name !== "onTap").map(([name, given]) => [name, value(given, scope)])),
+                  onTap: item.args.onTap,
+                }))
+            : a.spans
+              ? ((Array.isArray(v("spans")) ? v("spans") : []) as unknown[])
+                  .filter((item): item is Scope => !!item && typeof item === "object")
+                  .map((args) => ({ args }))
+              : [];
+        if ((text == null || text === "") && !runs.length) return null;
         const decoration = a.decoration
           ? ({ none: "none", underline: "underline", overline: "overline", lineThrough: "line-through" } as Record<string, string>)[
               key(v("decoration"))
@@ -1839,7 +2002,7 @@ export function SourceContent({
                 width: a.width ? bounded(v("width")) : "100%",
                 height: a.height ? bounded(v("height")) : undefined,
                 aspectRatio: bounded(v("aspectRatio"), 4 / 3, 100),
-                objectFit: key(v("fit")) === "contain" ? "contain" : "cover",
+                objectFit: ({ contain: "contain", fill: "fill", scaleDown: "scale-down" } as Record<string, CSSProperties["objectFit"]>)[key(v("fit"))] ?? "cover",
                 borderRadius: radii[key(v("radius"))],
               }}
             />
@@ -2029,7 +2192,13 @@ export function SourceContent({
       case "Menu":
         return (
           <details className="source-menu">
-            <summary>{String(v("label") ?? "")}</summary>
+            {v("icon") != null ? (
+              <summary aria-label={String(v("label") ?? "")} title={String(v("label") ?? "")}>
+                <StudioIcon token={String(v("icon"))} library={config?.iconLibrary} aria-hidden="true" />
+              </summary>
+            ) : (
+              <summary>{String(v("label") ?? "")}</summary>
+            )}
             <div className="source-menu-list" role="menu">
               {children(a.items)}
             </div>
@@ -2052,7 +2221,13 @@ export function SourceContent({
       case "Accordion":
         return (
           <details className="source-accordion" open={!!v("open") || undefined}>
-            <summary>{String(v("title") ?? "")}</summary>
+            <summary>
+              {v("icon") != null && <StudioIcon token={String(v("icon"))} library={config?.iconLibrary} aria-hidden="true" />}
+              <span className="source-accordion-title">
+                {String(v("title") ?? "")}
+                {a.subtitle && <small className="source-accordion-subtitle">{String(v("subtitle") ?? "")}</small>}
+              </span>
+            </summary>
             <div>{child(expr.args.child)}</div>
           </details>
         );
@@ -2276,6 +2451,15 @@ export function SourceContent({
           />
         );
       }
+      case "PageView":
+        return (
+          <SourcePageView
+            pages={children(a.children)}
+            showDots={!!v("showDots")}
+            vertical={key(v("direction")) === "vertical"}
+            onPage={(page) => a.onPage && action(a.onPage, { ...scope, event: { value: page } })}
+          />
+        );
       case "Carousel":
         return (
           <PagedCarousel
@@ -2442,4 +2626,11 @@ function SourceOnce({ run }: { run: () => void }) {
     run();
   });
   return null;
+}
+
+/** The page's route params (not a Navigate's ?search ones), as the runtimes give them. */
+function ownParams(params: Record<string, string | undefined> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params ?? {})) if (!key.startsWith("?") && value !== undefined) out[key] = value;
+  return out;
 }

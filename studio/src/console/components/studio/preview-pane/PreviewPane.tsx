@@ -4,7 +4,7 @@ import { MdSignalCellularAlt, MdWifi, MdBatteryFull } from "react-icons/md";
 import { previewDevices, previewScreen, previewScreens } from "../../../../lib/studio/devices";
 import StudioContextMenu from "../../../../components/studio/StudioContextMenu";
 import type { SourceAnalysis } from "../../../../lib/studio/languageService";
-import { type StudioConfig, configVariables } from "../../../../lib/studio/projectConfig";
+import { type StudioConfig, FONT_FAMILY, configVariables, googleFontHref } from "../../../../lib/studio/projectConfig";
 import type { SourceSelection } from "../../../../lib/studio/sourceTree";
 import type { PreviewSettings } from "../../../../lib/studio/types";
 import type { PageTransition } from "../../../../lib/studio/pageTransitions";
@@ -324,6 +324,8 @@ export function PreviewPane({
       ref={host}
       className={`studio-preview-host${frameless ? " is-frameless" : ""}`}
     >
+      {/* The project's typeface (Config's font), loaded for the preview. */}
+      {config?.font && FONT_FAMILY.test(config.font) && <link rel="stylesheet" href={googleFontHref(config.font)} />}
       {frameless ? (
         <div
           className={`studio-preview-device studio-preview-unframed fixture-content fixture-theme-${settings.theme}${browserBar ? " has-browser" : ""}`}

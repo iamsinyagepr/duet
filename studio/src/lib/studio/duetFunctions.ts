@@ -68,6 +68,12 @@ function parseDate(value: unknown): Date | null {
   const given = text(value).trim();
   if (!given) return null;
   const day = DAY.exec(given);
+  // A time of day on its own ("14:30", as PickTime keeps it) is today's.
+  const time = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(given);
+  if (time) {
+    const today = new Date();
+    return Number(time[1]) < 24 && Number(time[2]) < 60 ? new Date(today.getFullYear(), today.getMonth(), today.getDate(), Number(time[1]), Number(time[2]), Number(time[3] ?? 0)) : null;
+  }
   const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(given);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -141,7 +147,7 @@ function timeAgo(value: unknown, now: Date): string {
 /** The functions this file has, by name. */
 export const LIBRARY_FUNCTIONS = new Set([
   "replace", "split", "trim", "startsWith", "endsWith", "padStart",
-  "formatNumber", "percent", "abs",
+  "formatNumber", "percent", "abs", "sin", "cos",
   "sum", "last", "reverse", "unique", "sort", "map", "find", "any", "all", "groupBy",
   "now", "today", "formatDate", "addDays", "daysBetween", "timeAgo",
 ]);
@@ -165,6 +171,8 @@ export function libraryFunction(name: string, args: unknown[], now: Date = new D
     case "formatNumber": return formatNumber(a, b);
     case "percent": return formatNumber(num(a) * 100, b) + "%";
     case "abs": return Math.abs(num(a));
+    case "sin": return Math.sin(num(a));
+    case "cos": return Math.cos(num(a));
     case "sum": return list.reduce<number>((total, item) => total + num(field(item, b)), 0);
     case "last": return list.length ? list[list.length - 1] : null;
     case "map": return list.slice(0, 1000).map((item) => field(item, b));

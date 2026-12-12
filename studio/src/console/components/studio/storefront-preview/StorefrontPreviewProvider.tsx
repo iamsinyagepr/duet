@@ -12,6 +12,7 @@ import { StorefrontFlowContext } from "../../../constants/studio/storefront-flow
 
 export function StorefrontPreviewProvider({
   navigate,
+  back,
   currentPage,
   pages = [],
   routeParams = {},
@@ -19,6 +20,7 @@ export function StorefrontPreviewProvider({
   children,
 }: {
   navigate(id: string, params?: Record<string, string>): void;
+  back?(): void;
   currentPage?: Pick<StudioPage, "id" | "path">;
   pages?: StudioPage[];
   routeParams?: Record<string, string>;
@@ -106,6 +108,7 @@ export function StorefrontPreviewProvider({
         enabled
           ? {
               navigate,
+              back,
               currentPage,
               pages,
               routeParams,

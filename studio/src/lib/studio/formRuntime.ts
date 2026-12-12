@@ -32,6 +32,8 @@ export interface FieldRules {
   min?: number;
   max?: number;
   disabled?: boolean;
+  /** A check of the page's own: its message, when it isn't empty. */
+  error?: string;
   /** A FileInput's: what it takes, and its largest file in MB. */
   accept?: string;
   maxSize?: number;
@@ -47,6 +49,7 @@ export function validateField(
   rules: FieldRules,
 ): string | undefined {
   if (rules.disabled) return;
+  if (rules.error) return rules.error;
   const empty =
     value === null ||
     value === "" ||

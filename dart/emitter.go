@@ -107,6 +107,14 @@ func (e *emitter) platformWidget(node *cdsl.Expr, s scope) string {
 		}
 		args = append(args, q(key)+": "+code)
 	}
+	// A SelectField or RadioGroup bound to a state: its value, and how to set it.
+	if node.Name == "SelectField" || node.Name == "RadioGroup" {
+		if state := cdsl.LiteralValue(node.Args.Get("state")); state.Truthy() {
+			args = append(args,
+				"'__value': localState["+q(state.String())+"]",
+				"'__set': (dynamic value) { setState(() { localState["+q(state.String())+"] = value; }); }")
+		}
+	}
 	return "StudioPlatformWidget(name: " + q(node.Name) + ", bindings: " + field("bindings") + ", arguments: {" + strings.Join(args, ", ") + "})"
 }
 
@@ -297,13 +305,80 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 			}
 			return "LinearGradient(colors: " + list + ", begin: " + begin + ", end: " + end + ")"
 		case "Border":
-			e.args(node, "width color")
+			e.args(node, "width color top right bottom left")
 			width := ex(a.Get("width"))
 			color := "studioColor(context, 'border')"
 			if a.Has("color") {
 				color = ex(a.Get("color"))
 			}
-			return "Border.all(width: studioNumber(" + width + "), color: studioPaint(" + color + "))"
+			look := "width: studioNumber(" + width + "), color: studioPaint(" + color + ")"
+			// Only the sides named true, when any is named; else all four.
+			var sides []string
+			for _, name := range []string{"top", "right", "bottom", "left"} {
+				if a.Has(name) {
+					sides = append(sides, name+": studioTruthy("+ex(a.Get(name))+") ? BorderSide("+look+") : BorderSide.none")
+				}
+			}
+			if len(sides) == 0 {
+				return "Border.all(" + look + ")"
+			}
+			return "Border(" + strings.Join(sides, ", ") + ")"
+		case "Span":
+			// A run of Text(spans:): its own style, tappable with onTap.
+			e.args(node, "text size weight color fontStyle decoration background fontFamily letterSpacing onTap")
+			arg := func(name string) string { return ex(a.Get(name)) }
+			var style []string
+			for _, f := range []struct{ key, code string }{
+				{"size", "fontSize: studioNumber(%)"},
+				{"weight", "fontWeight: %"},
+				{"color", "color: studioPaint(%)"},
+				{"fontStyle", "fontStyle: %"},
+				{"decoration", "decoration: %"},
+				{"background", "backgroundColor: studioPaint(%)"},
+				{"fontFamily", "fontFamily: studioText(%)"},
+				{"letterSpacing", "letterSpacing: studioNumber(%)"},
+			} {
+				if a.Has(f.key) {
+					style = append(style, strings.Replace(f.code, "%", arg(f.key), 1))
+				}
+			}
+			out := "TextSpan(text: studioText(" + arg("text") + ")"
+			if len(style) > 0 {
+				out += ", style: TextStyle(" + strings.Join(style, ", ") + ")"
+			}
+			if a.Has("onTap") {
+				out += ", recognizer: studioTapSpan(" + e.callback(a.Get("onTap"), s) + ")"
+			}
+			return out + ")"
+		case "BoxShadow":
+			e.args(node, "color blur x y spread")
+			num := func(name string) string {
+				if a.Has(name) {
+					return "studioNumber(" + ex(a.Get(name)) + ")"
+				}
+				return "0.0"
+			}
+			color := "const Color(0x33000000)"
+			if a.Has("color") {
+				color = "studioPaint(" + ex(a.Get("color")) + ")"
+			}
+			return "BoxShadow(color: " + color + ", offset: Offset(" + num("x") + ", " + num("y") + "), blurRadius: " + num("blur") + ", spreadRadius: " + num("spread") + ")"
+		case "Corners":
+			e.args(node, "topLeft topRight bottomRight bottomLeft top bottom left right")
+			var corners []string
+			for _, c := range [][3]string{{"topLeft", "top", "left"}, {"topRight", "top", "right"}, {"bottomRight", "bottom", "right"}, {"bottomLeft", "bottom", "left"}} {
+				value := a.Get(c[0])
+				if value == nil {
+					value = a.Get(c[1])
+				}
+				if value == nil {
+					value = a.Get(c[2])
+				}
+				if value != nil {
+					corners = append(corners, c[0]+": Radius.circular(studioNumber("+ex(value)+"))")
+				}
+			}
+			return "BorderRadius.only(" + strings.Join(corners, ", ") + ")"
 		case "isMobile", "isTablet", "isDesktop":
 			e.args(node, "")
 			tablet, desktop := config.Breakpoints(e.project.Config)
@@ -347,7 +422,9 @@ var (
 		"Axis.horizontal": "Axis.horizontal", "Axis.vertical": "Axis.vertical",
 		"FontWeight.regular": "FontWeight.w400", "FontWeight.medium": "FontWeight.w500",
 		"FontWeight.semibold": "FontWeight.w600", "FontWeight.bold": "FontWeight.w700",
-		"Fit.cover": "BoxFit.cover", "Fit.contain": "BoxFit.contain", "Fit.fill": "BoxFit.fill",
+		"FontWeight.thin": "FontWeight.w100", "FontWeight.extralight": "FontWeight.w200", "FontWeight.light": "FontWeight.w300",
+		"FontWeight.extrabold": "FontWeight.w800", "FontWeight.black": "FontWeight.w900",
+		"Fit.cover": "BoxFit.cover", "Fit.contain": "BoxFit.contain", "Fit.fill": "BoxFit.fill", "Fit.scaleDown": "BoxFit.scaleDown",
 	}
 	families = map[string]string{
 		"MainAxisAlignment": "MainAxisAlignment", "CrossAxisAlignment": "CrossAxisAlignment",
@@ -355,7 +432,7 @@ var (
 		"WrapAlignment": "WrapAlignment", "WrapCrossAlignment": "WrapCrossAlignment", "Anchor": "Alignment",
 		"FontStyle": "FontStyle", "TextAlign": "TextAlign", "TextDecoration": "TextDecoration",
 		"TextDecorationStyle": "TextDecorationStyle", "TextOverflow": "TextOverflow",
-		"TextDirection": "TextDirection", "BoxShape": "BoxShape", "Curve": "Curves",
+		"TextDirection": "TextDirection", "BoxShape": "BoxShape", "SwipeDirection": "DismissDirection", "Curve": "Curves",
 	}
 	anchors = map[string]string{"top": "topCenter", "bottom": "bottomCenter", "left": "centerLeft", "right": "centerRight"}
 	aligns  = map[string]string{"start": "CrossAxisAlignment.start", "center": "CrossAxisAlignment.center",
@@ -609,6 +686,28 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 		// By its number in its file (cdsl.RequestNumber): the same as it's edited around.
 		id := e.definition.documentID + ":" + strconv.Itoa(cdsl.RequestNumber(e.definition.analysis.Root, node))
 		return "studioRequest(context, " + q(id) + ", <String, dynamic>{" + entries(a.Get("params")) + "}, " + body + ", " + success + ", " + failure + ", event);"
+	case "PickDate", "PickTime":
+		// The day or time chosen, kept in the state; dismissed, nothing.
+		if node.Name == "PickDate" {
+			e.args(node, "state first last")
+		} else {
+			e.args(node, "state")
+		}
+		name := q(cdsl.LiteralValue(a.Get("state")).String())
+		open := "studioPickTime(context, localState[" + name + "])"
+		if node.Name == "PickDate" {
+			bound := func(key string) string {
+				if a.Has(key) {
+					return ex(a.Get(key))
+				}
+				return "null"
+			}
+			open = "studioPickDate(context, localState[" + name + "], " + bound("first") + ", " + bound("last") + ")"
+		}
+		return open + ".then((picked) { if (picked != null && mounted) setState(() { localState[" + name + "] = picked; }); });"
+	case "GoBack":
+		e.args(node, "")
+		return "Navigator.of(context).maybePop();"
 	case "Navigate":
 		e.args(node, "to search")
 		if search := a.Get("search"); search.IsCall("Search") {

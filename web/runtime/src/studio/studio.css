@@ -109,6 +109,61 @@ p {
   overscroll-behavior: contain;
 }
 
+/* CollapsingBar: height tall, shrinking to its bar as its ScrollView scrolls (see widgets.tsx). */
+.studio-collapsing {
+  position: sticky;
+  top: var(--studio-collapse-top, 0px);
+  z-index: 2;
+  height: var(--studio-collapsing-tall);
+  overflow: hidden;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+}
+.studio-collapsing-background {
+  position: absolute;
+  inset: 0;
+  opacity: var(--studio-collapse-fade, 1);
+  /* Parallax (FlexibleSpaceBar's): up a quarter of what the bar shrinks by, while the bar goes up all of it. */
+  transform: translateY(calc(var(--studio-collapse-px, 0px) * 0.75));
+}
+.studio-collapsing-background > * {
+  width: 100%;
+  height: 100%;
+}
+.studio-collapsing-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--studio-collapse-px, 0px);
+  height: var(--studio-collapsing-bar);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.studio-collapsing-bar-title {
+  flex: 1;
+  min-width: 0;
+  padding-left: 12px;
+  font-size: 22px;
+}
+.studio-collapsing-actions {
+  display: flex;
+  align-items: center;
+}
+/* Its title: at the bottom, half as big again, settling to its size in the bar. */
+.studio-collapsing-title {
+  position: absolute;
+  left: 0;
+  bottom: 16px;
+  font-size: 22px;
+  transform-origin: left bottom;
+  transform: scale(calc(1.5 - 0.5 * var(--studio-collapse, 0)));
+}
+.studio-collapsing-title.has-leading {
+  left: 72px;
+}
+
 .studio-scroll.is-horizontal {
   height: auto;
   overflow-x: auto;
@@ -210,6 +265,16 @@ p {
 .studio-box {
   min-width: 0;
   display: block;
+}
+
+.studio-box.fills-width > .studio-button,
+.studio-sized.fills-width > .studio-button {
+  width: 100%;
+}
+
+.studio-box.fills-height > .studio-button,
+.studio-sized.fills-height > .studio-button {
+  height: 100%;
 }
 
 .studio-tap {
@@ -511,6 +576,205 @@ h6.studio-text {
 
 textarea.studio-input {
   resize: vertical;
+}
+
+/* A field's prefix and suffix (an icon, words), over the input's ends. */
+.studio-input-affixed {
+  position: relative;
+  display: block;
+}
+
+.studio-input-affix {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--studio-textMuted);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.studio-input-affix svg {
+  width: 20px;
+  height: 20px;
+}
+
+.studio-input-affix.is-before {
+  left: 12px;
+}
+
+.studio-input-affix.is-after {
+  right: 12px;
+}
+
+.studio-pageview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.studio-pageview-track {
+  flex: 1;
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.studio-pageview-track::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-pageview-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.studio-pageview.is-vertical .studio-pageview-track {
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior-y: contain;
+}
+
+.studio-pageview.is-vertical .studio-pageview-page {
+  min-height: 0;
+}
+
+.studio-pageview-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.studio-pageview-dots > button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--studio-border);
+  cursor: pointer;
+  transition: width 200ms ease-out;
+}
+
+.studio-pageview-dots > button[aria-current="true"] {
+  width: 18px;
+  background: var(--studio-primary);
+}
+
+.studio-switcher {
+  display: grid;
+  min-width: 0;
+}
+
+.studio-switcher > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.studio-switcher-leaving {
+  animation: studio-switch-out ease-out forwards;
+  pointer-events: none;
+}
+
+.studio-switcher-entering {
+  animation: studio-switch-in ease-in;
+}
+
+@keyframes studio-switch-out {
+  to {
+    opacity: var(--studio-switch-o, 0);
+    transform: translate(var(--studio-switch-x, 0), var(--studio-switch-y, 0)) scale(var(--studio-switch-s, 1));
+  }
+}
+
+@keyframes studio-switch-in {
+  from {
+    opacity: var(--studio-switch-o, 0);
+    transform: translate(var(--studio-switch-x, 0), var(--studio-switch-y, 0)) scale(var(--studio-switch-s, 1));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-switcher-leaving {
+    display: none;
+  }
+
+  .studio-switcher-entering {
+    animation: none;
+  }
+}
+
+.studio-pull {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.studio-fitted {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.studio-fitted-child {
+  flex: none;
+  width: max-content;
+}
+
+.studio-dismissible {
+  position: relative;
+  overflow: hidden;
+}
+
+.studio-dismissible-background {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-dismissible-background > * {
+  flex: 1;
+}
+
+.studio-dismissible-child {
+  position: relative;
+}
+
+.studio-span-tap {
+  cursor: pointer;
+}
+
+.studio-span-tap:focus-visible {
+  outline: 2px solid var(--studio-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.studio-input-affix.is-button {
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.studio-input-affix.is-button:disabled {
+  cursor: default;
 }
 
 .studio-field-helper {
@@ -1155,6 +1419,20 @@ textarea.studio-input {
 }
 .studio-accordion-body {
   padding-bottom: 12px;
+}
+.studio-accordion-icon {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.studio-accordion-title {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+}
+.studio-accordion-subtitle {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--studio-textMuted);
 }
 .studio-table-scroll {
   max-width: 100%;

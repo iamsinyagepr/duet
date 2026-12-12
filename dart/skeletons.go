@@ -131,7 +131,7 @@ var (
 	skeletonButtons = map[string]bool{"Button": true, "SubmitButton": true, "ResetButton": true, "TriggerButton": true}
 	skeletonFields  = map[string]bool{"TextField": true, "SearchField": true, "SelectField": true, "Checkbox": true}
 	// Expressions an outline may keep: they don't read the missing item.
-	constantCalls = map[string]bool{"Insets": true, "Border": true, "Gradient": true, "Responsive": true}
+	constantCalls = map[string]bool{"Insets": true, "Border": true, "BoxShadow": true, "Corners": true, "Gradient": true, "Responsive": true}
 	heavyWeight   = regexp.MustCompile(`bold|semibold|w[6-9]00`)
 )
 

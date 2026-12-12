@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import { buildSync } from "esbuild";
 
 // Run the actual TypeScript compiler in Node, without a browser or production-only test hooks.
 const cache = new Map();
@@ -18,10 +19,13 @@ export function loadStudioModule(file) {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ES2022,
     },
-  }).outputText;
+  }).outputText
+    // Vite's build settings, which CommonJS can't read through import.meta: the defaults a plain build has.
+    .replace(/import\.meta\.env/g, "__viteEnv");
   runInNewContext(
     code,
     {
+      __viteEnv: { BASE_URL: "/", DEV: false, PROD: true, MODE: "test" },
       exports: module.exports,
       module,
       TextEncoder,
@@ -31,10 +35,28 @@ export function loadStudioModule(file) {
       clearTimeout,
       // Ids, for modules that make them (types.makeId).
       crypto: globalThis.crypto,
-      require: (name) => loadStudioModule(resolve(dirname(path), name)),
+      require: (name) => (/^[.\/]/.test(name) ? loadStudioModule(resolve(dirname(path), name)) : loadPackage(name)),
     },
     { filename: path },
   );
+  return module.exports;
+}
+
+// A package the sources import (@material/material-color-utilities): bundled once, as CommonJS.
+const packages = new Map();
+function loadPackage(name) {
+  if (packages.has(name)) return packages.get(name).exports;
+  const module = { exports: {} };
+  packages.set(name, module);
+  const code = buildSync({
+    stdin: { contents: `module.exports = require(${JSON.stringify(name)});`, resolveDir: resolve("."), loader: "js" },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    logLevel: "silent",
+  }).outputFiles[0].text;
+  runInNewContext(code, { module, exports: module.exports, Math, Number, Array, Object }, { filename: name });
   return module.exports;
 }
 

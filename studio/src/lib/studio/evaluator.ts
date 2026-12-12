@@ -239,6 +239,9 @@ export function evaluate(
           );
         case "Insets":
         case "Border":
+        case "BoxShadow":
+        case "Corners":
+        case "Span":
         case "Gradient":
         case "Asset":
           return Object.fromEntries(

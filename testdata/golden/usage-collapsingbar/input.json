@@ -1,0 +1,4 @@
+{
+ "name": "usage",
+ "source": "Component(dsl: 1, id: \"test/usage\", name: \"usage\", kind: Kind.section, description: \"Golden case\",\n  states: [StringState(name: \"quantity\", default: \"1\"), BoolState(name: \"open\", default: false)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: ScrollView(header: CollapsingBar(height: 240, title: Text(child: \"Our menu\"), background: Image(src: \"https://example.com/food.jpg\", alt: \"\", decorative: true, fit: Fit.cover)), child: Column(children: [Text(child: \"Starters\")])))])"
+}

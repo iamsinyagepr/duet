@@ -425,7 +425,7 @@ func mainSource(compilation dart.Compilation, input Input) string {
 		for _, name := range group.Object.Keys() {
 			value := group.Field(name)
 			if config.ValidHexColor(value) {
-				colors = append(colors, "        "+dartString(name)+": Color(0xff"+value.String[1:]+"),")
+				colors = append(colors, "        "+dartString(name)+": Color("+dartHexColor(value.String)+"),")
 			}
 		}
 	}
@@ -456,7 +456,7 @@ func mainSource(compilation dart.Compilation, input Input) string {
 		for _, name := range palette.Keys() {
 			value, _ := palette.Get(name)
 			if config.ValidHexColor(value) {
-				darkColors = append(darkColors, "        "+dartString(name)+": Color(0xff"+value.String[1:]+"),")
+				darkColors = append(darkColors, "        "+dartString(name)+": Color("+dartHexColor(value.String)+"),")
 			}
 		}
 		dark = "      // The dark palette, used when the app is dark.\n" +
@@ -609,7 +609,7 @@ void main() {
   studioRoutePaths.addAll(const {
 ` + strings.Join(routePaths, "\n") + `
   });
-` + messages + account + noticeStyle(input.Config) + `  runApp(const StudioApp());
+` + messages + account + noticeStyle(input.Config) + fontSetting(input.Config) + `  runApp(const StudioApp());
 }
 
 class StudioApp extends StatelessWidget {
@@ -748,6 +748,8 @@ Widget _scoped(
       // What the navigation carried, e.g. the product OpenProduct opened.
       ...values,
       'route': {
+        // Its $params, read as route.<param> as in its data.
+        ...params,
         'pageId': pageId,
         'pattern': pattern,
         'path': path,
@@ -823,6 +825,16 @@ func pageWidget(p dart.Page, className func(string) string) string {
 	return "StudioPageData(page: " + dartString(p.ID) + ", imports: [" + strings.Join(imports, ", ") + "], child: " + className(p.ID) + "())"
 }
 
+// fontSetting is main.dart's line setting Config's font ("" when it has
+// none), as flutterProject.ts writes it.
+func fontSetting(cfg *js.JSON) string {
+	font := cfg.Field("font")
+	if font == nil || font.Kind != js.JSONString || font.String == "" {
+		return ""
+	}
+	return "  // The typeface everything is set in (Config's font).\n  studioFontFamily = " + dartString(font.String) + ";\n"
+}
+
 // noticeStyle is main.dart's line setting Config's notice style ("" when it
 // has none): flutterProject.ts's noticeStyle.
 func noticeStyle(cfg *js.JSON) string {
@@ -859,4 +871,13 @@ func compactMessages(raw json.RawMessage) string {
 		return ""
 	}
 	return out.String()
+}
+
+// dartHexColor is Flutter's Color(0x…) for a theme colour: 0xAARRGGBB,
+// opaque unless it is #rrggbbaa (projectConfig.ts's dartHexColor).
+func dartHexColor(value string) string {
+	if len(value) == 9 {
+		return "0x" + value[7:] + value[1:7]
+	}
+	return "0xff" + value[1:7]
 }

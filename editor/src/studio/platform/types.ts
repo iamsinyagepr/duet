@@ -301,6 +301,10 @@ export interface ProjectFolders {
   grant(folder: FolderRef): Promise<boolean>;
   /** Whether access is there now, without asking. */
   granted(folder: FolderRef): Promise<boolean>;
+  /** The folder the app was started on (`duet studio <dir>`), once; desktop only. */
+  launched?(): Promise<FolderRef | null>;
+  /** Folders the app is started on again while it's open; desktop only. Returns the unsubscribe. */
+  onLaunched?(open: (folder: FolderRef) => void): () => void;
 }
 
 /** One file's state in git, as `git status --porcelain` says it. */

@@ -19,6 +19,8 @@ export const STYLE_PROPERTIES: Record<string, string | number | null> = {
   opacity: 1,
   scale: 1,
   rotate: 0,
+  translateX: 0,
+  translateY: 0,
 };
 
 /** The name the wrapper's states go by inside it: no source can write it. */

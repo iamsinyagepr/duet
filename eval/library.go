@@ -18,7 +18,7 @@ import (
 
 var libraryFunctions = map[string]bool{
 	"replace": true, "split": true, "trim": true, "startsWith": true, "endsWith": true, "padStart": true,
-	"formatNumber": true, "percent": true, "abs": true,
+	"formatNumber": true, "percent": true, "abs": true, "sin": true, "cos": true,
 	"sum": true, "last": true, "reverse": true, "unique": true, "sort": true, "map": true, "find": true, "any": true, "all": true, "groupBy": true,
 	"now": true, "today": true, "formatDate": true, "addDays": true, "daysBetween": true, "timeAgo": true,
 }
@@ -388,6 +388,10 @@ func Library(name string, args []any) any {
 		return FormatNumber(num(a)*100, b) + "%"
 	case "abs":
 		return math.Abs(num(a))
+	case "sin":
+		return math.Sin(num(a))
+	case "cos":
+		return math.Cos(num(a))
 	case "sum":
 		total := 0.0
 		for _, item := range list {

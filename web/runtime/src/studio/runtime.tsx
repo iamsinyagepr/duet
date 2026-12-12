@@ -5,6 +5,7 @@
 // (the storefront, its route, the viewport), and the actions it runs.
 import {
   createContext,
+  type CSSProperties,
   Fragment,
   type ReactElement,
   type ReactNode,
@@ -49,6 +50,8 @@ interface Settings {
   language?: string;
   /** The project's own sign-in (duet.json's providers.auth), through /studio-auth. */
   auth?: boolean;
+  /** The typeface everything is set in (Config's font), a Google Fonts family. */
+  font?: string;
 }
 
 let settings: Settings = { apiBaseUrl: "", storeId: "", entryPath: "/", routePaths: {} };
@@ -400,8 +403,14 @@ export function padding(value: unknown): string | undefined {
   return undefined;
 }
 
-export function border(width: unknown, color: unknown) {
-  return { $: "Border", width: Math.max(0, num(width)), color: paint(color) ?? "var(--studio-border)" };
+/** Border(width:, color:), on its sides [top, right, bottom, left] when it names them. */
+export function border(width: unknown, color: unknown, sides?: unknown[]) {
+  return {
+    $: "Border",
+    width: Math.max(0, num(width)),
+    color: paint(color) ?? "var(--studio-border)",
+    sides: sides?.map((side) => truthy(side)),
+  };
 }
 
 export function borderCss(value: unknown): string | undefined {
@@ -410,10 +419,56 @@ export function borderCss(value: unknown): string | undefined {
   return `${v.width}px solid ${v.color}`;
 }
 
-/** A colour: a theme variable (Color.primary) or a six-digit hex. */
+/** A Border as style: all four sides, or only the ones it names. */
+export function borderStyle(value: unknown): CSSProperties {
+  const all = borderCss(value);
+  if (!all) return {};
+  const sides = (value as Json).sides as boolean[] | undefined;
+  if (!sides) return { border: all };
+  const [top, right, bottom, left] = sides;
+  const none = "none";
+  return { borderTop: top ? all : none, borderRight: right ? all : none, borderBottom: bottom ? all : none, borderLeft: left ? all : none };
+}
+
+/** Span(text:, …): a run of Text(spans:), tappable with onTap. */
+export function span(style: Json, onTap?: (event: Event) => void) {
+  return { $: "Span", ...style, onTap };
+}
+
+/** BoxShadow(color:, blur:, x:, y:, spread:). */
+export function boxShadow(color: unknown, blur: unknown, x: unknown, y: unknown, spread: unknown) {
+  return { $: "BoxShadow", color: paint(color) ?? "rgba(0,0,0,0.2)", blur: num(blur), x: num(x), y: num(y), spread: num(spread) };
+}
+
+const SHADOW_DEPTHS: Record<string, [number, number]> = { sm: [1, 3], md: [4, 14], lg: [10, 30] };
+
+/** A Shadow token, a BoxShadow or a list of them, as CSS (text-shadow when text: no spread). */
+export function shadowCss(value: unknown, text = false): string | undefined {
+  const one = (shadow: unknown): string | undefined => {
+    if (typeof shadow === "string") {
+      const depth = SHADOW_DEPTHS[shadow];
+      if (!depth) return undefined;
+      return text
+        ? `0 ${depth[0] / 2}px ${depth[1] / 2}px rgba(0,0,0,0.25)`
+        : `0 ${depth[0]}px ${depth[1]}px rgba(0,0,0,0.14)`;
+    }
+    if (!shadow || typeof shadow !== "object" || (shadow as Json).$ !== "BoxShadow") return undefined;
+    const s = shadow as Json;
+    return `${s.x}px ${s.y}px ${s.blur}px${text ? "" : ` ${s.spread}px`} ${s.color}`;
+  };
+  const all = (Array.isArray(value) ? value : [value]).map(one).filter(Boolean);
+  return all.length ? all.join(", ") : undefined;
+}
+
+/** Corners(...) as a CSS border-radius: top left, top right, bottom right, bottom left. */
+export function corners(topLeft: unknown, topRight: unknown, bottomRight: unknown, bottomLeft: unknown) {
+  return [topLeft, topRight, bottomRight, bottomLeft].map((r) => Math.max(0, num(r)) + "px").join(" ");
+}
+
+/** A colour: a theme variable (Color.primary) or a hex, six digits or eight (with alpha). */
 export function paint(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  if (value.startsWith("var(--studio-") || /^#[0-9a-fA-F]{6}$/.test(value)) return value;
+  if (value.startsWith("var(--studio-") || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)) return value;
   return undefined;
 }
 
@@ -874,7 +929,8 @@ export function useStudio(): Studio {
       ...sf.bindings(product),
       ...(settings.auth && accountBindings()),
       viewport,
-      route: { pageId: page.pageId, pattern: page.pattern, path: location.pathname, params },
+      // A page's $params read as route.storeId, as in its data.
+      route: { ...params, pageId: page.pageId, pattern: page.pattern, path: location.pathname, params },
     };
     if (product) {
       out.product = product;
@@ -985,6 +1041,50 @@ export function navigate(target: unknown, search?: Json, params?: Json, replace 
   window.dispatchEvent(new CustomEvent("studio:navigate"));
   if (replace) router?.history.replace(path);
   else router?.history.push(path);
+}
+
+/**
+ * PickDate and PickTime: the browser's own picker (an input's showPicker),
+ * from the value there is. What's chosen ("2026-12-10", "14:30"), or null
+ * when it's dismissed or the browser has no picker.
+ */
+export function pickNative(type: "date" | "time", current: unknown, min?: unknown, max?: unknown): Promise<string | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = type;
+    input.value = typeof current === "string" ? current : "";
+    if (typeof min === "string" && min) input.min = min.slice(0, 10);
+    if (typeof max === "string" && max) input.max = max.slice(0, 10);
+    // Out of sight, but in the page, so the picker opens where it can.
+    Object.assign(input.style, { position: "fixed", bottom: "0", left: "50%", opacity: "0", width: "1px", height: "1px", pointerEvents: "none" });
+    let done = false;
+    const finish = (value: string | null) => {
+      if (done) return;
+      done = true;
+      input.remove();
+      resolve(value);
+    };
+    input.addEventListener("change", () => finish(input.value || null));
+    input.addEventListener("cancel", () => finish(null));
+    input.addEventListener("blur", () => window.setTimeout(() => finish(null), 300));
+    document.body.append(input);
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+      input.click();
+    }
+  });
+}
+export const pickDate = (current: unknown, first?: unknown, last?: unknown) => pickNative("date", current, first, last);
+export const pickTime = (current: unknown) => pickNative("time", current);
+
+/** GoBack: the page before, or (none: a link opened in a new tab) the entry page. */
+export function goBack() {
+  window.dispatchEvent(new CustomEvent("studio:navigate"));
+  const history = router?.history as { canGoBack?: () => boolean; back(): void } | undefined;
+  if (history?.canGoBack?.() ?? window.history.length > 1) history?.back();
+  else navigate(settings.entryPath || "/", undefined, undefined, true);
 }
 
 const id = (value: unknown, key: string) => (value && typeof value === "object" ? text((value as Json)[key]) : text(value));
@@ -1538,7 +1638,7 @@ export function siteHead(value: Site, stylesheets: string[]) {
     { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" as const },
     {
       rel: "stylesheet",
-      href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap",
+      href: `https://fonts.googleapis.com/css2?family=${(settings.font || "Plus Jakarta Sans").replace(/ /g, "+")}:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap`,
     },
   ];
   // The business as structured data, for search's rich results.

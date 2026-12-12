@@ -1,5 +1,6 @@
 import { toBlockSource } from "./blockSource";
-import { ensurePageFields } from "./pageSource";
+import { ensurePageFields, readPageFields } from "./pageSource";
+import { literalValue, parseSource } from "./parser";
 import { DART_CONFIG_PATH, DART_PROJECT_PATH, dartProjectProblem } from "./dartComponents";
 import { COMPONENT_PREFIX, SHELL_ID, validAppFiles } from "./appFiles";
 import { analyzeComponents, analyzeSource } from "./languageService";
@@ -7,6 +8,8 @@ import { componentReferences } from "./projectComponents";
 import { validStudioConfig, withProjectConfig, type StudioConfig } from "./projectConfig";
 import { constructors, functions, type ReferenceEntry } from "./registry";
 import { entryText, groupsOf, dataTypes, lookupKinds, namesIndex, REFERENCE_KEY } from "./studioLookup";
+import { bindingFields } from "./dataBindings";
+import { CLIENT_RESOURCES, TENANT_RESOURCES, declaredResourceType, type TenantResource } from "./pageData";
 import { MAX_SOURCE_BYTES, sourceBytes, type StudioAppFiles, type StudioPage, type StudioProject } from "./types";
 
 /**
@@ -39,6 +42,7 @@ import { MAX_SOURCE_BYTES, sourceBytes, type StudioAppFiles, type StudioPage, ty
 export const REFERENCE_DIR = "docs";
 export const FUNCTIONS_PATH = `${REFERENCE_DIR}/functions.md`;
 export const EXAMPLES_PATH = `${REFERENCE_DIR}/examples.md`;
+const FLUTTER_PATH = `${REFERENCE_DIR}/flutter.md`;
 export const DATA_PATH = `${REFERENCE_DIR}/data.md`;
 
 /** A group's page of the reference: "Storefront controls" is docs/storefront-controls.md. */
@@ -243,10 +247,22 @@ export function applyWorkspaceFiles(project: StudioProject, files: WorkspaceFile
         source,
       });
     }
-    for (const path of byPath.keys()) {
+    // A page file pages.json doesn't list (a page Claude wrote, or one an
+    // import left): its own Page(name:, route:) say what it is, as in a Duet
+    // folder, which has no pages.json.
+    for (const [path, source] of byPath) {
       const match = /^pages\/([^/]+)\.duet$/.exec(path);
-      if (match && !manifest.some((entry) => entry.id === match[1]))
-        return { ok: false, problem: `pages/${match[1]}.duet isn't listed in pages.json: add it there with a name and a path.` };
+      if (!match || manifest.some((entry) => entry.id === match[1])) continue;
+      const root = parseSource(source).root;
+      const fields = root?.name === "Page" ? readPageFields(source, root) : undefined;
+      if (!fields?.path)
+        return { ok: false, problem: `pages/${match[1]}.duet isn't listed in pages.json and doesn't say its route: give it Page(name: "…", route: Route(path: "/…")), or list it in pages.json.` };
+      const named = root?.args.name ? literalValue(root.args.name) : undefined;
+      const name = typeof named === "string" && named.trim() ? named : match[1].replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+      const same = pages.find((page) => page.path === fields.path);
+      if (same)
+        return { ok: false, problem: `pages/${match[1]}.duet and pages/${same.id}.duet are both at ${fields.path}: delete the one that's left over, or give it a path of its own.` };
+      pages.push({ id: match[1], name, path: fields.path, source });
     }
     next.pages = pages;
     next.entryPageId = manifest.find((entry) => entry.entry)?.id ?? pages[0]?.id;
@@ -373,6 +389,101 @@ ${files}
 `;
 }
 
+/**
+ * For a big build (a new app, several new pages), Claude writes the Flutter it
+ * knows and Duet converts it (flutterImport.ts): no Duet to look up, one pass
+ * to fix what the importer refuses. In Studio Claude calls import_flutter; in
+ * duet dev the import runs when Claude finishes (duet import flutter --hook)
+ * and hands back what to fix.
+ */
+export function bigBuildsBrief(how: "tool" | "hook", reference = "docs/"): string {
+  const run =
+    how === "tool"
+      ? `then call \`import_flutter\` (mode \`replace\` for a whole new app, \`add\` for new pages): it converts and checks
+it, and writes the pages and components, or writes nothing and lists what to fix in \`flutter/\`.`
+      : `and finish: when you stop, \`duet import flutter\` adds its pages and components (a page at a path the project
+has replaces it), or writes nothing and hands you what to fix in \`flutter/\`.`;
+  return `
+## Big builds: write Flutter
+
+For a new app or several new pages, don't write Duet: read \`${reference}${FLUTTER_PATH.slice("docs/".length)}\` once, write a Flutter app in
+\`flutter/lib/\` (the one place outside the project's sources you may write), ${run}
+Small changes stay in Duet.
+`;
+}
+
+/** The reference page for a big build: the Flutter the importer converts. */
+function flutterConventions(): string {
+  return `# Big builds: Flutter the importer converts
+
+Write the app in \`flutter/lib/\` as ordinary Flutter, keeping to these rules. What Duet can't say is refused, all at
+once, with the file, the line and what to write instead.
+
+- Pages: one class each, routed with \`GoRoute(path: '/menu', builder: (context, state) => const MenuPage())\`, full paths,
+  no constructor arguments but route params (below). Reusable pieces: StatelessWidget classes with String, int, double, bool or VoidCallback fields.
+- State: fields of the page's State class (int, double, String, bool, List, TextEditingController), changed in
+  \`setState\`. Inputs bind with \`onChanged: (v) => setState(() => _field = v)\` or a \`controller:\`. Lists:
+  \`items.map((item) => …)\`, \`for (final item in items)\`, or \`ListView.builder(itemCount: items.length, …)\`.
+- Write Flutter as you would: Material 3's widgets (Scaffold with AppBar, drawer, FAB and NavigationBar; Card, ListTile,
+  Chip, TabBar, DropdownButton, RadioListTile, SegmentedButton, ExpansionTile, DataTable, PageView, slivers, Animated*)
+  are drawn as Material draws them. Any \`Colors.*\`, \`Color(0x…)\`, colorScheme role, size and \`Icons.*\` is kept
+  exactly (new ones become the project's tokens); MaterialApp's \`theme\`/\`darkTheme\` become its theme. So are
+  BoxDecoration's \`boxShadow\`, \`BorderRadius.only\`, \`Border(bottom: …)\`, \`Transform.translate\`,
+  \`FractionallySizedBox\`, \`BackdropFilter\` blur and an \`IconButton\` suffix (a password's eye). A
+  \`CustomScrollView\` whose first sliver is a \`SliverAppBar(expandedHeight:, pinned:, flexibleSpace:
+  FlexibleSpaceBar(title:, background:))\` collapses as it scrolls, as in Flutter.
+  \`showDialog\` (AlertDialog) and \`showModalBottomSheet\` work, closed with \`Navigator.pop(context)\`; awaited for an
+  answer (\`final ok = await showDialog<bool>(…); if (ok != true) return; …\`, its buttons popping true or false),
+  the rest of the callback runs with what it was closed with.
+- Callbacks: \`setState\`, \`context.go('/path')\`, \`launchUrl\`, a SnackBar message, and the store's actions as
+  \`Shop.<action>(…)\`: any Duet action in actions.md, camelCase (\`Shop.addToCart(product: p, quantity: 1)\`). Every
+  button does what it says: never a SnackBar in place of something the store does (below).
+- \`Navigator.pop(context)\` / \`context.pop()\` close the dialog or sheet they're in, else go back a page.
+- Callbacks can branch: \`if (_count > 0) setState(…)\`, if/else, and guards (\`if (cart.isEmpty) { …; return; }\`) run
+  as written, as long as the condition doesn't read a field the same callback changed before it.
+- \`showDatePicker\`/\`showTimePicker\` (awaited, the pick kept in a field), \`Dismissible(onDismissed:)\`
+  and \`Text.rich\`/\`RichText\` spans (a \`TapGestureRecognizer()..onTap\` link included) work. So do
+  \`FittedBox\`, \`PageView\` (\`onPageChanged: (i) => setState(() => page = i)\`), \`AnimatedSwitcher\` (give its
+  child a \`key: ValueKey(…)\`; Fade, Scale and Slide transitions are kept) and \`RefreshIndicator\` (reassign the \`Future\` field holding the data in onRefresh).
+- \`CustomPaint(size: Size(w, h), painter: MyPainter(…))\` becomes an SVG picture: paint() draws circles, rects,
+  RRects, ovals, lines, arcs and Paths (for loops, ifs, save/translate/rotate allowed; no text, images, shaders or the
+  theme's colours). A number or bool given from state (\`progress: _progress\`) redraws it live; only don't branch or
+  loop on one.
+- Forms: \`Form(key: _formKey)\` with \`TextFormField(controller:, validator: (v) { if (…) return 'msg'; return null; })\`
+  and a button running \`if (!_formKey.currentState!.validate()) return; …\` (or \`if (validate()) { … }\`) work
+  exactly. \`AnimatedContainer\` animates; \`ListView.separated\` keeps its separators.
+- Refused, so don't: futures of your own, \`initState\`, packages beyond Flutter's and go_router.
+- A store, with the store's own data and actions (data.md lists every field; write them camelCase or snake_case):
+  - Pages the actions open by name: \`ProductPage\` at \`/stores/:storeId/products/:productId\`, \`CartPage\` at
+    \`/cart\`, \`CheckoutPage\` at \`/checkout\`, \`TrackingPage\` at \`/orders/:orderId\` (where placing an order goes).
+  - Menu: \`Tenant.menu(store: storeId)\`: \`menu.categories\`, each with its \`products\` (\`name\`, \`imageUrl\`,
+    \`displayPriceCents\`, \`isAvailable\`, \`isFeatured\`). Add with \`Shop.addToCart(product: p, quantity: 1)\` (a product
+    with required options opens them first), or open its page with \`Shop.openProduct(product: p)\`.
+  - A product's options: \`Tenant.product(id: productId)\` for the product, and \`final choices = Client.choices();\` for
+    its options: \`for (final group in choices.groups)\` (\`group.label\`, \`group.single\`, \`group.required\`), \`for
+    (final choice in group.choices)\` (\`choice.label\`, \`choice.priceCents\`, \`choice.selected\`), tapped with
+    \`Shop.toggleOption(group: group.id, choice: choice.id)\`; added with \`Shop.addConfiguredProduct(quantity: _quantity)\`,
+    costing \`(product.displayPriceCents + choices.addonPriceCents) * _quantity\`. Never options in a State list of your own.
+  - Cart: \`final cart = Client.cart();\`: \`cart.lines\` (\`line.name\`, \`line.quantity\`, \`line.lineTotalCents\`,
+    \`line.choices\`), \`cart.count\`, \`cart.totalCents\`; \`Shop.changeCartLine(line: line.id, by: 1)\` (or -1),
+    \`Shop.removeCartLine(line: line.id)\`.
+  - Checkout: \`final checkout = Client.checkout();\`: \`checkout.fulfilment\` ('delivery' or 'pickup'),
+    \`checkout.paymentMethod\`, and what it comes to, \`checkout.quote\` (\`itemsSubtotalCents\`, \`deliveryFeeCents\`,
+    \`tipCents\`, \`totalCents\`). Choices with \`Shop.setCheckout(field: 'payment_method', value: 'card')\` (fulfilment,
+    payment_method, notes, delivery_instructions) and \`Shop.setTip(percent: 10)\`; placed with
+    \`Shop.placeOrder(fulfilment: checkout.fulfilment)\`, which opens TrackingPage.
+  - Tracking: \`Tenant.order(id: orderId)\`: \`order.orderNumber\`, \`order.status\`, \`order.items\`, \`order.totalCents\`.
+  - Signing in: \`Shop.signIn(email: _email, password: _password)\`, \`Shop.signUp(…)\`, \`Shop.signOut()\`;
+    \`Client.session()\` (\`signedIn\`, \`error\`).
+- Store data: \`FutureBuilder(future: Tenant.menu(store: storeId), builder: (context, snapshot) { final menu =
+  snapshot.data!; … })\` with any \`Tenant.<resource>\` (store, menu, stores, product, products, categories, history,
+  order, addresses…); the app's own as \`final cart = Client.cart();\` (cart, store, session, checkout). Fields as in
+  data.md (beside this page), camelCase or snake_case (\`product.imageUrl\`). Route params: \`GoRoute(path: '/stores/:storeId',
+  builder: (context, state) => MenuPage(storeId: state.pathParameters['storeId']!))\`. Pass data to a component as a
+  field (\`final Product product;\`). Duet's functions are there to call: \`formatMoney(cents)\`, \`formatDate(date)\`.
+`;
+}
+
 export function claudeContext(project: StudioProject): string {
   if (project.language === "dart") return dartContext(project);
   const app = Boolean(project.pages?.length);
@@ -435,7 +546,7 @@ steps, then say what you changed in a sentence or two. No preamble, no plan unle
 ## Files
 
 ${files}
-
+${app ? bigBuildsBrief("tool") : ""}
 ## Duet in brief
 
 A file is a header call and then blocks, with no commas between them:
@@ -479,16 +590,62 @@ export function claudeReference(examples: { name: string; source: string }[] = [
     content: `# ${group} widgets\n\n${REFERENCE_KEY}\n\n${referenceLines(items)}`,
   }));
   pages.push({ path: FUNCTIONS_PATH, content: `# Functions\n\n${REFERENCE_KEY}\n\n${referenceLines(functions)}` });
-  pages.push({
-    path: DATA_PATH,
-    content: `# Data types\n\nEach type expressions reach, and its fields (\`store.logo_url\`, \`product.name\`).\n\n${[...dataTypes()].map(([type, fields]) => `- ${type}: ${fields.join(", ")}`).join("\n")}\n`,
-  });
+  pages.push({ path: FLUTTER_PATH, content: flutterConventions() });
+  pages.push({ path: DATA_PATH, content: dataReference() });
   if (examples.length)
     pages.push({
       path: EXAMPLES_PATH,
       content: `# Examples\n\n${examples.map((example) => `## ${example.name}\n\n\`\`\`\n${example.source.trim()}\n\`\`\``).join("\n\n")}\n`,
     });
   return pages;
+}
+
+/**
+ * The data reference: where a page's data comes from (the tenant API's reads
+ * and the app's own, which the store's actions change), then each type's
+ * fields; the app's own with what each field is, since nothing else says.
+ */
+function dataReference(): string {
+  const tenant = (Object.entries(TENANT_RESOURCES) as [TenantResource, (typeof TENANT_RESOURCES)[TenantResource]][])
+    .map(([name, r]) => {
+      const params = r.params.map((p) => `${p.name}${p.required ? "!" : ""}`).join(", ");
+      return `- \`Tenant.${name}(${params})\`: ${declaredResourceType(name).replace(/^Page<(.*)>$/, "Page<$1> (its .data is the list)")}. ${r.label}${r.auth ? " (signed in)" : ""}.`;
+    })
+    .join("\n");
+  const client = Object.entries(CLIENT_RESOURCES)
+    .map(([name, r]) => `- \`Client.${name}()\`: ${r.type}. ${r.label}.`)
+    .join("\n");
+  // The app's own types (not the API's, which Store and OrderReview are).
+  const own = new Set<string>(["CartLine", "CheckoutQuote", "OptionGroupView", ...Object.values(CLIENT_RESOURCES).map((r) => r.type)]);
+  own.delete("Store");
+  own.delete("OrderReview");
+  const types = [...dataTypes()]
+    .map(([type, fields]) => {
+      if (!own.has(type)) return `- ${type}: ${fields.join(", ")}`;
+      const described = Object.entries(bindingFields(type)).map(([name, f]) => `  - \`${name}\` (${f.type})${f.description ? `: ${f.description}` : ""}`);
+      return `- ${type}:\n${described.join("\n")}`;
+    })
+    .join("\n");
+  return `# Data
+
+## Where it comes from
+
+The store's data, loaded from its API (in Flutter, a \`FutureBuilder(future: Tenant.menu(store: storeId), …)\`; \`!\` is required):
+
+${tenant}
+
+The app's own, kept as the customer shops and changed by the store's actions (actions.md: AddToCart, ChangeCartLine,
+RemoveCartLine, ToggleOption, AddConfiguredProduct, SetCheckout, PlaceOrder, SignIn…), read in Flutter as
+\`final cart = Client.cart();\` in build:
+
+${client}
+
+## Types
+
+Each type expressions reach, and its fields (\`store.logo_url\`, \`product.name\`).
+
+${types}
+`;
 }
 
 /**

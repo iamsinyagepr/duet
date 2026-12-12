@@ -6,7 +6,7 @@ import { StudioPanel } from "../../../../components/studio/StudioChrome";
 import { StudioIcon } from "../../../../components/studio/StudioIcon";
 import { Arrow, Button, Card } from "../../../../components/ui";
 import { pageTransitionLabels, pageTransitions, type PageTransition } from "../../../../lib/studio/pageTransitions";
-import { builtInToken, colorVariables, GOOGLE_MAPS_KEY, customTokens, defaultStudioConfig, iconLibraries, iconNames, MAX_CUSTOM_TOKENS, sizeDefaults, usesDarkTheme, validHexColor, validStudioConfig, type IconLibrary, type StudioConfig, type ThemeMode, type TokenGroup } from "../../../../lib/studio/projectConfig";
+import { builtInToken, colorVariables, FONT_FAMILY, GOOGLE_MAPS_KEY, customTokens, defaultStudioConfig, iconLibraries, iconNames, MAX_CUSTOM_TOKENS, opaqueHex, sizeDefaults, usesDarkTheme, validHexColor, validStudioConfig, withSameAlpha, type IconLibrary, type StudioConfig, type ThemeMode, type TokenGroup } from "../../../../lib/studio/projectConfig";
 import { CONFIG_TABS, sizeGroups } from "../../../constants/studio/config-dialog/index";
 import { colorDefaults } from "../../../functions/studio/config-dialog/index";
 import { AddToken } from "./AddToken";
@@ -97,13 +97,18 @@ export function ConfigDialog({
             setError("Give the project a name.");
             return;
           }
+          if (draft.font && !FONT_FAMILY.test(draft.font)) {
+            setTab("colors");
+            setError("A typeface is a Google Fonts family by its name, such as Inter.");
+            return;
+          }
           if (draft.googleMapsKey && !GOOGLE_MAPS_KEY.test(draft.googleMapsKey)) {
             setError("The Google Maps display key isn't one Google gives: check it under Maps.");
             return;
           }
           if (!validStudioConfig(draft)) {
             setError(
-              "Use six-digit HEX colors and sizes within the displayed ranges.",
+              "Use HEX colors (#rrggbb, or #rrggbbaa to see through) and sizes within the displayed ranges.",
             );
             return;
           }
@@ -221,6 +226,30 @@ export function ConfigDialog({
               </label>
             </Card>
             <Card>
+              <CardHead title="Typeface">
+                Everything is set in this Google Fonts family, in the app and
+                on the website. Empty is Plus Jakarta Sans.
+              </CardHead>
+              <label className="studio-config-field max-w-sm">
+                <span>Font</span>
+                <input
+                  aria-label="Font"
+                  value={draft.font ?? ""}
+                  disabled={readOnly}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder="Plus Jakarta Sans"
+                  onChange={(event) => {
+                    const value = event.target.value.replace(/^\s+/, "");
+                    setDraft(({ font: _, ...previous }) => (value.trim() ? { ...previous, font: value } : previous));
+                  }}
+                />
+                {draft.font && !FONT_FAMILY.test(draft.font) && (
+                  <small className="studio-error">A family's name is letters, digits and spaces, such as Playfair Display.</small>
+                )}
+              </label>
+            </Card>
+            <Card>
               <CardHead title="Colors" />
               <div role="group" aria-label="Palette" className="mb-5 gap-1 flex ">
                 {(["light", "dark"] as const).map((item) => (
@@ -243,9 +272,9 @@ export function ConfigDialog({
                       <input
                         type="color"
                         aria-label={`Pick Color.${name}`}
-                        value={validHexColor(value) ? value : defaults[name]}
+                        value={opaqueHex(validHexColor(value) ? value : defaults[name])}
                         disabled={readOnly}
-                        onChange={(event) => setColor(name, event.target.value)}
+                        onChange={(event) => setColor(name, withSameAlpha(event.target.value, value))}
                       />
                       <label className="studio-config-field min-w-0 flex-1">
                         <span className="font-mono">Color.{name}</span>
@@ -254,7 +283,7 @@ export function ConfigDialog({
                           aria-label={`Color.${name}`}
                           className="font-mono"
                           value={value}
-                          maxLength={7}
+                          maxLength={9}
                           placeholder="#abcdef"
                           readOnly={readOnly}
                           onChange={(event) => setColor(name, event.target.value)}
@@ -277,9 +306,9 @@ export function ConfigDialog({
                       <input
                         type="color"
                         aria-label={`Pick Color.${name}`}
-                        value={validHexColor(value) ? value : "#000000"}
+                        value={opaqueHex(validHexColor(value) ? value : "#000000")}
                         disabled={readOnly}
-                        onChange={(event) => setColor(name, event.target.value)}
+                        onChange={(event) => setColor(name, withSameAlpha(event.target.value, value))}
                       />
                       <label className="studio-config-field min-w-0 flex-1">
                         <span className="font-mono">
@@ -290,7 +319,7 @@ export function ConfigDialog({
                           aria-label={`Color.${name}`}
                           className="font-mono"
                           value={value}
-                          maxLength={7}
+                          maxLength={9}
                           placeholder="#abcdef"
                           readOnly={readOnly}
                           onChange={(event) => setColor(name, event.target.value)}

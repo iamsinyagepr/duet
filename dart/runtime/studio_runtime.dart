@@ -2,7 +2,9 @@
 import 'dart:async';
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:math' as math;
+import 'dart:ui' as ui show ImageFilter;
 
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -89,6 +91,8 @@ class StudioStorefrontPlatform implements StudioPlatform {
           showArrows: studioTruthy(arguments['showArrows']),
           snap: arguments['snap'] == null || studioTruthy(arguments['snap']),
         );
+      case 'PageView':
+        return StudioPageView(items: arguments['children'], onPage: arguments['onPage'], showDots: studioTruthy(arguments['showDots']), vertical: arguments['direction'] == Axis.vertical || arguments['direction'] == 'vertical');
       case 'Tabs':
         return StudioTabs(tabs: arguments['tabs'], initial: studioInt(arguments['initial']), style: studioText(arguments['tabStyle']));
       case 'Tab':
@@ -574,7 +578,9 @@ class StudioFormState extends State<StudioForm> {
 
 /// The preview's field rules and messages (formRuntime.ts validateField).
 String? studioValidate(dynamic value, {required String label, String type = 'text', bool required = false,
-    num? min, num? max, int? minLength, int? maxLength}) {
+    num? min, num? max, int? minLength, int? maxLength, String? check}) {
+  // A check of the page's own (error: …): its message, first.
+  if (check != null && check.isNotEmpty) return check;
   final empty = value == null || (value is String && value.trim().isEmpty);
   if (required && (empty || value == false)) return label + ' is required.';
   if (empty) return null;
@@ -685,19 +691,35 @@ class _StudioSelectFieldState extends State<StudioSelectField> implements Studio
   Widget build(BuildContext context) {
     final choices = options(context);
     final values = [for (final option in choices) studioText(option['value'])];
-    value ??= values.contains(studioText(widget.arguments['value']))
-        ? studioText(widget.arguments['value'])
-        : (values.isEmpty ? null : values.first);
+    // Bound to a state, or following a value it's given with an onChanged
+    // (a checkout's payment method): that, or none of them.
+    final follows = widget.arguments.containsKey('__set') ||
+        (!widget.arguments.containsKey('state') && widget.arguments.containsKey('value') && widget.arguments['onChanged'] != null);
+    if (follows) {
+      final current = studioText(widget.arguments.containsKey('__set') ? widget.arguments['__value'] : widget.arguments['value']);
+      value = values.contains(current) ? current : null;
+    } else {
+      value ??= values.contains(studioText(widget.arguments['value']))
+          ? studioText(widget.arguments['value'])
+          : (values.isEmpty ? null : values.first);
+    }
     initial ??= value;
     report();
     final border = widget.arguments['border'];
     final radius = studioNumber(widget.arguments['radius'] ?? 9);
     final label = studioText(widget.arguments['label']);
-    void choose(String? next) => setState(() {
-          value = next;
-          report();
-          if (error != null) validate();
-        });
+    void choose(String? next) {
+      setState(() {
+        value = next;
+        report();
+        if (error != null) validate();
+      });
+      // Its state, then its onChanged, with what was chosen.
+      final set = widget.arguments['__set'];
+      if (set is Function) set(next);
+      final changed = widget.arguments['onChanged'];
+      if (changed is StudioAction) changed({'input': {'value': next, 'name': studioText(widget.arguments['name'] ?? widget.arguments['state'])}});
+    }
     final disabled = studioTruthy(widget.arguments['disabled']);
     final Widget field = widget.radios
         ? RadioGroup<String>(
@@ -958,6 +980,73 @@ class StudioLayers extends StatelessWidget {
 
 /// Carousel: its items side by side at itemWidth, scrolled sideways; it can
 /// settle on an item (snap), page with arrows and show where it is (dots).
+/// PageView: pages as wide as it is, one at a time; onPage with each's number.
+class StudioPageView extends StatefulWidget {
+  const StudioPageView({super.key, this.items, this.onPage, this.showDots = false, this.vertical = false});
+  final dynamic items, onPage;
+  final bool showDots;
+  /// Pages up and down (direction: Axis.vertical).
+  final bool vertical;
+
+  @override
+  State<StudioPageView> createState() => _StudioPageViewState();
+}
+
+class _StudioPageViewState extends State<StudioPageView> {
+  final controller = PageController();
+  int index = 0;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final built = widget.items is Function ? widget.items(context) : null;
+    final items = built is List ? built.whereType<Widget>().toList() : <Widget>[];
+    final pages = PageView(
+      controller: controller,
+      scrollDirection: widget.vertical ? Axis.vertical : Axis.horizontal,
+      onPageChanged: (page) {
+        setState(() => index = page);
+        _studioCall(widget.onPage, {'value': page});
+      },
+      children: items,
+    );
+    if (!widget.showDots || items.length < 2) return pages;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(children: [
+      Expanded(child: pages),
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < items.length; i++)
+            GestureDetector(
+              onTap: () => controller.animateToPage(i, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
+              child: Semantics(
+                button: true,
+                selected: i == index,
+                label: 'Page ${i + 1}',
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == index ? 18 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: i == index ? scheme.primary : scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}
+
 class StudioCarousel extends StatefulWidget {
   const StudioCarousel({super.key, this.items, this.itemWidth = 0, this.gap = 0,
       this.showDots = false, this.showArrows = false, this.snap = true});
@@ -1145,7 +1234,9 @@ class _StudioTabsState extends State<StudioTabs> {
 /// its name; required means it has to be ticked.
 class StudioCheckbox extends StatefulWidget {
   const StudioCheckbox({super.key, this.value, this.controlled = false, this.label = '', this.name = '',
-      this.helper, this.enabled = true, this.required = false, this.onChanged, this.toggle = false});
+      this.helper, this.enabled = true, this.required = false, this.onChanged, this.toggle = false, this.semanticLabel});
+  /// Its name for screen readers when it has no label beside it (ariaLabel).
+  final String? semanticLabel;
   final dynamic value;
   final bool controlled, enabled, required;
   /// A Switch: drawn as a switch, the label first.
@@ -1196,7 +1287,7 @@ class _StudioCheckboxState extends State<StudioCheckbox> implements StudioFormFi
 
   @override
   String? validate() {
-    final label = widget.label.isNotEmpty ? widget.label : widget.name.isNotEmpty ? widget.name : 'This field';
+    final label = widget.label.isNotEmpty ? widget.label : (widget.semanticLabel ?? '').isNotEmpty ? widget.semanticLabel! : widget.name.isNotEmpty ? widget.name : 'This field';
     final message = widget.enabled ? studioValidate(checked, label: label, required: widget.required) : null;
     if (message != error) setState(() => error = message);
     return message;
@@ -1219,7 +1310,12 @@ class _StudioCheckboxState extends State<StudioCheckbox> implements StudioFormFi
   @override
   Widget build(BuildContext context) {
     final text = Text(widget.label, style: studioFont(fontSize: 13, color: studioColor(context, 'text')));
-    final box = widget.toggle
+    // No label: the control alone, as Flutter's own Switch and Checkbox are.
+    final Widget box = widget.label.isEmpty
+        ? (widget.toggle
+            ? Switch(value: checked, onChanged: widget.enabled ? (value) => change(value) : null)
+            : Checkbox(value: checked, onChanged: widget.enabled ? (value) => change(value ?? false) : null))
+        : widget.toggle
         ? Row(children: [
             Expanded(child: text),
             Switch(value: checked, onChanged: widget.enabled ? (value) => change(value) : null),
@@ -1232,8 +1328,8 @@ class _StudioCheckboxState extends State<StudioCheckbox> implements StudioFormFi
       Semantics(
         checked: widget.toggle ? null : checked,
         toggled: widget.toggle ? checked : null,
-        label: widget.label,
-        child: InkWell(onTap: widget.enabled ? () => change(!checked) : null, child: box),
+        label: widget.label.isNotEmpty ? widget.label : widget.semanticLabel,
+        child: widget.label.isEmpty ? box : InkWell(onTap: widget.enabled ? () => change(!checked) : null, child: box),
       ),
       if (widget.helper != null && widget.helper!.isNotEmpty)
         Padding(
@@ -2035,7 +2131,7 @@ String studioRoute(dynamic route) {
 // text: '2026-11-22' (a day, at local midnight) or '2026-11-22T09:30:00Z'.
 const studioLibraryFunctions = {
   'replace', 'split', 'trim', 'startsWith', 'endsWith', 'padStart',
-  'formatNumber', 'percent', 'abs',
+  'formatNumber', 'percent', 'abs', 'sin', 'cos',
   'sum', 'last', 'reverse', 'unique', 'sort', 'map', 'find', 'any', 'all', 'groupBy',
   'now', 'today', 'formatDate', 'addDays', 'daysBetween', 'timeAgo',
 };
@@ -2095,6 +2191,14 @@ DateTime? _studioDate(dynamic value) {
   if (_studioIsDay(given)) {
     final parts = given.split('-').map(int.parse).toList();
     return DateTime(parts[0], parts[1], parts[2]);
+  }
+  // A time of day on its own ("14:30", as PickTime keeps it) is today's.
+  final time = RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$').firstMatch(given);
+  if (time != null) {
+    final hour = int.parse(time.group(1)!), minute = int.parse(time.group(2)!);
+    if (hour > 23 || minute > 59) return null;
+    final today = DateTime.now();
+    return DateTime(today.year, today.month, today.day, hour, minute, int.parse(time.group(3) ?? '0'));
   }
   return DateTime.tryParse(given)?.toLocal();
 }
@@ -2213,6 +2317,8 @@ dynamic studioLibraryFunction(String name, List<dynamic> args) {
     case 'formatNumber': return studioFormatNumber(a, b);
     case 'percent': return studioFormatNumber(_studioNumber(a) * 100, b) + '%';
     case 'abs': return _studioNumber(a).abs();
+    case 'sin': return math.sin(_studioNumber(a));
+    case 'cos': return math.cos(_studioNumber(a));
     case 'sum': return list.fold<num>(0, (total, item) => total + _studioNumber(_studioField(item, b)));
     case 'last': return list.isNotEmpty ? list.last : null;
     case 'map': return list.take(1000).map((item) => _studioField(item, b)).toList();
@@ -2488,14 +2594,120 @@ bool studioTruthy(dynamic value) => value != null && value != false && value != 
 /// the depths the Studio preview draws: [y offset, blur].
 const _studioShadowDepths = {'sm': [1.0, 3.0], 'md': [4.0, 14.0], 'lg': [10.0, 30.0]};
 List<BoxShadow> studioBoxShadow(dynamic value) {
+  // BoxShadow(...) values, one or a list, are drawn as they are.
+  if (value is BoxShadow) return [value];
+  if (value is List) return value.whereType<BoxShadow>().toList();
   final depth = _studioShadowDepths[value];
   if (depth == null) return const [];
   return [BoxShadow(color: const Color(0x24000000), offset: Offset(0, depth[0]), blurRadius: depth[1])];
 }
 List<Shadow> studioTextShadows(dynamic value) {
+  // A text shadow has no spread.
+  if (value is BoxShadow) return [Shadow(color: value.color, offset: value.offset, blurRadius: value.blurRadius)];
+  if (value is List) return value.whereType<BoxShadow>().map((shadow) => Shadow(color: shadow.color, offset: shadow.offset, blurRadius: shadow.blurRadius)).toList();
   final depth = _studioShadowDepths[value];
   if (depth == null) return const [];
   return [Shadow(color: const Color(0x40000000), offset: Offset(0, depth[0] / 2), blurRadius: depth[1] / 2)];
+}
+
+/// ScrollView(onRefresh:): pulled down from the top, the action runs; the
+/// spinner shows while what it asked for loads (a moment, at least).
+class StudioRefresh extends StatelessWidget {
+  const StudioRefresh({super.key, required this.onRefresh, required this.child});
+  final StudioAction onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+        onRefresh: () async {
+          onRefresh(<String, dynamic>{});
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+        },
+        child: child,
+      );
+}
+
+/// Dismissible: swiped away, onDismiss runs (it removes the item), and a
+/// fresh Dismissible takes its place, so the next item there starts whole.
+class StudioDismissible extends StatefulWidget {
+  const StudioDismissible({super.key, required this.onDismiss, this.background, this.endBackground, this.direction = DismissDirection.horizontal, required this.child});
+  final StudioAction onDismiss;
+  /// endBackground: behind it as it's swiped toward the start; background the other way (and both, without one).
+  final Widget? background, endBackground;
+  final DismissDirection direction;
+  final Widget child;
+
+  @override
+  State<StudioDismissible> createState() => _StudioDismissibleState();
+}
+
+class _StudioDismissibleState extends State<StudioDismissible> {
+  int _round = 0;
+
+  @override
+  Widget build(BuildContext context) => Dismissible(
+        key: ValueKey(_round),
+        direction: widget.direction,
+        background: widget.background ?? (widget.endBackground != null ? const SizedBox.shrink() : null),
+        secondaryBackground: widget.endBackground,
+        onDismissed: (_) {
+          widget.onDismiss(<String, dynamic>{});
+          setState(() => _round++);
+        },
+        child: widget.child,
+      );
+}
+
+/// Text(spans:): the Span values of a list, as Flutter's inline spans.
+List<InlineSpan> studioSpans(dynamic value) => value is List ? value.whereType<InlineSpan>().toList() : const [];
+/// A Span's onTap.
+TapGestureRecognizer studioTapSpan(StudioAction onTap) => TapGestureRecognizer()..onTap = () => onTap(<String, dynamic>{});
+
+/// PickDate: the platform's date picker, between [first] and [last] (ISO
+/// dates; a hundred years back and ten on without them), from the day in
+/// [current]. The day chosen as "2026-12-10", or null when dismissed.
+Future<String?> studioPickDate(BuildContext context, dynamic current, dynamic first, dynamic last) async {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final from = DateTime.tryParse(studioText(first)) ?? DateTime(now.year - 100);
+  final to = DateTime.tryParse(studioText(last)) ?? DateTime(now.year + 10, 12, 31);
+  var initial = DateTime.tryParse(studioText(current)) ?? today;
+  if (initial.isBefore(from)) initial = from;
+  if (initial.isAfter(to)) initial = to;
+  final picked = await showDatePicker(context: context, initialDate: initial, firstDate: from, lastDate: to);
+  if (picked == null) return null;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${picked.year.toString().padLeft(4, '0')}-${two(picked.month)}-${two(picked.day)}';
+}
+
+/// PickTime: the platform's time picker, from the time in [current]
+/// ("14:30"). The time chosen as "HH:mm", or null when dismissed.
+Future<String?> studioPickTime(BuildContext context, dynamic current) async {
+  final parts = studioText(current).split(':');
+  final hour = parts.length >= 2 ? int.tryParse(parts[0]) : null;
+  final minute = parts.length >= 2 ? int.tryParse(parts[1]) : null;
+  final picked = await showTimePicker(
+      context: context,
+      initialTime: hour != null && minute != null ? TimeOfDay(hour: hour, minute: minute) : TimeOfDay.now());
+  if (picked == null) return null;
+  return '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+}
+
+/// Box(blur:): what's behind the box blurred (a backdrop blur), kept inside
+/// its corners.
+class StudioBlur extends StatelessWidget {
+  const StudioBlur({super.key, required this.sigma, this.radius, this.circle = false, required this.child});
+  final double sigma;
+  final BorderRadius? radius;
+  final bool circle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final blurred = BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: child);
+    if (circle) return ClipOval(child: blurred);
+    return radius != null ? ClipRRect(borderRadius: radius!, child: blurred) : ClipRect(child: blurred);
+  }
 }
 
 dynamic studioRead(dynamic value, List<dynamic> path) {
@@ -2606,10 +2818,15 @@ class StudioColors extends ThemeExtension<StudioColors> {
 /// colour explicitly (buttons, fields, the page background) match too.
 /// The preview's type: Plus Jakarta Sans, with CSS's line-height 1.5 (extra
 /// leading split evenly above and below, as browsers do).
-TextStyle studioFont({double? fontSize, FontWeight? fontWeight, Color? color}) => GoogleFonts.plusJakartaSans(
-  textStyle: TextStyle(fontSize: fontSize, fontWeight: fontWeight, color: color,
-      height: 1.5, leadingDistribution: TextLeadingDistribution.even),
-);
+TextStyle studioFont({double? fontSize, FontWeight? fontWeight, Color? color}) {
+  final style = TextStyle(fontSize: fontSize, fontWeight: fontWeight, color: color,
+      height: 1.5, leadingDistribution: TextLeadingDistribution.even);
+  return _studioOwnFont ? GoogleFonts.getFont(studioFontFamily, textStyle: style) : GoogleFonts.plusJakartaSans(textStyle: style);
+}
+/// The project's typeface (Config's font), a Google Fonts family; one
+/// google_fonts doesn't have is Plus Jakarta Sans.
+String studioFontFamily = 'Plus Jakarta Sans';
+bool get _studioOwnFont => studioFontFamily != 'Plus Jakarta Sans' && GoogleFonts.asMap().containsKey(studioFontFamily);
 
 /// [fontSize] is FontSize.md, the size of a Text without one; [buttonFontSize]
 /// a button label's (Config's FontSize.md when set, 14px otherwise).
@@ -2631,7 +2848,7 @@ ThemeData studioTheme(Map<String, Color> overrides,
     colorScheme: scheme,
     scaffoldBackgroundColor: c['background'],
     canvasColor: c['background'],
-    textTheme: GoogleFonts.plusJakartaSansTextTheme(base).copyWith(
+    textTheme: (_studioOwnFont ? GoogleFonts.getTextTheme(studioFontFamily, base) : GoogleFonts.plusJakartaSansTextTheme(base)).copyWith(
       bodyLarge: base.bodyLarge?.merge(body),
       bodyMedium: base.bodyMedium?.merge(body),
     ),
@@ -2726,6 +2943,29 @@ void studioNavigate(BuildContext context, dynamic route, [Map<String, dynamic>? 
 /// preview's CSS does — fade, slide in from a side by [distance] pixels, scale
 /// or pop — over [duration] ms after [delay] ms, along [curve]. Shown at once
 /// where the platform asks for less motion.
+/// Switcher(effect:): how the new child comes in, and the old one goes out
+/// (the same, played back): AnimatedSwitcher's transitionBuilder.
+AnimatedSwitcherTransitionBuilder studioSwitchTransition(Object? effect) {
+  Widget slide(Offset from, Widget child, Animation<double> a) =>
+      SlideTransition(position: Tween<Offset>(begin: from, end: Offset.zero).animate(a), child: child);
+  switch (effect) {
+    case 'scale':
+      return (child, a) => ScaleTransition(scale: a, child: child);
+    case 'pop':
+      return (child, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: a, child: child));
+    case 'slideLeft':
+      return (child, a) => slide(const Offset(1, 0), child, a);
+    case 'slideRight':
+      return (child, a) => slide(const Offset(-1, 0), child, a);
+    case 'slideUp':
+      return (child, a) => slide(const Offset(0, 1), child, a);
+    case 'slideDown':
+      return (child, a) => slide(const Offset(0, -1), child, a);
+    default:
+      return AnimatedSwitcher.defaultTransitionBuilder;
+  }
+}
+
 class StudioAnimate extends StatefulWidget {
   const StudioAnimate({
     super.key,
@@ -3129,7 +3369,9 @@ class _StudioDialogState extends State<StudioDialog> {
                     borderRadius: BorderRadius.circular(16),
                     clipBehavior: Clip.antiAlias,
                     child: Semantics(
+                      // A route's scope must keep its children's own nodes (else Flutter asserts with a screen reader on).
                       scopesRoute: true,
+                      explicitChildNodes: true,
                       namesRoute: true,
                       label: title,
                       child: Padding(
@@ -3166,19 +3408,27 @@ class StudioMenuEntry {
 
 /// Menu: a button that opens a short list of actions.
 class StudioMenu extends StatelessWidget {
-  const StudioMenu({super.key, required this.label, required this.items});
+  const StudioMenu({super.key, required this.label, this.icon, required this.items});
   final String label;
+  /// The button as this icon alone, named label for screen readers.
+  final IconData? icon;
   final List<StudioMenuEntry> items;
   @override
   Widget build(BuildContext context) => MenuAnchor(
         menuChildren: [
           for (final item in items) MenuItemButton(onPressed: item.enabled ? item.onTap : null, child: Text(item.label)),
         ],
-        builder: (context, controller, _) => OutlinedButton.icon(
-          onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-          icon: const Icon(Icons.expand_more, size: 18),
-          label: Text(label),
-        ),
+        builder: (context, controller, _) => icon != null
+            ? IconButton(
+                tooltip: label,
+                onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                icon: Icon(icon),
+              )
+            : OutlinedButton.icon(
+                onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                icon: const Icon(Icons.expand_more, size: 18),
+                label: Text(label),
+              ),
       );
 }
 
@@ -3629,8 +3879,20 @@ class StudioTextInput extends StatefulWidget {
     this.rows, this.maxLength, this.semanticLabel,
     this.background, this.color, this.border, this.radius, this.padding,
     this.fontSize, this.labelColor, this.helperColor, this.placeholderColor,
-    this.focusColor, this.required = false, this.min, this.max, this.minLength, this.step});
+    this.focusColor, this.required = false, this.min, this.max, this.minLength, this.step,
+    this.prefixIcon, this.suffixIcon, this.prefixText, this.suffixText, this.onSuffixTap, this.suffixLabel, this.check,
+    this.underline = false});
   final dynamic value;
+  /// A line under the field only (Material's default), unfilled unless background is set.
+  final bool underline;
+  /// A check of the page's own: its message when it isn't empty (Duet's error:).
+  final String? check;
+  /// An icon or words before and after what's typed (InputDecoration's prefixIcon, suffixText…).
+  final IconData? prefixIcon, suffixIcon;
+  final String? prefixText, suffixText;
+  /// The suffix icon as a button (a password's show/hide), named for screen readers.
+  final StudioAction? onSuffixTap;
+  final String? suffixLabel;
   final bool controlled;
   final String? label, hint, helper, semanticLabel;
   final bool enabled, search, clearable, required;
@@ -3668,7 +3930,7 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
     final message = widget.enabled
         ? studioValidate(event(controller.text)['input']['value'], label: label, type: widget.type,
             required: widget.required, min: widget.min, max: widget.max,
-            minLength: widget.minLength, maxLength: widget.maxLength)
+            minLength: widget.minLength, maxLength: widget.maxLength, check: widget.check)
         : null;
     if (message != error) setState(() => error = message);
     return message;
@@ -3687,6 +3949,8 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
       controller.value = TextEditingValue(text: studioText(widget.value),
         selection: TextSelection.collapsed(offset: studioText(widget.value).length));
     }
+    // Its own check (error:) worked out again from what was typed: a message shown follows it.
+    if (error != null && widget.check != oldWidget.check) validate();
   }
   /// Like the preview: a number field reports a number, or null when empty.
   Map<String, dynamic> event(String value) => {'input': {
@@ -3791,8 +4055,9 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
     // border and the surface fill, unless the source sets its own.
     final side = given is Border ? given.top : BorderSide(color: studioColor(context, 'border'));
     final fontSize = widget.fontSize ?? 13;
-    OutlineInputBorder outline(BorderSide s) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(widget.radius ?? 9), borderSide: s);
+    InputBorder outline(BorderSide s) => widget.underline
+        ? UnderlineInputBorder(borderSide: s)
+        : OutlineInputBorder(borderRadius: BorderRadius.circular(widget.radius ?? 9), borderSide: s);
     final clear = (widget.clearable || widget.search) && controller.text.isNotEmpty && widget.enabled
         ? IconButton(
             tooltip: 'Clear',
@@ -3818,15 +4083,21 @@ class _StudioTextInputState extends State<StudioTextInput> implements StudioForm
       decoration: InputDecoration(
         hintText: widget.hint,
         hintStyle: studioFont(fontSize: fontSize, color: widget.placeholderColor ?? studioColor(context, 'textMuted')),
-        filled: true,
+        filled: !widget.underline || widget.background != null,
         fillColor: widget.background ?? studioColor(context, 'surface'),
         contentPadding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         isDense: true,
         counterText: '',
         errorText: error,
         errorStyle: studioFont(fontSize: 11, color: studioColor(context, 'danger')),
-        prefixIcon: widget.search ? const Icon(Icons.search) : null,
-        suffixIcon: clear ?? (picking ? Icon(widget.type == 'date' ? Icons.calendar_today : Icons.schedule, size: 18) : null),
+        prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon, size: 20) : (widget.search ? const Icon(Icons.search) : null),
+        suffixIcon: clear ?? (picking ? Icon(widget.type == 'date' ? Icons.calendar_today : Icons.schedule, size: 18) : (widget.suffixIcon == null ? null : widget.onSuffixTap != null
+          ? IconButton(tooltip: widget.suffixLabel, icon: Icon(widget.suffixIcon, size: 20), onPressed: widget.enabled ? () => widget.onSuffixTap!(<String, dynamic>{}) : null)
+          : Icon(widget.suffixIcon, size: 20))),
+        prefixText: widget.prefixText,
+        suffixText: widget.suffixText,
+        prefixStyle: studioFont(fontSize: fontSize, color: studioColor(context, 'textMuted')),
+        suffixStyle: studioFont(fontSize: fontSize, color: studioColor(context, 'textMuted')),
         border: outline(side),
         enabledBorder: outline(side),
         disabledBorder: outline(side),

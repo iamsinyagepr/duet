@@ -10,10 +10,13 @@
  * watch on the folder brings into the editor like any of Claude's saves.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import type { WorkspaceFile } from "../lib/studio/claudeWorkspace";
+import { checkWorkspace, formatProblems, type WorkspaceFile } from "../lib/studio/claudeWorkspace";
+import { formatImportNotes, importFlutter } from "../lib/studio/flutterImport";
+import { withTheme } from "../lib/studio/flutterTheme";
+import type { StudioConfig } from "../lib/studio/projectConfig";
 import { example, lookup, search } from "../lib/studio/studioLookup";
 import { applyTool, checkTool, idAt, isSourcePath, outline, rangeOfId, type ToolEdit, type ToolResult } from "../lib/studio/studioTools";
 import { bridgeCall, handleMessage, type ToolAnswer, type ToolSpec } from "./consoleMcp";
@@ -89,6 +92,12 @@ export const STUDIO_TOOLS: ToolSpec[] = [
     inputSchema: { type: "object", properties: { file: { ...file, description: "Only this source." }, node, widget } },
   },
   {
+    name: "import_flutter",
+    description:
+      "Turns the Flutter app in flutter/ (flutter/lib/*.dart: GoRoute pages, widgets, State classes) into this project's pages and components, checked by Studio first. All or nothing: when anything can't be converted it writes nothing and lists each problem by file and line, to fix in flutter/ and call again. On success flutter/ is removed. mode add (default) adds its pages to the app's; replace makes them the app's only pages.",
+    inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["add", "replace"] } } },
+  },
+  {
     name: "selection",
     description: "What the person has selected in Studio right now: the file, line, widget (with its outline id) and editor. Studio must be open.",
     inputSchema: { type: "object", properties: {} },
@@ -104,6 +113,92 @@ export const STUDIO_TOOLS: ToolSpec[] = [
     inputSchema: { type: "object", properties: { file }, required: ["file"] },
   },
 ];
+
+/** Where a session writes the Flutter app import_flutter converts. */
+export const FLUTTER_FOLDER = "flutter";
+
+export interface ImportOutcome {
+  ok: boolean;
+  text: string;
+  /** Files to write and paths to delete, on success. */
+  write: WorkspaceFile[];
+  remove: string[];
+}
+
+/**
+ * import_flutter on the folder's files: the Flutter app in flutter/ as the
+ * project's pages and components, merged with what's there (add) or in place
+ * of its pages (replace), then Studio's checker over the result. Nothing is
+ * written unless both the import and the checker are clean.
+ */
+export function importFlutterTool(files: WorkspaceFile[], mode: "add" | "replace" = "add"): ImportOutcome {
+  const none = { write: [], remove: [] };
+  const prefix = FLUTTER_FOLDER + "/";
+  const dart = files.filter((file) => file.path.startsWith(prefix) && file.path.endsWith(".dart")).map((file) => ({ path: file.path.slice(prefix.length), content: file.content }));
+  if (!dart.length) return { ok: false, text: `There's no Dart in ${prefix}: write the app as ${prefix}lib/main.dart, its pages and its widgets, then call import_flutter.`, ...none };
+  const manifestFile = files.find((file) => file.path === "pages.json");
+  if (!manifestFile) return { ok: false, text: "This project is one component (main.duet), not an app with pages: import_flutter makes an app's pages.", ...none };
+
+  const configFile = files.find((file) => file.path === "config.json");
+  let config: StudioConfig | undefined;
+  try {
+    config = configFile ? JSON.parse(configFile.content) : undefined;
+  } catch {
+    return { ok: false, text: "config.json isn't valid JSON: fix it first.", ...none };
+  }
+  const result = importFlutter(dart, { config });
+  const notes = result.notes.map((note) => ({ ...note, path: prefix + note.path }));
+  if (!result.ok)
+    return { ok: false, text: `Nothing was written. Fix these in ${prefix} and call import_flutter again:\n${formatImportNotes(notes)}`, ...none };
+
+  type Entry = { id: string; name: string; path: string; entry?: boolean };
+  let current: Entry[] = [];
+  try {
+    current = JSON.parse(manifestFile.content);
+  } catch {
+    return { ok: false, text: "pages.json isn't valid JSON: fix it first.", ...none };
+  }
+  const imported: Entry[] = JSON.parse(result.files.find((file) => file.path === "pages.json")?.content ?? "[]");
+  let manifest: Entry[];
+  if (mode === "replace") manifest = imported;
+  else {
+    // Added pages keep the app's entry; one at a path the app has takes its place.
+    const kept = current.filter((page) => !imported.some((next) => next.id === page.id || next.path === page.path));
+    const replaced = current.filter((page) => !kept.includes(page));
+    const entryId = current.find((page) => page.entry)?.id;
+    manifest = [...kept, ...imported.map((page) => ({ ...page, entry: undefined }))].map(({ entry: _entry, ...page }) => page);
+    const entry = manifest.find((page) => page.id === entryId) ?? manifest.find((page) => replaced.some((old) => old.entry && old.path === page.path)) ?? manifest.find((page) => imported.some((next) => next.entry && next.id === page.id));
+    if (entry) (entry as Entry).entry = true;
+  }
+  const write: WorkspaceFile[] = [{ path: "pages.json", content: JSON.stringify(manifest, null, 2) + "\n" }, ...result.files.filter((file) => file.path !== "pages.json")];
+  // The app's own colours and sizes, as the project's tokens.
+  if (result.theme) write.push({ path: "config.json", content: JSON.stringify(withTheme(config, result.theme), null, 2) + "\n" });
+  const remove = files
+    .filter((file) => {
+      const page = /^pages\/([^/]+)\.duet$/.exec(file.path);
+      return (page && !manifest.some((entry) => entry.id === page[1])) || file.path.startsWith(prefix);
+    })
+    .map((file) => file.path);
+
+  const merged = new Map(files.filter((file) => !remove.includes(file.path)).map((file) => [file.path, file.content]));
+  for (const file of write) merged.set(file.path, file.content);
+  const problems = checkWorkspace([...merged].map(([path, content]) => ({ path, content })));
+  if (problems.length)
+    return {
+      ok: false,
+      text: `Nothing was written: the converted project has problems Studio's checker found. This is the importer's mistake as much as yours; change the Flutter around it, or write these parts in Duet after importing the rest:\n${formatProblems(problems)}`,
+      ...none,
+    };
+  const pages = result.files.filter((file) => file.path.startsWith("pages/")).map((file) => file.path);
+  const components = result.files.filter((file) => file.path.startsWith("components/")).map((file) => file.path);
+  const approximated = notes.length ? `\nApproximated (say so if one matters, and adjust it in Duet):\n${formatImportNotes(notes)}` : "";
+  return {
+    ok: true,
+    text: `Imported ${pages.length} page${pages.length === 1 ? "" : "s"} (${pages.join(", ")})${components.length ? ` and ${components.length} component${components.length === 1 ? "" : "s"} (${components.join(", ")})` : ""}${result.theme ? ", and the app's colours and sizes into config.json" : ""}; ${prefix} is removed. From here, change them in Duet with the tools.${approximated}`,
+    write,
+    remove,
+  };
+}
 
 /** The tools that need Studio itself (the editor), over its bridge: the rest work on the folder. */
 export const LIVE_TOOLS = new Set(["selection", "select", "open"]);
@@ -239,6 +334,18 @@ export function runStudioMcp(folder: string, read: (folder: string) => Workspace
   const call = async (name: string, input: unknown): Promise<ToolAnswer> => {
     if (dart) return name === "analyze" ? analyzeDart(folder) : { ok: false, content: `No tool called ${name}.` };
     const files = read(folder);
+    if (name === "import_flutter") {
+      const mode = (input as { mode?: unknown } | undefined)?.mode === "replace" ? "replace" : "add";
+      const outcome = importFlutterTool(files, mode);
+      if (outcome.ok) {
+        for (const file of outcome.write) {
+          mkdirSync(dirname(join(folder, file.path)), { recursive: true });
+          writeFileSync(join(folder, file.path), file.content);
+        }
+        for (const path of outcome.remove) if (path.startsWith(FLUTTER_FOLDER + "/") || isSourcePath(path)) unlinkSync(join(folder, path));
+      }
+      return { ok: outcome.ok, content: outcome.text };
+    }
     if (LIVE_TOOLS.has(name)) return runLiveTool(files, name, (input ?? {}) as Record<string, unknown>, bridge, env.UPSKALE_PROJECT ?? "");
     const result = runStudioTool(files, name, (input ?? {}) as Record<string, unknown>);
     if (result.ok && result.files) {

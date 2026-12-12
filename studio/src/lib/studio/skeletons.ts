@@ -125,7 +125,7 @@ const LAYOUT = new Set([
 const BUTTONS = new Set(["Button", "SubmitButton", "ResetButton", "TriggerButton"]);
 const FIELDS = new Set(["TextField", "SearchField", "SelectField", "Checkbox"]);
 /** Expressions an outline may keep: they don't read the missing item. */
-const CONSTANT_CALLS = new Set(["Insets", "Border", "Gradient", "Responsive"]);
+const CONSTANT_CALLS = new Set(["Insets", "Border", "BoxShadow", "Corners", "Gradient", "Responsive"]);
 
 interface Context {
   /** A project component's analysis, to outline what it draws. */

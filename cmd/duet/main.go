@@ -7,6 +7,7 @@
 //	duet build [--target web|flutter] [--out dir]
 //	duet dev [--port 5173]
 //	duet migrate [dir | project.upskale.json]
+//	duet import flutter [dir] [--replace]
 //	duet lsp
 //	duet code [file] [--here]
 //	duet studio [dir] [--yes] [--web]
@@ -34,6 +35,7 @@ Usage:
   duet build [--target web|flutter] [--out dir] compile the project
   duet dev [--port 5173]                        build the website and serve it, rebuilding as you edit
   duet migrate [dir | file.upskale.json]        .flx, .cdsl and flux.json → Duet's names, or a Studio project into a folder
+  duet import flutter [dir] [--replace]         the Flutter app in flutter/ as the project's pages and components
   duet lsp                                      the language server, over stdio (for editors)
   duet code [file] [--here]                     open the project in the Upskale terminal: agents and an editor
   duet studio [dir] [--yes] [--web]             open the project in Duet Studio (installs it if asked)
@@ -65,6 +67,8 @@ func main() {
 		err = runDev(args)
 	case "migrate":
 		err = runMigrate(args)
+	case "import":
+		err = runImport(args)
 	case "lsp":
 		err = runLSP(args)
 	case "code":

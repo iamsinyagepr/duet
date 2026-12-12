@@ -67,7 +67,7 @@ test("a single-component project is main.duet", () => {
   assert.equal(back.project.source, source + "\n");
 });
 
-test("a new page needs its pages.json entry, and then arrives", () => {
+test("a new page arrives listed in pages.json, or by its own Page(name:, route:); one without a route, or at a page's path, doesn't", () => {
   const p = project(app);
   const files = ws.workspaceFiles(p);
   const page = { path: "pages/about.duet", content: `Page(name: "About", route: Route(path: "/about"))
@@ -76,9 +76,19 @@ Build(
   Text(child: "About us")
 )
 ` };
-  const missing = ws.applyWorkspaceFiles(p, [...files, page]);
-  assert.equal(missing.ok, false);
-  assert.match(missing.problem, /isn't listed in pages.json/);
+  // Unlisted: its own name and route say what it is.
+  const unlisted = ws.applyWorkspaceFiles(p, [...files, page]);
+  assert.equal(unlisted.ok, true, unlisted.problem);
+  assert.ok(unlisted.project.pages.some((each) => each.id === "about" && each.name === "About" && each.path === "/about"));
+
+  const nowhere = ws.applyWorkspaceFiles(p, [...files, { path: "pages/about.duet", content: `Page(name: "About")\n\nBuild(\n  Text(child: "About us")\n)\n` }]);
+  assert.equal(nowhere.ok, false);
+  assert.match(nowhere.problem, /doesn't say its route/);
+
+  const taken = p.pages[0];
+  const twin = ws.applyWorkspaceFiles(p, [...files, { path: "pages/twin.duet", content: `Page(name: "Twin", route: Route(path: "${taken.path}"))\n\nBuild(\n  Text(child: "Hi")\n)\n` }]);
+  assert.equal(twin.ok, false);
+  assert.match(twin.problem, new RegExp(`pages/twin\\.duet and pages/${taken.id}\\.duet are both at`));
 
   const manifest = JSON.parse(files.find((file) => file.path === "pages.json").content);
   manifest.push({ id: "about", name: "About", path: "/about" });
@@ -436,7 +446,7 @@ test("the outline numbers each widget, and the tools change one by its id, check
 
 test("the MCP server lists Studio's tools", () => {
   const names = tools.STUDIO_TOOLS.map((tool) => tool.name);
-  assert.deepEqual(names.join(","), "outline,insert,replace,remove,move,set,wrap,lookup,search,example,check,selection,select,open");
+  assert.deepEqual(names.join(","), "outline,insert,replace,remove,move,set,wrap,lookup,search,example,check,import_flutter,selection,select,open");
   // CLAUDE.md tells Claude to use them.
   const context = ws.claudeContext(project(app));
   for (const name of names) assert.ok(context.includes("`" + name + "`"), name);

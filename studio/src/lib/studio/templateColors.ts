@@ -44,7 +44,7 @@ export const COLOR_ROLES: Record<string, { label: string; note: string }> = {
 /** Roles a dark-themed design takes in dark too: its accents, not its surfaces. */
 const ACCENTS = ["primary", "primaryInk", "success", "danger", "warning"];
 
-export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
 export interface TemplateColor {
   /** The palette role (or the design's own token). */

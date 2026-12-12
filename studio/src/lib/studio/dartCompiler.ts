@@ -586,6 +586,13 @@ class DartEmitter {
       else code = this.expr(value, scope);
       return `${q(key)}: ${code}`;
     });
+    // A SelectField or RadioGroup bound to a state: its value, and how to set it.
+    const state = (node.name === "SelectField" || node.name === "RadioGroup") && literalValue(node.args.state);
+    if (state)
+      args.push(
+        `'__value': localState[${q(String(state))}]`,
+        `'__set': (dynamic value) { setState(() { localState[${q(String(state))}] = value; }); }`,
+      );
     return `StudioPlatformWidget(name: ${q(node.name)}, bindings: ${field("bindings")}, arguments: {${args.join(", ")}})`;
   }
   private fail(node: Expr, message: string): never {
@@ -697,8 +704,49 @@ class DartEmitter {
           return `LinearGradient(colors: [${colors}], begin: ${node.args.begin ? e(node.args.begin) : "Alignment.topCenter"}, end: ${node.args.end ? e(node.args.end) : "Alignment.bottomCenter"})`;
         }
         if (node.name === "Border") {
-          this.args(node, "width color");
-          return `Border.all(width: studioNumber(${e(node.args.width)}), color: studioPaint(${node.args.color ? e(node.args.color) : "studioColor(context, 'border')"}))`;
+          this.args(node, "width color top right bottom left");
+          const look = `width: studioNumber(${e(node.args.width)}), color: studioPaint(${node.args.color ? e(node.args.color) : "studioColor(context, 'border')"})`;
+          const side = `BorderSide(${look})`;
+          // Only the sides named true, when any is named; else all four.
+          const sides = (["top", "right", "bottom", "left"] as const).filter((name) => node.args[name]);
+          if (!sides.length) return `Border.all(${look})`;
+          return `Border(${sides.map((name) => `${name}: studioTruthy(${e(node.args[name])}) ? ${side} : BorderSide.none`).join(", ")})`;
+        }
+        if (node.name === "Span") {
+          // A run of Text(spans:): its own style, tappable with onTap.
+          this.args(node, "text size weight color fontStyle decoration background fontFamily letterSpacing onTap");
+          const x = node.args;
+          const style = [
+            x.size && `fontSize: studioNumber(${e(x.size)})`,
+            x.weight && `fontWeight: ${e(x.weight)}`,
+            x.color && `color: studioPaint(${e(x.color)})`,
+            x.fontStyle && `fontStyle: ${e(x.fontStyle)}`,
+            x.decoration && `decoration: ${e(x.decoration)}`,
+            x.background && `backgroundColor: studioPaint(${e(x.background)})`,
+            x.fontFamily && `fontFamily: studioText(${e(x.fontFamily)})`,
+            x.letterSpacing && `letterSpacing: studioNumber(${e(x.letterSpacing)})`,
+          ].filter(Boolean);
+          return `TextSpan(text: studioText(${e(x.text)})${style.length ? `, style: TextStyle(${style.join(", ")})` : ""}${x.onTap ? `, recognizer: studioTapSpan(${this.callback(x.onTap, scope)})` : ""})`;
+        }
+        if (node.name === "BoxShadow") {
+          this.args(node, "color blur x y spread");
+          const num = (name: string) => (node.args[name] ? `studioNumber(${e(node.args[name])})` : "0.0");
+          return `BoxShadow(color: ${node.args.color ? `studioPaint(${e(node.args.color)})` : "const Color(0x33000000)"}, offset: Offset(${num("x")}, ${num("y")}), blurRadius: ${num("blur")}, spreadRadius: ${num("spread")})`;
+        }
+        if (node.name === "Corners") {
+          this.args(node, "topLeft topRight bottomRight bottomLeft top bottom left right");
+          const corner = (name: string, side: string, other: string) => {
+            const value = node.args[name] ?? node.args[side] ?? node.args[other];
+            return value ? `${name}: Radius.circular(studioNumber(${e(value)}))` : "";
+          };
+          return `BorderRadius.only(${[
+            corner("topLeft", "top", "left"),
+            corner("topRight", "top", "right"),
+            corner("bottomRight", "bottom", "right"),
+            corner("bottomLeft", "bottom", "left"),
+          ]
+            .filter(Boolean)
+            .join(", ")})`;
         }
         if (["isMobile", "isTablet", "isDesktop"].includes(node.name)) {
           this.args(node, "");
@@ -762,13 +810,19 @@ class DartEmitter {
     const enums: Record<string, string> = {
       "Axis.horizontal": "Axis.horizontal",
       "Axis.vertical": "Axis.vertical",
+      "FontWeight.thin": "FontWeight.w100",
+      "FontWeight.extralight": "FontWeight.w200",
+      "FontWeight.light": "FontWeight.w300",
       "FontWeight.regular": "FontWeight.w400",
       "FontWeight.medium": "FontWeight.w500",
       "FontWeight.semibold": "FontWeight.w600",
       "FontWeight.bold": "FontWeight.w700",
+      "FontWeight.extrabold": "FontWeight.w800",
+      "FontWeight.black": "FontWeight.w900",
       "Fit.cover": "BoxFit.cover",
       "Fit.contain": "BoxFit.contain",
       "Fit.fill": "BoxFit.fill",
+      "Fit.scaleDown": "BoxFit.scaleDown",
     };
     const families: Record<string, string> = {
       MainAxisAlignment: "MainAxisAlignment",
@@ -786,6 +840,7 @@ class DartEmitter {
       TextOverflow: "TextOverflow",
       TextDirection: "TextDirection",
       BoxShape: "BoxShape",
+      SwipeDirection: "DismissDirection",
       Curve: "Curves",
     };
     // A shadow is its token's name; studioBoxShadow/studioTextShadows draw it.
@@ -966,6 +1021,20 @@ class DartEmitter {
         // By its number in its file (requestNumber): the same as it's edited around.
         return `studioRequest(context, ${q(`${this.definition.documentId}:${requestNumber(this.definition.analysis.root, node)}`)}, <String, dynamic>{${entries(node.args.params)}}, ${body}, ${success}, ${failure}, event);`;
       }
+      case "PickDate":
+      case "PickTime": {
+        // The day or time chosen, kept in the state; dismissed, nothing.
+        this.args(node, node.name === "PickDate" ? "state first last" : "state");
+        const name = q(String(literalValue(node.args.state)));
+        const open =
+          node.name === "PickDate"
+            ? `studioPickDate(context, localState[${name}], ${node.args.first ? e(node.args.first) : "null"}, ${node.args.last ? e(node.args.last) : "null"})`
+            : `studioPickTime(context, localState[${name}])`;
+        return `${open}.then((picked) { if (picked != null && mounted) setState(() { localState[${name}] = picked; }); });`;
+      }
+      case "GoBack":
+        this.args(node, "");
+        return "Navigator.of(context).maybePop();";
       case "Navigate":
         this.args(node, "to search");
         // studioNavigate resolves the route and, like the preview, lets the
@@ -1012,6 +1081,34 @@ class DartEmitter {
    * without looking at their type (a grid, a wrap, a vertical column): there
    * a storefront list's items are built as they scroll near (StudioLazyItem).
    */
+  /** ScrollView(header: CollapsingBar(...)): a CustomScrollView, the bar a SliverAppBar over the child. */
+  private collapsing(bar: Expr, a: Record<string, Expr | undefined>, scope: Scope): string {
+    if (bar.type !== "call" || bar.name !== "CollapsingBar") return this.fail(bar, "A ScrollView's header is a CollapsingBar(...).");
+    if (a.direction) return this.fail(bar, "A ScrollView with a header scrolls up and down.");
+    this.args(bar, "height collapsedHeight pinned floating color title background leading barTitle actions");
+    const b = bar.args;
+    const v = (x: Expr | undefined) => this.expr(x, scope);
+    const toolbar = b.collapsedHeight ? `studioNumber(${v(b.collapsedHeight)}).toDouble()` : "kToolbarHeight";
+    const appBar = `SliverAppBar(${[
+      `pinned: ${b.pinned ? `studioTruthy(${v(b.pinned)})` : "true"}`,
+      b.floating && `floating: studioTruthy(${v(b.floating)})`,
+      "automaticallyImplyLeading: false",
+      `toolbarHeight: ${toolbar}`,
+      `expandedHeight: studioNumber(${v(b.height)}).toDouble()`,
+      b.color && `backgroundColor: studioPaint(${v(b.color)})`,
+      b.leading && `leading: ${this.widget(b.leading, scope)}`,
+      b.barTitle && `title: ${this.widget(b.barTitle, scope)}`,
+      b.actions && `actions: ${this.children(b.actions, scope)}`,
+      (b.title || b.background) &&
+        `flexibleSpace: FlexibleSpaceBar(${[b.title && `title: ${this.widget(b.title, scope)}`, b.background && `background: ${this.widget(b.background, scope)}`].filter(Boolean).join(", ")})`,
+    ]
+      .filter(Boolean)
+      .join(", ")})`;
+    const body = `SliverToBoxAdapter(child: ${this.widget(a.child, scope)})`;
+    const content = a.padding ? `SliverPadding(padding: studioInsets(${v(a.padding)}), sliver: ${body})` : body;
+    return `CustomScrollView(${a.onRefresh ? "physics: const AlwaysScrollableScrollPhysics(), " : ""}slivers: [${appBar}, ${content}])`;
+  }
+
   private children(node: Expr | undefined, scope: Scope, lazy = false): string {
     if (node?.type !== "list")
       return this.fail(
@@ -1193,7 +1290,7 @@ class DartEmitter {
       case "Text": {
         this.args(
           node,
-          "child size weight color maxLines align strike role level fontStyle letterSpacing wordSpacing lineHeight background decoration decorationColor decorationStyle decorationThickness fontFamily shadow overflow softWrap textDirection semanticsLabel",
+          "child spans size weight color maxLines align strike role level fontStyle letterSpacing wordSpacing lineHeight background decoration decorationColor decorationStyle decorationThickness fontFamily shadow overflow softWrap textDirection semanticsLabel",
         );
         if (a.role && a.role.type !== "ref")
           this.fail(a.role, "Text role must be a literal TextRole token.");
@@ -1240,8 +1337,9 @@ class DartEmitter {
           a.fontFamily && `fontFamily: studioText(${e("fontFamily")})`,
           a.shadow && `shadows: studioTextShadows(${e("shadow")})`,
         ].filter(Boolean);
-        let code = `Text(${[
-          text,
+        // spans: runs of their own inline, after any child text.
+        let code = `${a.spans ? "Text.rich" : "Text"}(${[
+          a.spans ? `TextSpan(${a.child ? `text: ${text}, ` : ""}children: studioSpans(${e("spans")}))` : text,
           a.maxLines && `maxLines: studioInt(${e("maxLines")})`,
           align && `textAlign: TextAlign.${align}`,
           style.length && `style: TextStyle(${style.join(", ")})`,
@@ -1320,13 +1418,14 @@ class DartEmitter {
         return pad(`Wrap(${fields("direction alignment runAlignment crossAxisAlignment")}${["direction", "alignment", "runAlignment", "crossAxisAlignment"].some((key) => a[key]) ? "," : ""}
           ${a.spacing ? `spacing: ${number("spacing")},` : ""}${a.runSpacing ? `runSpacing: ${number("runSpacing")},` : ""} children: ${this.children(a.children, scope, true)})`);
       case "Grid": {
-        this.args(node, "children cols minItemWidth gap padding");
+        this.args(node, "children cols minItemWidth maxItemWidth gap rowGap padding");
         const gap = a.gap ? number("gap") : "0.0";
+        const rowGap = a.rowGap ? number("rowGap") : "gap";
         return pad(`LayoutBuilder(builder: (context, constraints) {
           final width = constraints.hasBoundedWidth ? constraints.maxWidth : MediaQuery.sizeOf(context).width;
           final gap = ${gap};
-          final columns = ${a.cols ? `studioInt(${e("cols")}).clamp(1, 100)` : `((width + gap) / (${number("minItemWidth")} + gap)).floor().clamp(1, 100)`};
-          return Wrap(spacing: gap, runSpacing: gap, children: [for (final child in ${this.children(a.children, scope, true)})
+          final columns = ${a.cols ? `studioInt(${e("cols")}).clamp(1, 100)` : a.maxItemWidth ? `(width / (${number("maxItemWidth")} + gap)).ceil().clamp(1, 100)` : `((width + gap) / (${number("minItemWidth")} + gap)).floor().clamp(1, 100)`};
+          return Wrap(spacing: gap, runSpacing: ${rowGap}, children: [for (final child in ${this.children(a.children, scope, true)})
             SizedBox(width: (width - gap * (columns - 1)).clamp(0, double.infinity) / columns, child: child)]);
         })`);
       }
@@ -1417,20 +1516,20 @@ class DartEmitter {
           `child: ${child()}`,
         ].filter(Boolean).join(", ")})`;
       case "Menu": {
-        this.args(node, "label items");
+        this.args(node, "label items icon");
         if (a.items?.type !== "list") return this.fail(node, "A Menu's items are a list of MenuItem(label:, onTap:).");
         const entries = a.items.items.map((item) => {
           if (item.type !== "call" || item.name !== "MenuItem") return this.fail(item, "A Menu's items are MenuItem(label:, onTap:).");
           this.args(item, "label onTap disabled");
           return `StudioMenuEntry(label: studioText(${this.expr(item.args.label, scope)}), onTap: ${this.handler(item.args.onTap, scope)}${item.args.disabled ? `, enabled: !studioTruthy(${this.expr(item.args.disabled, scope)})` : ""})`;
         });
-        return `StudioMenu(label: studioText(${e("label")}), items: [${entries.join(", ")}])`;
+        return `StudioMenu(label: studioText(${e("label")}), ${a.icon ? `icon: ${e("icon")}, ` : ""}items: [${entries.join(", ")}])`;
       }
       case "MenuItem":
         return this.fail(node, "A MenuItem goes in a Menu's items.");
       case "Accordion":
-        this.args(node, "title child open");
-        return `ExpansionTile(title: Text(studioText(${e("title")})), initiallyExpanded: ${a.open ? `studioTruthy(${e("open")})` : "false"}, shape: const Border(), collapsedShape: const Border(), tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 12), expandedCrossAxisAlignment: CrossAxisAlignment.start, children: [${child()}])`;
+        this.args(node, "title child open subtitle icon");
+        return `ExpansionTile(title: Text(studioText(${e("title")})), ${a.subtitle ? `subtitle: Text(studioText(${e("subtitle")})), ` : ""}${a.icon ? `leading: Icon(${e("icon")}), ` : ""}initiallyExpanded: ${a.open ? `studioTruthy(${e("open")})` : "false"}, shape: const Border(), collapsedShape: const Border(), tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 12), expandedCrossAxisAlignment: CrossAxisAlignment.start, children: [${child()}])`;
       case "Table":
         this.args(node, "headers rows striped");
         return `StudioTable(${[a.headers && `headers: ${e("headers")}`, `rows: ${e("rows")}`, a.striped && `striped: studioTruthy(${e("striped")})`].filter(Boolean).join(", ")})`;
@@ -1458,13 +1557,22 @@ class DartEmitter {
       case "Every":
         this.args(node, "seconds onTick");
         return `StudioEvery(seconds: studioNumber(${e("seconds")}), onTick: ${this.callback(a.onTick, scope)})`;
+      case "Switcher":
+        this.args(node, "child value duration effect");
+        return `AnimatedSwitcher(duration: Duration(milliseconds: ${a.duration ? `studioInt(${e("duration")})` : "300"}), ${a.effect ? `transitionBuilder: studioSwitchTransition(${e("effect")}), ` : ""}child: KeyedSubtree(key: ValueKey<String>(studioText(${e("value")})), child: ${child()}))`;
+      case "FittedBox":
+        this.args(node, "child fit alignment");
+        return `FittedBox(${a.fit ? `fit: ${e("fit")}, ` : ""}${a.alignment ? `alignment: ${e("alignment")}, ` : ""}child: ${child()})`;
+      case "Dismissible":
+        this.args(node, "child onDismiss background endBackground direction");
+        return `StudioDismissible(onDismiss: ${this.callback(a.onDismiss, scope)}${a.background ? `, background: ${this.widget(a.background, scope)}` : ""}${a.endBackground ? `, endBackground: ${this.widget(a.endBackground, scope)}` : ""}${a.direction ? `, direction: ${e("direction")}` : ""}, child: ${child()})`;
       case "Shortcut":
         this.args(node, "key onPress child");
         return `StudioShortcut(keys: studioText(${e("key")}), onPress: ${this.callback(a.onPress, scope)}${a.child ? `, child: ${child()}` : ""})`;
       case "Box": {
         this.args(
           node,
-          "child padding margin alignment background gradient radius border shadow shape width height minWidth minHeight maxWidth maxHeight aspectRatio rotate scale opacity clip onTap onLongPress onHover onAppear transition ariaLabel id",
+          "child padding margin alignment background gradient radius border shadow shape width height minWidth minHeight maxWidth maxHeight widthFactor heightFactor aspectRatio rotate scale translateX translateY blur opacity clip ignoreTaps quarterTurns onTap onLongPress onHover onAppear transition ariaLabel id",
         );
         let code = child();
         // Its id marks it for ScrollTo. Inside the box, so the box keeps the
@@ -1473,15 +1581,18 @@ class DartEmitter {
         if (a.aspectRatio)
           code = `StudioAspectRatio(aspectRatio: ${number("aspectRatio")}, child: ${code})`;
         // A circle has no corner radius (Flutter asserts on both).
+        // Corners(...) is a BorderRadius already; a Radius is all four.
+        const corners = a.radius?.type === "call" && a.radius.name === "Corners" ? e("radius") : `BorderRadius.circular(${number("radius")})`;
         const radius =
           a.radius &&
           (a.shape
-            ? `borderRadius: ${e("shape")} == BoxShape.circle ? null : BorderRadius.circular(${number("radius")}),`
-            : `borderRadius: BorderRadius.circular(${number("radius")}),`);
-        // Rotation in degrees and a uniform scale, about the centre.
+            ? `borderRadius: ${e("shape")} == BoxShape.circle ? null : ${corners},`
+            : `borderRadius: ${corners},`);
+        // Moved by translateX/Y (pixels, not laid out again), rotated in
+        // degrees and scaled, about the centre.
         const transform =
-          (a.rotate || a.scale) &&
-          `transform: Matrix4.identity()${a.rotate ? `..rotateZ(${number("rotate")} * 0.017453292519943295)` : ""}${a.scale ? `..scaleByDouble(${number("scale")}, ${number("scale")}, 1.0, 1.0)` : ""}, transformAlignment: Alignment.center,`;
+          (a.rotate || a.scale || a.translateX || a.translateY) &&
+          `transform: Matrix4.identity()${a.translateX || a.translateY ? `..translateByDouble(${a.translateX ? number("translateX") : "0.0"}, ${a.translateY ? number("translateY") : "0.0"}, 0.0, 1.0)` : ""}${a.rotate ? `..rotateZ(${number("rotate")} * 0.017453292519943295)` : ""}${a.scale ? `..scaleByDouble(${number("scale")}, ${number("scale")}, 1.0, 1.0)` : ""}, transformAlignment: Alignment.center,`;
         // transition: each change animated.
         const animated = a.transition ? `duration: Duration(milliseconds: studioInt(${e("transition")})), curve: Curves.easeOut, ` : "";
         code = `${animated ? "AnimatedContainer(" + animated : "Container("}${fields("width height", true)}${a.width || a.height ? "," : ""}
@@ -1493,6 +1604,9 @@ class DartEmitter {
           clipBehavior: ${a.clip ? `studioTruthy(${e("clip")}) ? Clip.hardEdge : Clip.none` : "Clip.none"},
           decoration: BoxDecoration(${a.background ? `color: studioPaint(${e("background")}),` : ""}
             ${a.gradient ? `gradient: ${e("gradient")},` : ""}${a.shape ? `shape: ${e("shape")},` : ""}${radius || ""}${a.border ? `border: ${e("border")},` : ""}${a.shadow ? `boxShadow: studioBoxShadow(${e("shadow")}),` : ""}), child: ${code})`;
+        // blur: what's behind it blurred, inside its own corners.
+        if (a.blur)
+          code = `StudioBlur(sigma: ${number("blur")}, ${a.shape ? `circle: ${e("shape")} == BoxShape.circle, ` : ""}${a.radius ? `radius: ${corners}, ` : ""}child: ${code})`;
         if (a.opacity)
           code = `${animated ? "AnimatedOpacity(" + animated : "Opacity("}opacity: ${number("opacity")}.clamp(0.0, 1.0), child: ${code})`;
         // Hover, a long press, coming on screen.
@@ -1519,6 +1633,13 @@ class DartEmitter {
             .join(", ")})`;
         else if (a.ariaLabel)
           code = `Semantics(label: studioText(${e("ariaLabel")}), child: ${code})`;
+        // Turned a quarter at a time, its size turned with it.
+        if (a.quarterTurns) code = `RotatedBox(quarterTurns: studioInt(${e("quarterTurns")}), child: ${code})`;
+        // Taps pass by it and all it holds.
+        if (a.ignoreTaps) code = `IgnorePointer(ignoring: studioTruthy(${e("ignoreTaps")}), child: ${code})`;
+        // A share of the space it's offered, centred as Flutter centres it.
+        if (a.widthFactor || a.heightFactor)
+          code = `FractionallySizedBox(${a.widthFactor ? `widthFactor: ${number("widthFactor")}, ` : ""}${a.heightFactor ? `heightFactor: ${number("heightFactor")}, ` : ""}child: ${code})`;
         // An explicit width/height is kept even where a flex stretches.
         return a.width || a.height
           ? `StudioSized(${[a.width && "width: true", a.height && "height: true", `child: ${code}`]
@@ -1601,13 +1722,19 @@ class DartEmitter {
         return named.length ? `${card.className}(${named.join(", ")})` : `const ${card.className}()`;
       }
       case "ScrollView": {
-        this.args(node, "child direction padding label onScrollEnd");
-        let code = `SingleChildScrollView(${a.direction ? `scrollDirection: ${e("direction")},` : ""}${a.padding ? `padding: studioInsets(${e("padding")}),` : ""} child: ${child()})`;
+        this.args(node, "child direction padding label onScrollEnd onRefresh header");
+        // A CollapsingBar over it: Flutter's own SliverAppBar, and what scrolls under it.
+        const bar = a.header;
+        let code = bar ? this.collapsing(bar, a, scope) : `SingleChildScrollView(${a.direction ? `scrollDirection: ${e("direction")},` : ""}${a.padding ? `padding: studioInsets(${e("padding")}),` : ""}${a.onRefresh ? " physics: const AlwaysScrollableScrollPhysics()," : ""} child: ${child()})`;
+        // Pulled down from the top: onRefresh.
+        if (a.onRefresh) code = `StudioRefresh(onRefresh: ${this.callback(a.onRefresh, scope)}, child: ${code})`;
         if (a.onScrollEnd) code = `StudioScrollEnd(onEnd: ${this.callback(a.onScrollEnd, scope)}, child: ${code})`;
         return a.label
           ? `Semantics(label: studioText(${e("label")}), child: ${code})`
           : code;
       }
+      case "CollapsingBar":
+        return this.fail(node, "A CollapsingBar goes in a ScrollView's header.");
       case "If":
         this.args(node, "condition then else");
         return `(studioTruthy(${e("condition")}) ? ${this.widget(a.then, scope)} : ${this.widget(a.else, scope)})`;
@@ -1659,8 +1786,8 @@ class DartEmitter {
         // unsupported one must never drop the input to a platform placeholder.
         this.args(
           node,
-          "state name label ariaLabel placeholder helperText type value rows required disabled minLength maxLength min max step clearable onChanged onSubmitted onFocus onBlur " +
-            "background color border radius padding fontSize labelColor helperColor placeholderColor focusColor",
+          "state name label ariaLabel placeholder helperText type value rows required disabled error minLength maxLength min max step clearable prefixIcon suffixIcon prefixText suffixText onSuffixTap suffixLabel onChanged onSubmitted onFocus onBlur " +
+            "background color border radius padding fontSize labelColor helperColor placeholderColor focusColor underline",
         );
         const state = literalValue(a.state);
         const set = state
@@ -1682,10 +1809,17 @@ class DartEmitter {
           a.disabled && `enabled: !studioTruthy(${e("disabled")})`,
           a.clearable && `clearable: studioTruthy(${e("clearable")})`,
           a.rows && `rows: studioInt(${e("rows")})`,
+          a.prefixIcon && `prefixIcon: ${e("prefixIcon")}`,
+          a.suffixIcon && `suffixIcon: ${e("suffixIcon")}`,
+          a.prefixText && `prefixText: studioText(${e("prefixText")})`,
+          a.suffixText && `suffixText: studioText(${e("suffixText")})`,
+          a.onSuffixTap && `onSuffixTap: ${this.callback(a.onSuffixTap, scope)}`,
+          a.suffixLabel && `suffixLabel: studioText(${e("suffixLabel")})`,
           a.maxLength && `maxLength: studioInt(${e("maxLength")})`,
           // Checked when its form is submitted, with the preview's rules.
           a.required && `required: studioTruthy(${e("required")})`,
           a.minLength && `minLength: studioInt(${e("minLength")})`,
+          a.error && `check: studioText(${e("error")})`,
           a.min && `min: studioNumber(${e("min")})`,
           a.max && `max: studioNumber(${e("max")})`,
           paint("background"),
@@ -1696,6 +1830,7 @@ class DartEmitter {
           paint("focusColor"),
           a.border && `border: ${e("border")}`,
           a.radius && `radius: ${number("radius")}`,
+          a.underline && `underline: studioTruthy(${e("underline")})`,
           a.padding && `padding: studioInsets(${e("padding")})`,
           a.fontSize && `fontSize: ${number("fontSize")}`,
           (set || action) && `onChanged: (event) { ${set} ${action} }`,
@@ -1730,7 +1865,7 @@ class DartEmitter {
       }
       case "Checkbox":
       case "Switch": {
-        this.args(node, "state name label value required disabled helperText onChanged");
+        this.args(node, "state name label ariaLabel value required disabled helperText onChanged");
         const state = literalValue(a.state);
         const set = state
           ? `setState(() { localState[${q(String(state))}] = studioRead(event, ['input', 'value']); });`
@@ -1741,6 +1876,7 @@ class DartEmitter {
           (state || a.value) && `value: ${state ? `localState[${q(String(state))}]` : e("value")}`,
           (a.name || a.state) && `name: studioText(${a.name ? e("name") : e("state")})`,
           a.label && `label: studioText(${e("label")})`,
+          a.ariaLabel && `semanticLabel: studioText(${e("ariaLabel")})`,
           a.helperText && `helper: studioText(${e("helperText")})`,
           a.disabled && `enabled: !studioTruthy(${e("disabled")})`,
           a.required && `required: studioTruthy(${e("required")})`,

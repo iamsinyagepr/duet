@@ -61,6 +61,8 @@ export interface Flow {
   store: PreviewStore;
   selectStore(store: PreviewStore): Promise<void>;
   navigate(id: string, params?: Record<string, string>): void;
+  /** GoBack: the page shown before this one, when the preview went through one. */
+  back?(): void;
   productSelections: Record<string, string[]>;
   setProductSelections: Dispatch<SetStateAction<Record<string, string[]>>>;
   product?: PreviewProduct;

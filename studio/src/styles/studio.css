@@ -3995,6 +3995,97 @@
     padding-right: 40px;
 }
 
+.source-field-affix {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--fixture-muted);
+    pointer-events: none;
+}
+
+.source-field-affix.is-before {
+    left: 12px;
+}
+
+.source-field-affix.is-after {
+    right: 12px;
+}
+
+.source-switcher {
+  display: grid;
+  min-width: 0;
+}
+
+.source-switcher > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.source-switcher-leaving {
+  animation: source-switch-out ease-out forwards;
+  pointer-events: none;
+}
+
+.source-switcher-entering {
+  animation: source-switch-in ease-in;
+}
+
+@keyframes source-switch-out {
+  to {
+    opacity: var(--source-switch-o, 0);
+    transform: translate(var(--source-switch-x, 0), var(--source-switch-y, 0)) scale(var(--source-switch-s, 1));
+  }
+}
+
+@keyframes source-switch-in {
+  from {
+    opacity: var(--source-switch-o, 0);
+    transform: translate(var(--source-switch-x, 0), var(--source-switch-y, 0)) scale(var(--source-switch-s, 1));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .source-switcher-leaving {
+    display: none;
+  }
+
+  .source-switcher-entering {
+    animation: none;
+  }
+}
+
+.source-box.fills-width > .source-button,
+.source-sizedbox.fills-width > .source-button {
+  width: 100%;
+}
+
+.source-box.fills-height > .source-button,
+.source-sizedbox.fills-height > .source-button {
+  height: 100%;
+}
+
+.source-field-affix.is-button {
+    pointer-events: auto;
+    border: 0;
+    padding: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.source-field-control.has-prefix input,
+.source-field-control.has-prefix textarea {
+    padding-left: 40px;
+}
+
+.source-field-control.has-suffix input,
+.source-field-control.has-suffix textarea {
+    padding-right: 40px;
+}
+
 .source-field-control button {
     position: absolute;
     right: 4px;
@@ -14084,6 +14175,23 @@ html:has(.studio-panel-window.is-frameless) #root {
     padding: 10px 0;
     font-weight: 600;
     cursor: pointer;
+}
+
+.source-accordion summary > svg {
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
+.source-accordion-title {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+}
+
+.source-accordion-subtitle {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--fixture-muted);
 }
 
 .source-table-scroll {

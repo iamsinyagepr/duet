@@ -12,7 +12,7 @@ import { type PageDataImport } from "./pageData";
 import type { DartCompilation } from "./dartCompiler";
 import { zipArchive } from "./dartArchive";
 import { studioImport } from "./dartImports";
-import { validHexColor, paletteColors, usesDarkTheme, type StudioConfig, type NoticeStyle } from "./projectConfig";
+import { dartHexColor, validHexColor, paletteColors, usesDarkTheme, type StudioConfig, type NoticeStyle } from "./projectConfig";
 import { pageBars, type PageTransition } from "./pageTransitions";
 
 export interface FlutterProjectInput {
@@ -202,7 +202,7 @@ function mainSource(
       darkTheme: studioTheme(const {
 ${Object.entries(paletteColors(project.config, "dark"))
   .filter(([, value]) => validHexColor(value))
-  .map(([name, value]) => `        ${dart(name)}: Color(0xff${value.slice(1)}),`)
+  .map(([name, value]) => `        ${dart(name)}: Color(${dartHexColor(value)}),`)
   .join("\n")}
       }${theme}, brightness: Brightness.dark),
       themeMode: ${toggles ? "mode ?? " : ""}ThemeMode.${project.config?.themeMode ?? "light"},
@@ -244,7 +244,13 @@ ${
   studioStartLanguage();
 `
     : ""
-}${project.auth ? accountSetup(project.auth) : ""}${noticeStyle(project.config?.notice)}  runApp(const StudioApp());
+}${project.auth ? accountSetup(project.auth) : ""}${noticeStyle(project.config?.notice)}${
+  project.config?.font
+    ? `  // The typeface everything is set in (Config's font).
+  studioFontFamily = ${dart(project.config.font)};
+`
+    : ""
+}  runApp(const StudioApp());
 }
 
 class StudioApp extends StatelessWidget {
@@ -260,7 +266,7 @@ class StudioApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       // The Studio preview's palette, with this project's Config colours.
       theme: studioTheme(const {
-${colors.map(([name, value]) => `        ${dart(name)}: Color(0xff${value.slice(1)}),`).join("\n")}
+${colors.map(([name, value]) => `        ${dart(name)}: Color(${dartHexColor(value)}),`).join("\n")}
       }${theme}),
 ${dark}      // The storefront (location, stores, menu, cart) above every page.
       builder: (context, child) => ${(project.auth ? (inner: string) => `StudioAccountScope(notifier: studioAccount, child: ${inner})` : (inner: string) => inner)(messages ? "StudioLanguageScope(child: StudioStorefrontScope(child: child!))" : "StudioStorefrontScope(child: child!)")},
@@ -456,6 +462,8 @@ Widget _scoped(
       // What the navigation carried, e.g. the product OpenProduct opened.
       ...values,
       'route': {
+        // Its $params, read as route.<param> as in its data.
+        ...params,
         'pageId': pageId,
         'pattern': pattern,
         'path': path,

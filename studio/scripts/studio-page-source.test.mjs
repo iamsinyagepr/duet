@@ -61,11 +61,13 @@ test("a Page checks cleanly; a Component can't have a page's fields", () => {
   assert.ok(errors(analyzeSource(ok.replace("Text(child: dish.name)", "Text(child: plate.name)"))).some((m) => /Unknown data scope: plate/.test(m)));
   // Pages have no variants, options, dsl…
   assert.ok(errors(analyzeSource(ok.replace('name: "Dish",', 'name: "Dish", options: [],'))).some((m) => /Unknown parameter options on Page/.test(m)));
-  // …and a component has no route or SEO, and imports only the customer's own data.
+  // …and a component has no route: what it fetches itself takes its values from its options, never a page's route.
   const component = `Component(dsl: 1, id: "a/b", name: "B", kind: Kind.section, description: "b",
   data: [Data(name: "dish", from: Tenant.product(id: route.dish))],
   variants: [Variant(id: "default", label: "Default", build: Text(child: "x"))])`;
-  assert.ok(errors(analyzeSource(component)).some((m) => /A component imports only the customer's own data/.test(m)));
+  assert.ok(errors(analyzeSource(component)).some((m) => /dish\.id needs a value it can be fetched with: options\.x/.test(m)));
+  const fromOptions = component.replace("route.dish", "options.dish");
+  assert.deepEqual(errors(analyzeSource(fromOptions)), [], "a component may fetch with its options");
   const own = component.replace('Data(name: "dish", from: Tenant.product(id: route.dish))', 'Data(name: "cart", from: Client.cart(), fetch: "client", type: Cart)');
   assert.deepEqual(errors(analyzeSource(own)), [], "a component may import the cart");
 });

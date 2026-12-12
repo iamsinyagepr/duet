@@ -1,5 +1,6 @@
 // Synced from Duet Studio (studio/src/components/studio/studioContext.ts). Edit it there, then npm run sync.
 import { type StudioProject, type StorageMode, type ProjectType } from "../../lib/studio/types";
+import type { FolderRef } from "../../platform/types";
 
 
 export interface StudioContextValue {
@@ -24,8 +25,11 @@ export interface StudioContextValue {
    * unreadable (the message says why). Saving skips their folder meanwhile.
    */
   folderTrouble: Record<string, { locked: boolean; message: string }>;
-  /** Opens a Duet project folder (duet.json and its sources): the project, or null when none was chosen. */
-  openFolder(): Promise<StudioProject | null>;
+  /**
+   * Opens a Duet project folder (duet.json and its sources): this one, or the
+   * one the person chooses. The project, or null when none was chosen.
+   */
+  openFolder(folder?: FolderRef): Promise<StudioProject | null>;
   /** Writes a project into a folder of the person's choosing and keeps it there from then on. */
   saveToFolder(id: string): Promise<StudioProject | null>;
   /** Asks again for a folder a browser forgot, then reads it. */

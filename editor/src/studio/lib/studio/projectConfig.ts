@@ -38,6 +38,8 @@ export interface StudioConfig {
   notice?: NoticeStyle;
   /** Where tablet and desktop widths start (isTablet(), Responsive(md:, lg:)); absent is 768 and 1024. */
   breakpoints?: { tablet: number; desktop: number };
+  /** The typeface everything is set in, a Google Fonts family ("Inter"); absent is Plus Jakarta Sans. */
+  font?: string;
 }
 
 /** A project's breakpoints: its own, or 768 and 1024. */
@@ -85,6 +87,8 @@ export function validNoticeStyle(value: unknown, colors: unknown): value is Noti
 
 /** A Google API key as Config takes it: letters, digits, - and _, nothing that could break out of where it's written. */
 export const GOOGLE_MAPS_KEY = /^[A-Za-z0-9_-]{20,100}$/;
+/** A Google Fonts family as Config's font takes it: "Inter", "Playfair Display", "M PLUS 1p". */
+export const FONT_FAMILY = /^[A-Za-z][A-Za-z0-9]*( [A-Za-z0-9]+){0,5}$/;
 export const sizeDefaults = {
   spacing: { none: 0, xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 },
   radii: { none: 0, sm: 4, md: 8, lg: 16, xl: 24, full: 9999 },
@@ -130,8 +134,20 @@ export function defaultStudioConfig(): StudioConfig {
     iconLibrary: "material",
   };
 }
+/** A theme colour: #rrggbb, or #rrggbbaa for one that's see-through (a scrim over a photo). */
 export const validHexColor = (value: unknown): value is string =>
-  typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+  typeof value === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value);
+
+/** A colour's opaque part, #rrggbb, for a colour picker (which has no alpha). */
+export const opaqueHex = (value: string): string => value.slice(0, 7);
+
+/** A picked #rrggbb, keeping the alpha the colour had: a see-through colour stays see-through. */
+export const withSameAlpha = (picked: string, before: string | undefined): string =>
+  before && /^#[0-9a-f]{8}$/i.test(before) ? picked + before.slice(7) : picked;
+
+/** Flutter's Color(0x…) for a theme colour: 0xAARRGGBB, opaque unless it says otherwise. */
+export const dartHexColor = (value: string): string =>
+  "0x" + (value.length === 9 ? value.slice(7) : "ff") + value.slice(1, 7);
 
 /**
  * Projects can add their own tokens next to the built-in ones — Color.brand,
@@ -210,8 +226,10 @@ export function validStudioConfig(
           "googleMapsKey",
           "notice",
           "breakpoints",
+          "font",
         ].includes(key),
     ) ||
+    (item.font !== undefined && (typeof item.font !== "string" || !FONT_FAMILY.test(item.font))) ||
     (item.breakpoints !== undefined && !validBreakpoints(item.breakpoints)) ||
     (item.notice !== undefined && !validNoticeStyle(item.notice, item.colors)) ||
     (item.googleMapsKey !== undefined && (typeof item.googleMapsKey !== "string" || !GOOGLE_MAPS_KEY.test(item.googleMapsKey))) ||
@@ -294,7 +312,15 @@ export function configVariables(config?: StudioConfig, theme: "light" | "dark" =
     for (const [name, value] of Object.entries(config?.[group] ?? {}))
       style[`--studio-${prefix}-${name}`] = value + "px";
   }
+  // The typeface (Config's font), over the preview's own.
+  if (config?.font && FONT_FAMILY.test(config.font))
+    style["--font-body"] = `"${config.font}", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif`;
   return style;
+}
+
+/** Google Fonts' stylesheet for a family, in the weights Duet's text uses. */
+export function googleFontHref(family: string): string {
+  return `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap`;
 }
 export function iconReference(
   token: string,

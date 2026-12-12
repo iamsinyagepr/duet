@@ -114,10 +114,12 @@ export function SourceField(props: FieldProps) {
             checked={!!value}
             onChange={(event) => change(event.target.checked)}
           />
-          <span>
-            {props.label}
-            {props.rules.required ? " *" : ""}
-          </span>
+          {props.label && (
+            <span>
+              {props.label}
+              {props.rules.required ? " *" : ""}
+            </span>
+          )}
         </label>
       ) : props.kind === "file" ? (
         <div className="source-file">
@@ -201,7 +203,12 @@ export function SourceField(props: FieldProps) {
           {props.options}
         </select>
       ) : (
-        <div className="source-field-control">
+        <div className={"source-field-control" + (props.prefix ? " has-prefix" : "") + (props.suffix ? " has-suffix" : "")}>
+          {props.prefix && (
+            <span className="source-field-affix is-before" aria-hidden="true">
+              {props.prefix}
+            </span>
+          )}
           {props.rows && props.rows > 1 ? (
             <textarea
               {...shared}
@@ -248,6 +255,22 @@ export function SourceField(props: FieldProps) {
               }}
             />
           )}
+          {props.suffix &&
+            (props.onSuffixTap ? (
+              <button
+                type="button"
+                className="source-field-affix is-after is-button"
+                aria-label={props.suffixLabel}
+                disabled={props.rules.disabled}
+                onClick={props.onSuffixTap}
+              >
+                {props.suffix}
+              </button>
+            ) : (
+              <span className="source-field-affix is-after" aria-hidden="true">
+                {props.suffix}
+              </span>
+            ))}
           {props.clearable && textValue && !props.rules.disabled && (
             <button
               type="button"

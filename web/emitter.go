@@ -234,7 +234,44 @@ func (e *emitter) callValue(node *cdsl.Expr, s scope) string {
 		}
 		return "rt.gradient(" + q(style) + ", [" + strings.Join(stops, ", ") + "], " + opt("begin") + ", " + opt("end") + ")"
 	case "Border":
-		return "rt.border(" + opt("width") + ", " + opt("color") + ")"
+		// Its sides, when any is named: only those named true are drawn.
+		sides := ""
+		if a.Has("top") || a.Has("right") || a.Has("bottom") || a.Has("left") {
+			side := func(name string) string {
+				if a.Has(name) {
+					return ex(a.Get(name))
+				}
+				return "false"
+			}
+			sides = ", [" + side("top") + ", " + side("right") + ", " + side("bottom") + ", " + side("left") + "]"
+		}
+		return "rt.border(" + opt("width") + ", " + opt("color") + sides + ")"
+	case "Span":
+		// A run of Text(spans:): its own style, tappable with onTap.
+		var fields []string
+		for _, key := range []string{"text", "size", "weight", "color", "fontStyle", "decoration", "background", "fontFamily", "letterSpacing"} {
+			if a.Has(key) {
+				fields = append(fields, key+": "+ex(a.Get(key)))
+			}
+		}
+		tap := ""
+		if a.Has("onTap") {
+			tap = ", (event: rt.Event) => { " + e.action(a.Get("onTap"), s) + " }"
+		}
+		return "rt.span({ " + strings.Join(fields, ", ") + " }" + tap + ")"
+	case "BoxShadow":
+		return "rt.boxShadow(" + opt("color") + ", " + opt("blur") + ", " + opt("x") + ", " + opt("y") + ", " + opt("spread") + ")"
+	case "Corners":
+		corner := func(name, side, other string) string {
+			for _, key := range []string{name, side, other} {
+				if a.Has(key) {
+					return ex(a.Get(key))
+				}
+			}
+			return "0"
+		}
+		return "rt.corners(" + corner("topLeft", "top", "left") + ", " + corner("topRight", "top", "right") + ", " +
+			corner("bottomRight", "bottom", "right") + ", " + corner("bottomLeft", "bottom", "left") + ")"
 	case "t":
 		// In the component's language (lang, from rt.useLanguage()).
 		var args []string
@@ -275,7 +312,7 @@ func (e *emitter) callValue(node *cdsl.Expr, s scope) string {
 
 var (
 	sizeGroups = map[string]string{"Space": "spacing", "Radius": "radii", "FontSize": "fontSizes", "Size": "iconSizes"}
-	weights    = map[string]string{"regular": "400", "medium": "500", "semibold": "600", "bold": "700"}
+	weights    = map[string]string{"thin": "100", "extralight": "200", "light": "300", "regular": "400", "medium": "500", "semibold": "600", "bold": "700", "extrabold": "800", "black": "900"}
 	iconFamily = map[string]string{"MaterialIcons": "material", "FeatherIcons": "feather", "BootstrapIcons": "bootstrap"}
 )
 
@@ -442,6 +479,22 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 		return "rt.copyText(rt.text(" + ex(a.Get("text")) + "), rt.text(" + ex(a.Get("message")) + "));"
 	case "Share":
 		return "rt.share(rt.text(" + ex(a.Get("title")) + "), rt.text(" + ex(a.Get("text")) + "), rt.text(" + ex(a.Get("url")) + "));"
+	case "GoBack":
+		return "rt.goBack();"
+	case "PickDate", "PickTime":
+		// The day or time chosen, kept in the state; dismissed, nothing.
+		name := q(cdsl.LiteralValue(a.Get("state")).String())
+		open := "rt.pickTime(rt.read(st, [" + name + "]))"
+		if node.Name == "PickDate" {
+			bound := func(key string) string {
+				if a.Has(key) {
+					return ex(a.Get(key))
+				}
+				return "undefined"
+			}
+			open = "rt.pickDate(rt.read(st, [" + name + "]), " + bound("first") + ", " + bound("last") + ")"
+		}
+		return open + ".then((picked) => { if (picked != null) setSt((p) => ({ ...p, " + name + ": picked })); });"
 	case "Navigate":
 		if search := a.Get("search"); search.IsCall("Search") {
 			// Its search params, as ?name= in the address it opens.
@@ -918,6 +971,7 @@ var nativeWidgets = map[string]bool{
 	"Video": true, "Audio": true, "Svg": true, "Markdown": true, "Chart": true,
 	"Dialog": true, "Menu": true, "MenuItem": true, "Accordion": true, "Table": true,
 	"Progress": true, "Spinner": true, "Skeleton": true, "Avatar": true, "Link": true, "Tooltip": true,
+	"FittedBox": true, "Dismissible": true, "Switcher": true, "PageView": true, "CollapsingBar": true,
 }
 
 // component places one of the project's own components.

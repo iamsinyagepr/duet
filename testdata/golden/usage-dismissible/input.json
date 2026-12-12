@@ -1,0 +1,4 @@
+{
+ "name": "usage",
+ "source": "Component(dsl: 1, id: \"test/usage\", name: \"usage\", kind: Kind.section, description: \"Golden case\",\n  states: [StringState(name: \"quantity\", default: \"1\"), BoolState(name: \"open\", default: false)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: ForEach(items: state.todos, as: \"todo\", indexAs: \"i\", child: Dismissible(onDismiss: RemoveAt(state: \"todos\", index: i), background: Box(background: Color.danger, alignment: Anchor.centerRight, padding: Space.md, child: Icon(name: Icons.trash, color: Color.primaryInk)), child: Text(child: todo))))])"
+}

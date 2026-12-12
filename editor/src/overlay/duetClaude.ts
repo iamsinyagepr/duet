@@ -4,7 +4,7 @@
 // into the project itself: duet dev rebuilds the page as for any editor.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClaudeCore, type ClaudeMode } from "../studio/console/functions/studio/claude-core/index";
-import { claudeReference } from "../studio/lib/studio/claudeWorkspace";
+import { bigBuildsBrief, claudeReference } from "../studio/lib/studio/claudeWorkspace";
 import { tokenFamilies } from "../studio/lib/studio/registry";
 import type { ClaudeTurnOptions } from "../studio/platform/types";
 import type { ProjectState } from "../host/channel";
@@ -33,6 +33,8 @@ export function duetSettings() {
     hooks: {
       // duet dev puts its own duet check --hook in place of this.
       PostToolUse: [{ matcher: "Edit|Write|MultiEdit", hooks: [{ type: "command", command: "__DUET_CHECK__" }] }],
+      // And duet import flutter when it stops, for a big build written as Flutter in flutter/.
+      Stop: [{ hooks: [{ type: "command", command: "__DUET_IMPORT__" }] }],
     },
   };
 }
@@ -77,7 +79,7 @@ Every file you save is rebuilt at once and shows on the page in the person's bro
 - \`lib.duet\`: one \`Let(...)\` block of values and functions every page and component can read.
 - \`messages/<language>.json\`: what \`t("key")\` says in each language.
 - \`custom/<Name>.tsx\` and \`.dart\`: the project's own widgets, placed with \`Custom(name:)\`.
-
+${bigBuildsBrief("hook", REFERENCE + "docs/")}
 ## Pages
 
 ${pages || "(none)"}

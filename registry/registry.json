@@ -554,10 +554,67 @@
     [
      "onScrollEnd",
      "Action"
+    ],
+    [
+     "onRefresh",
+     "Action"
+    ],
+    [
+     "header",
+     "Widget"
     ]
    ],
    "required": [
     "child"
+   ]
+  },
+  {
+   "name": "CollapsingBar",
+   "group": "Layout",
+   "parameters": [
+    [
+     "height",
+     "Number"
+    ],
+    [
+     "collapsedHeight",
+     "Number"
+    ],
+    [
+     "pinned",
+     "Bool"
+    ],
+    [
+     "floating",
+     "Bool"
+    ],
+    [
+     "color",
+     "Color"
+    ],
+    [
+     "title",
+     "Widget"
+    ],
+    [
+     "background",
+     "Widget"
+    ],
+    [
+     "leading",
+     "Widget"
+    ],
+    [
+     "barTitle",
+     "Widget"
+    ],
+    [
+     "actions",
+     "List<Widget>"
+    ]
+   ],
+   "required": [
+    "height"
    ]
   },
   {
@@ -832,6 +889,108 @@
    ]
   },
   {
+   "name": "PageView",
+   "group": "Behavior",
+   "parameters": [
+    [
+     "children",
+     "List<Widget>"
+    ],
+    [
+     "onPage",
+     "Action"
+    ],
+    [
+     "showDots",
+     "Bool"
+    ],
+    [
+     "direction",
+     "Axis"
+    ]
+   ],
+   "required": [
+    "children"
+   ]
+  },
+  {
+   "name": "Switcher",
+   "group": "Layout",
+   "parameters": [
+    [
+     "child",
+     "Widget"
+    ],
+    [
+     "value",
+     "String or Number or Bool"
+    ],
+    [
+     "duration",
+     "Number"
+    ],
+    [
+     "effect",
+     "Effect"
+    ]
+   ],
+   "required": [
+    "child",
+    "value"
+   ]
+  },
+  {
+   "name": "FittedBox",
+   "group": "Layout",
+   "parameters": [
+    [
+     "child",
+     "Widget"
+    ],
+    [
+     "fit",
+     "Fit"
+    ],
+    [
+     "alignment",
+     "Anchor"
+    ]
+   ],
+   "required": [
+    "child"
+   ]
+  },
+  {
+   "name": "Dismissible",
+   "group": "Behavior",
+   "parameters": [
+    [
+     "child",
+     "Widget"
+    ],
+    [
+     "onDismiss",
+     "Action"
+    ],
+    [
+     "background",
+     "Widget"
+    ],
+    [
+     "endBackground",
+     "Widget"
+    ],
+    [
+     "direction",
+     "SwipeDirection"
+    ]
+   ],
+   "required": [
+    "child",
+    "onDismiss"
+   ]
+  },
+  {
    "name": "Positioned",
    "group": "Layout",
    "parameters": [
@@ -889,7 +1048,15 @@
      "Number"
     ],
     [
+     "maxItemWidth",
+     "Number"
+    ],
+    [
      "gap",
+     "Space"
+    ],
+    [
+     "rowGap",
      "Space"
     ],
     [
@@ -931,7 +1098,7 @@
     ],
     [
      "radius",
-     "Radius"
+     "Radius or Corners"
     ],
     [
      "border",
@@ -939,7 +1106,7 @@
     ],
     [
      "shadow",
-     "Shadow"
+     "Shadow or BoxShadow or List<BoxShadow>"
     ],
     [
      "shape",
@@ -970,6 +1137,14 @@
      "Number"
     ],
     [
+     "widthFactor",
+     "Number"
+    ],
+    [
+     "heightFactor",
+     "Number"
+    ],
+    [
      "aspectRatio",
      "Number"
     ],
@@ -978,7 +1153,23 @@
      "Number"
     ],
     [
+     "quarterTurns",
+     "Number"
+    ],
+    [
      "scale",
+     "Number"
+    ],
+    [
+     "translateX",
+     "Number"
+    ],
+    [
+     "translateY",
+     "Number"
+    ],
+    [
+     "blur",
      "Number"
     ],
     [
@@ -987,6 +1178,10 @@
     ],
     [
      "clip",
+     "Bool"
+    ],
+    [
+     "ignoreTaps",
      "Bool"
     ],
     [
@@ -1128,6 +1323,10 @@
      "String or Number or null"
     ],
     [
+     "spans",
+     "List<Span>"
+    ],
+    [
      "size",
      "FontSize"
     ],
@@ -1201,7 +1400,7 @@
     ],
     [
      "shadow",
-     "Shadow"
+     "Shadow or BoxShadow"
     ],
     [
      "overflow",
@@ -1464,6 +1663,10 @@
     [
      "items",
      "List<Widget>"
+    ],
+    [
+     "icon",
+     "Icons"
     ]
    ],
    "required": [
@@ -1508,6 +1711,14 @@
     [
      "open",
      "Bool"
+    ],
+    [
+     "subtitle",
+     "String"
+    ],
+    [
+     "icon",
+     "Icons"
     ]
    ],
    "required": [
@@ -1786,6 +1997,10 @@
      "Bool"
     ],
     [
+     "error",
+     "String"
+    ],
+    [
      "minLength",
      "Number"
     ],
@@ -1804,6 +2019,30 @@
     [
      "clearable",
      "Bool"
+    ],
+    [
+     "prefixIcon",
+     "Icons"
+    ],
+    [
+     "suffixIcon",
+     "Icons"
+    ],
+    [
+     "prefixText",
+     "String"
+    ],
+    [
+     "suffixText",
+     "String"
+    ],
+    [
+     "onSuffixTap",
+     "Action"
+    ],
+    [
+     "suffixLabel",
+     "String"
     ],
     [
      "onChanged",
@@ -1860,6 +2099,10 @@
     [
      "focusColor",
      "Color"
+    ],
+    [
+     "underline",
+     "Bool"
     ]
    ],
    "required": []
@@ -1959,6 +2202,10 @@
     [
      "focusColor",
      "Color"
+    ],
+    [
+     "underline",
+     "Bool"
     ]
    ],
    "required": []
@@ -2027,6 +2274,10 @@
      "String"
     ],
     [
+     "ariaLabel",
+     "String"
+    ],
+    [
      "value",
      "Bool"
     ],
@@ -2087,9 +2338,7 @@
      "Color"
     ]
    ],
-   "required": [
-    "label"
-   ]
+   "required": []
   },
   {
    "name": "Switch",
@@ -2108,6 +2357,10 @@
      "String"
     ],
     [
+     "ariaLabel",
+     "String"
+    ],
+    [
      "value",
      "Bool"
     ],
@@ -2168,9 +2421,7 @@
      "Color"
     ]
    ],
-   "required": [
-    "label"
-   ]
+   "required": []
   },
   {
    "name": "Slider",
@@ -2942,11 +3193,142 @@
     [
      "color",
      "Color"
+    ],
+    [
+     "top",
+     "Bool"
+    ],
+    [
+     "right",
+     "Bool"
+    ],
+    [
+     "bottom",
+     "Bool"
+    ],
+    [
+     "left",
+     "Bool"
     ]
    ],
    "required": [
     "width"
    ]
+  },
+  {
+   "name": "Span",
+   "group": "Values",
+   "parameters": [
+    [
+     "text",
+     "String"
+    ],
+    [
+     "size",
+     "FontSize"
+    ],
+    [
+     "weight",
+     "FontWeight"
+    ],
+    [
+     "color",
+     "Color"
+    ],
+    [
+     "fontStyle",
+     "FontStyle"
+    ],
+    [
+     "decoration",
+     "TextDecoration"
+    ],
+    [
+     "background",
+     "Color"
+    ],
+    [
+     "fontFamily",
+     "String"
+    ],
+    [
+     "letterSpacing",
+     "Number"
+    ],
+    [
+     "onTap",
+     "Action"
+    ]
+   ],
+   "required": [
+    "text"
+   ]
+  },
+  {
+   "name": "BoxShadow",
+   "group": "Values",
+   "parameters": [
+    [
+     "color",
+     "Color"
+    ],
+    [
+     "blur",
+     "Number"
+    ],
+    [
+     "x",
+     "Number"
+    ],
+    [
+     "y",
+     "Number"
+    ],
+    [
+     "spread",
+     "Number"
+    ]
+   ],
+   "required": []
+  },
+  {
+   "name": "Corners",
+   "group": "Values",
+   "parameters": [
+    [
+     "topLeft",
+     "Radius"
+    ],
+    [
+     "topRight",
+     "Radius"
+    ],
+    [
+     "bottomRight",
+     "Radius"
+    ],
+    [
+     "bottomLeft",
+     "Radius"
+    ],
+    [
+     "top",
+     "Radius"
+    ],
+    [
+     "bottom",
+     "Radius"
+    ],
+    [
+     "left",
+     "Radius"
+    ],
+    [
+     "right",
+     "Radius"
+    ]
+   ],
+   "required": []
   },
   {
    "name": "Responsive",
@@ -3278,7 +3660,7 @@
     ],
     [
      "shadow",
-     "Shadow"
+     "Shadow or BoxShadow or List<BoxShadow>"
     ],
     [
      "radius",
@@ -3294,6 +3676,14 @@
     ],
     [
      "rotate",
+     "Number"
+    ],
+    [
+     "translateX",
+     "Number"
+    ],
+    [
+     "translateY",
      "Number"
     ]
    ],
@@ -3568,6 +3958,46 @@
     "state",
     "value"
    ]
+  },
+  {
+   "name": "PickDate",
+   "group": "Actions",
+   "parameters": [
+    [
+     "state",
+     "String"
+    ],
+    [
+     "first",
+     "String"
+    ],
+    [
+     "last",
+     "String"
+    ]
+   ],
+   "required": [
+    "state"
+   ]
+  },
+  {
+   "name": "PickTime",
+   "group": "Actions",
+   "parameters": [
+    [
+     "state",
+     "String"
+    ]
+   ],
+   "required": [
+    "state"
+   ]
+  },
+  {
+   "name": "GoBack",
+   "group": "Actions",
+   "parameters": [],
+   "required": []
   },
   {
    "name": "Navigate",
@@ -4755,6 +5185,32 @@
    ]
   },
   {
+   "name": "sin",
+   "group": "Functions",
+   "parameters": [
+    [
+     "n",
+     "Positional argument"
+    ]
+   ],
+   "required": [
+    "n"
+   ]
+  },
+  {
+   "name": "cos",
+   "group": "Functions",
+   "parameters": [
+    [
+     "n",
+     "Positional argument"
+    ]
+   ],
+   "required": [
+    "n"
+   ]
+  },
+  {
    "name": "sum",
    "group": "Functions",
    "parameters": [
@@ -5135,10 +5591,15 @@
   [
    "FontWeight",
    [
+    "thin",
+    "extralight",
+    "light",
     "regular",
     "medium",
     "semibold",
-    "bold"
+    "bold",
+    "extrabold",
+    "black"
    ]
   ],
   [
@@ -5199,6 +5660,14 @@
    [
     "rectangle",
     "circle"
+   ]
+  ],
+  [
+   "SwipeDirection",
+   [
+    "horizontal",
+    "endToStart",
+    "startToEnd"
    ]
   ],
   [
@@ -5314,7 +5783,9 @@
    "Fit",
    [
     "cover",
-    "contain"
+    "contain",
+    "fill",
+    "scaleDown"
    ]
   ],
   [

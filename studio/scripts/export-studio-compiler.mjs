@@ -722,3 +722,6 @@ for (const file of readdirSync("docs/studio-editor").filter((name) => name.endsW
 }
 
 console.log(`Exported registry, bindings, runtime and ${count} golden cases to ${out}`);
+
+// The Flutter importer duet import flutter runs.
+await import("./export-flutter-import.mjs");

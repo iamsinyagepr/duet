@@ -280,9 +280,16 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "ScrollView",
     "Layout",
-    "Scroll a child inside a finite area. Vertical by default; Axis.horizontal supports horizontal content. Use in Scaffold.body or Expanded inside a bounded flex layout. label names the scroll region for keyboard and assistive-technology access. onScrollEnd runs each time it's scrolled to its end.",
-    "child!: Widget|direction: Axis|padding: Space or Insets|label: String|onScrollEnd: Action",
+    "Scroll a child inside a finite area. Vertical by default; Axis.horizontal supports horizontal content. Use in Scaffold.body or Expanded inside a bounded flex layout. label names the scroll region for keyboard and assistive-technology access. onScrollEnd runs each time it's scrolled to its end. onRefresh runs when it's pulled down from the top (pull to refresh: Refetch(data:) the page's imports). header is a CollapsingBar over what scrolls: tall at the top, shrinking to its bar as it's scrolled.",
+    "child!: Widget|direction: Axis|padding: Space or Insets|label: String|onScrollEnd: Action|onRefresh: Action|header: Widget",
     'SizedBox(height: 240, child: ScrollView(label: "Scrollable content", child: Column(children: [Text(child: "First"), Text(child: "Second")])))',
+  ),
+  entry(
+    "CollapsingBar",
+    "Layout",
+    "A vertical ScrollView's header (Material's SliverAppBar with a FlexibleSpaceBar): height tall at the top, with background (a picture) filling it and title at its bottom, half as big again; scrolled, it shrinks to collapsedHeight (56 by default), the picture fading into color and the title settling into the bar. leading, barTitle and actions sit in the bar throughout. pinned (true by default) keeps the bar on screen; false lets it scroll away. floating brings it back as soon as the list is scrolled back up, wherever it is.",
+    "height!: Number|collapsedHeight: Number|pinned: Bool|floating: Bool|color: Color|title: Widget|background: Widget|leading: Widget|barTitle: Widget|actions: List<Widget>",
+    'ScrollView(header: CollapsingBar(height: 240, title: Text(child: "Our menu"), background: Image(src: "https://example.com/food.jpg", alt: "", decorative: true, fit: Fit.cover)), child: Column(children: [Text(child: "Starters")]))',
   ),
   entry(
     "Column",
@@ -341,6 +348,34 @@ export const constructors: ReferenceEntry[] = [
     'Stack(height: 180, children: [Box(height: 180, background: Color.surface), Positioned(top: 12, right: 12, child: Badge(label: "New"))])',
   ),
   entry(
+    "PageView",
+    "Behavior",
+    "Pages as wide as it is, swiped (or scrolled) one at a time, settling on each: onboarding, a product's pictures. onPage runs as one settles, event.value its number from 0. showDots shows where you are. Give it a height (SizedBox, Expanded). direction: Axis.vertical turns the pages up and down instead.",
+    "children!: List<Widget>|onPage: Action|showDots: Bool|direction: Axis",
+    'SizedBox(height: 320, child: PageView(showDots: true, onPage: SetState(state: "page", value: event.value), children: [Text(child: "Welcome"), Text(child: "Order ahead")]))',
+  ),
+  entry(
+    "Switcher",
+    "Layout",
+    "Cross-fade its child whenever value changes: the old one fades out as the new one fades in (a tab's content, a count, a loading state giving way to what loaded). duration is in milliseconds, 300 by default. Nothing plays when it first appears; use Animate for that. effect changes how they swap: Effect.scale grows the new one in from nothing as the old shrinks away, Effect.pop does that while fading, Effect.slideLeft (slideRight, slideUp, slideDown) slides the new one in its own width (height) that way as the old slides back out.",
+    "child!: Widget|value!: String or Number or Bool|duration: Number|effect: Effect",
+    'Switcher(value: state.tab, duration: 250, child: If(condition: state.tab == 0, then: Text(child: "Menu"), else: Text(child: "Orders")))',
+  ),
+  entry(
+    "FittedBox",
+    "Layout",
+    "Scale its child to fit the space it's given, keeping its shape: Fit.contain (the default) grows or shrinks it, Fit.scaleDown only shrinks it (a price or a title that must stay on one line), Fit.cover fills the space and crops. alignment places it in what's left.",
+    "child!: Widget|fit: Fit|alignment: Anchor",
+    'Box(width: 120, height: 40, child: FittedBox(fit: Fit.scaleDown, child: Text(child: "R 1 249,00", size: FontSize.xl, weight: FontWeight.bold)))',
+  ),
+  entry(
+    "Dismissible",
+    "Behavior",
+    "Swipe its child away: past 40% of its width it slides out and onDismiss runs (remove the item there: RemoveAt). background shows behind it as it moves; direction is either way (horizontal, the default), endToStart (to the left) or startToEnd. A swipe that isn't far enough springs back. endBackground, when set, shows instead as it's swiped toward the start (to the left).",
+    "child!: Widget|onDismiss!: Action|background: Widget|endBackground: Widget|direction: SwipeDirection",
+    'ForEach(items: state.todos, as: "todo", indexAs: "i", child: Dismissible(onDismiss: RemoveAt(state: "todos", index: i), background: Box(background: Color.danger, alignment: Anchor.centerRight, padding: Space.md, child: Icon(name: Icons.trash, color: Color.primaryInk)), child: Text(child: todo)))',
+  ),
+  entry(
     "Positioned",
     "Layout",
     "Position a direct Stack child using logical-pixel offsets. Opposite edges stretch that axis; use at most two of left/right/width and top/bottom/height. Missing offsets follow Stack.alignment. All-zero edges fill the stack. Negative offsets are supported. fixed: true pins it to the window (the app's screen) instead of its Stack: it stays put as the page scrolls, above everything, and can go anywhere, not only in a Stack.",
@@ -350,15 +385,15 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Grid",
     "Layout",
-    "Render a grid with responsive columns or a minimum item width. Select exactly one sizing strategy.",
-    "children!: List<Widget>|cols: Number or Responsive|minItemWidth: Number|gap: Space|padding: Space or Insets",
+    "Render a grid with responsive columns or a minimum item width. Select exactly one sizing strategy. minItemWidth fits as many columns as are at least that wide; maxItemWidth as few as keep each at most that wide. gap spaces the columns, and the rows too unless rowGap says otherwise.",
+    "children!: List<Widget>|cols: Number or Responsive|minItemWidth: Number|maxItemWidth: Number|gap: Space|rowGap: Space|padding: Space or Insets",
     'Grid(cols: Responsive(base: 2, md: 3, lg: 4), gap: Space.md, children: [Text(child: "One"), Text(child: "Two")])',
   ),
   entry(
     "Box",
     "Layout",
-    "Wrap one child with theme styling, spacing and optional size. Clickable boxes require an accessible label. onHover runs as the pointer comes over it (event.value true) and leaves (false); onLongPress on a long press; onAppear once, when it first comes on screen. hover:, pressed: and focused: take a Style of what changes then (pressed wins, then hover); transition (milliseconds) animates every change.",
-    "child: Widget|padding: Space or Insets|margin: Space or Insets|alignment: Anchor|background: Color|gradient: Gradient|radius: Radius|border: Border|shadow: Shadow|shape: BoxShape|width: Number|height: Number|minWidth: Number|minHeight: Number|maxWidth: Number|maxHeight: Number|aspectRatio: Number|rotate: Number|scale: Number|opacity: Number|clip: Bool|onTap: Action|onLongPress: Action|onHover: Action|onAppear: Action|hover: Style|pressed: Style|focused: Style|transition: Number|ariaLabel: String|id: String",
+    "Wrap one child with theme styling, spacing and optional size. Clickable boxes require an accessible label. onHover runs as the pointer comes over it (event.value true) and leaves (false); onLongPress on a long press; onAppear once, when it first comes on screen. hover:, pressed: and focused: take a Style of what changes then (pressed wins, then hover); transition (milliseconds) animates every change. widthFactor/heightFactor take that share (0 to 1) of the space offered, centred; translateX/translateY move it by pixels without moving its neighbours; blur blurs what's behind it (frosted glass, over a see-through background). ignoreTaps: true lets taps pass by the box and everything in it (a form while it sends). quarterTurns turns it a quarter at a time clockwise, its width and height swapped in the layout (text up a side); rotate only turns its drawing.",
+    "child: Widget|padding: Space or Insets|margin: Space or Insets|alignment: Anchor|background: Color|gradient: Gradient|radius: Radius or Corners|border: Border|shadow: Shadow or BoxShadow or List<BoxShadow>|shape: BoxShape|width: Number|height: Number|minWidth: Number|minHeight: Number|maxWidth: Number|maxHeight: Number|widthFactor: Number|heightFactor: Number|aspectRatio: Number|rotate: Number|quarterTurns: Number|scale: Number|translateX: Number|translateY: Number|blur: Number|opacity: Number|clip: Bool|ignoreTaps: Bool|onTap: Action|onLongPress: Action|onHover: Action|onAppear: Action|hover: Style|pressed: Style|focused: Style|transition: Number|ariaLabel: String|id: String",
     'Box(padding: Space.lg, background: Color.surface, radius: Radius.md, onAppear: SetState(state: "open", value: true), child: Text(child: "Made fresh"))',
   ),
   entry(
@@ -399,8 +434,8 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Text",
     "Content",
-    "Display literal, interpolated or bound text. Null and empty strings render nothing. Use heading role for semantic headings.",
-    "child: String or Number or null|size: FontSize|weight: FontWeight|color: Color|maxLines: Number|align: TextAlign or Align|strike: Bool|role: TextRole|level: Number|fontStyle: FontStyle|letterSpacing: Number|wordSpacing: Number|lineHeight: Number|background: Color|decoration: TextDecoration|decorationColor: Color|decorationStyle: TextDecorationStyle|decorationThickness: Number|fontFamily: String|shadow: Shadow|overflow: TextOverflow|softWrap: Bool|textDirection: TextDirection|semanticsLabel: String",
+    "Display literal, interpolated or bound text. Null and empty strings render nothing. Use heading role for semantic headings. spans: runs of their own style inline, after child (a bold word, a tappable link), wrapping as one paragraph.",
+    "child: String or Number or null|spans: List<Span>|size: FontSize|weight: FontWeight|color: Color|maxLines: Number|align: TextAlign or Align|strike: Bool|role: TextRole|level: Number|fontStyle: FontStyle|letterSpacing: Number|wordSpacing: Number|lineHeight: Number|background: Color|decoration: TextDecoration|decorationColor: Color|decorationStyle: TextDecorationStyle|decorationThickness: Number|fontFamily: String|shadow: Shadow or BoxShadow|overflow: TextOverflow|softWrap: Bool|textDirection: TextDirection|semanticsLabel: String",
     'Text(child: "Welcome", role: TextRole.heading, level: 2, size: FontSize.xl)',
   ),
   entry(
@@ -434,7 +469,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Svg",
     "Content",
-    "An SVG picture from a web address, drawn sharp at any size. label says what it shows (none: it's decoration).",
+    "An SVG picture, drawn sharp at any size: from a web address, or written out as a data:image/svg+xml,<svg …> address. label says what it shows (none: it's decoration).",
     "src!: String|width: Number|height: Number|label: String",
     'Svg(src: "https://example.com/logo.svg", height: 40, label: "Logo")',
   ),
@@ -462,8 +497,8 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Menu",
     "Behavior",
-    "A button that opens a short list of actions, each a MenuItem.",
-    "label!: String|items!: List<Widget>",
+    "A button that opens a short list of actions, each a MenuItem. With icon, the button is that icon alone (⋮ is Icons.moreVertical) and label is its name for screen readers.",
+    "label!: String|items!: List<Widget>|icon: Icons",
     'Menu(label: "More", items: [MenuItem(label: "Share", onTap: Share(url: "https://example.com")), MenuItem(label: "Copy link", onTap: CopyText(text: "https://example.com"))])',
   ),
   entry(
@@ -476,8 +511,8 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Accordion",
     "Layout",
-    "A title that opens and closes to show its child. open: true starts it open.",
-    "title!: String|child!: Widget|open: Bool",
+    "A title that opens and closes to show its child. open: true starts it open. subtitle goes under the title, icon before it.",
+    "title!: String|child!: Widget|open: Bool|subtitle: String|icon: Icons",
     'Accordion(title: "Delivery", child: Text(child: "We deliver within 5 km, 9am to 9pm."))',
   ),
   entry(
@@ -553,11 +588,12 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "TextField",
     "Forms",
-    "Editable input. state is optional; use onChanged to send input.value to a parent callback without declaring local state. Inside Form, provide a name or state binding. onSubmitted also exposes input.value/input.name. value sets the initial value for an unbound field. Empty numeric inputs return null.",
-    "state: String|name: String|label: String|ariaLabel: String|placeholder: String|helperText: String|type: InputType|value: String or Number|rows: Number|required: Bool|disabled: Bool|minLength: Number|maxLength: Number|min: Number|max: Number|clearable: Bool|onChanged: Action|onSubmitted: Action|onFocus: Action|onBlur: Action" +
+    "Editable input. state is optional; use onChanged to send input.value to a parent callback without declaring local state. Inside Form, provide a name or state binding. onSubmitted also exposes input.value/input.name. value sets the initial value for an unbound field. Empty numeric inputs return null. error is a check of your own: a message (state.password.length < 8 ? \"Use 8 or more characters\" : \"\"), shown when it isn't empty, before the other rules. underline: true draws only a line under it (Material's default field), with no corners and no fill unless background is set.",
+    "state: String|name: String|label: String|ariaLabel: String|placeholder: String|helperText: String|type: InputType|value: String or Number|rows: Number|required: Bool|disabled: Bool|error: String|minLength: Number|maxLength: Number|min: Number|max: Number|clearable: Bool|prefixIcon: Icons|suffixIcon: Icons|prefixText: String|suffixText: String|onSuffixTap: Action|suffixLabel: String|onChanged: Action|onSubmitted: Action|onFocus: Action|onBlur: Action" +
       "|" +
-      inputAppearanceParameters,
-    'TextField(state: "query", label: "Search", placeholder: "Find products")',
+      inputAppearanceParameters +
+      "|underline: Bool",
+    'TextField(state: "query", label: "Search", placeholder: "Find products", prefixIcon: Icons.search)',
   ),
   entry(
     "SearchField",
@@ -565,7 +601,8 @@ export const constructors: ReferenceEntry[] = [
     "TextField with search keyboard and a clear button. state is optional: use onChanged with input.value to call a parent action. You can also bind StringState and pass state.query to search(...), such as search(products, state.query, [\"name\"]).",
     "state: String|name: String|label: String|ariaLabel: String|placeholder: String|helperText: String|value: String|required: Bool|disabled: Bool|minLength: Number|maxLength: Number|onChanged: Action|onSubmitted: Action" +
       "|" +
-      inputAppearanceParameters,
+      inputAppearanceParameters +
+      "|underline: Bool",
     'SearchField(state: "query", label: "Search menu", placeholder: "Search products")',
   ),
   entry(
@@ -578,8 +615,8 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Checkbox",
     "Forms",
-    "Editable boolean. state is optional; onChanged exposes input.value/input.checked. You can also bind BoolState or a named form field. required means it must be checked.",
-    "state: String|name: String|label!: String|value: Bool|required: Bool|disabled: Bool|helperText: String|onChanged: Action" +
+    "Editable boolean. state is optional; onChanged exposes input.value/input.checked. You can also bind BoolState or a named form field. required means it must be checked. label is shown beside it; without one (a checkbox beside words of its own), ariaLabel names it for screen readers.",
+    "state: String|name: String|label: String|ariaLabel: String|value: Bool|required: Bool|disabled: Bool|helperText: String|onChanged: Action" +
       "|" +
       inputAppearanceParameters,
     'Checkbox(name: "terms", label: "I accept the terms", required: true)',
@@ -587,8 +624,8 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Switch",
     "Forms",
-    "An on/off switch: a Checkbox drawn as a switch, with the same state, name, form and onChanged (input.value is true or false).",
-    "state: String|name: String|label!: String|value: Bool|required: Bool|disabled: Bool|helperText: String|onChanged: Action" +
+    "An on/off switch: a Checkbox drawn as a switch, with the same state, name, form and onChanged (input.value is true or false). Without a label it's the switch alone, named by ariaLabel.",
+    "state: String|name: String|label: String|ariaLabel: String|value: Bool|required: Bool|disabled: Bool|helperText: String|onChanged: Action" +
       "|" +
       inputAppearanceParameters,
     'Switch(label: "Email me offers", value: true)',
@@ -746,9 +783,30 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Border",
     "Values",
-    "A token-colored border with width from 1 to 4 pixels.",
-    "width!: Number|color: Color",
-    "Border(width: 1, color: Color.border)",
+    "A token-colored border, width in pixels. Name sides (top: true, bottom: true, ...) to draw only those; else all four.",
+    "width!: Number|color: Color|top: Bool|right: Bool|bottom: Bool|left: Bool",
+    "Border(width: 1, color: Color.border, bottom: true)",
+  ),
+  entry(
+    "Span",
+    "Values",
+    "A run of Text(spans:) in its own style; onTap makes it tappable (Terms, a link in a sentence). Unset styles are the Text's.",
+    "text!: String|size: FontSize|weight: FontWeight|color: Color|fontStyle: FontStyle|decoration: TextDecoration|background: Color|fontFamily: String|letterSpacing: Number|onTap: Action",
+    'Text(child: "I agree to the ", spans: [Span(text: "Terms", weight: FontWeight.bold, decoration: TextDecoration.underline, onTap: Navigate(to: "/terms"))])',
+  ),
+  entry(
+    "BoxShadow",
+    "Values",
+    "A shadow of your own for Box(shadow:) or Text(shadow:): its color, blur, x/y offset and spread, in pixels. A list draws them all. With no color, a soft black.",
+    "color: Color|blur: Number|x: Number|y: Number|spread: Number",
+    "Box(shadow: BoxShadow(color: Color.border, blur: 12, y: 4), child: Text(child: \"Lifted\"))",
+  ),
+  entry(
+    "Corners",
+    "Values",
+    "A radius per corner for Box(radius:): topLeft, topRight, bottomRight, bottomLeft, or a side's two corners (top, bottom, left, right). A corner it doesn't name is square.",
+    "topLeft: Radius|topRight: Radius|bottomRight: Radius|bottomLeft: Radius|top: Radius|bottom: Radius|left: Radius|right: Radius",
+    "Box(radius: Corners(top: Radius.lg), background: Color.surface, child: Text(child: \"Sheet\"))",
   ),
   entry(
     "Responsive",
@@ -845,7 +903,7 @@ export const constructors: ReferenceEntry[] = [
     "Style",
     "Values",
     "What a Box changes while it's hovered, pressed or focused: Box(hover: Style(background: Color.surfaceAlt, scale: 1.02)).",
-    "background: Color|border: Border|shadow: Shadow|radius: Radius|opacity: Number|scale: Number|rotate: Number",
+    "background: Color|border: Border|shadow: Shadow or BoxShadow or List<BoxShadow>|radius: Radius|opacity: Number|scale: Number|rotate: Number|translateX: Number|translateY: Number",
     'Box(padding: Space.md, background: Color.surface, transition: 150, hover: Style(background: Color.surfaceAlt), pressed: Style(scale: 0.98), child: Text(child: "Tap me"))',
   ),
   entry(
@@ -952,6 +1010,27 @@ export const constructors: ReferenceEntry[] = [
     "Change one item of a List state (index:) or one field of a Record state (field:).",
     "state!: String|index: Number|field: String|value!: Any",
     'Update(state: "rows", index: i, value: { name: row.name, qty: row.qty + 1 })',
+  ),
+  entry(
+    "PickDate",
+    "Actions",
+    "Open the date picker and keep the day chosen in a String state, as \"2026-12-10\" (show it with formatDate). first and last bound what can be chosen (ISO dates; without them, a hundred years back and ten on). Dismissed, nothing changes.",
+    "state!: String|first: String|last: String",
+    'Button(label: state.day == "" ? "Pick a day" : formatDate(state.day, "EEE d MMM"), onTap: PickDate(state: "day", first: today()))',
+  ),
+  entry(
+    "PickTime",
+    "Actions",
+    "Open the time picker and keep the time chosen in a String state, as \"14:30\". Dismissed, nothing changes.",
+    "state!: String",
+    'Button(label: state.at == "" ? "Pick a time" : state.at, onTap: PickTime(state: "at"))',
+  ),
+  entry(
+    "GoBack",
+    "Actions",
+    "Go back to the page before, as the device's back button does. In the app, on the first page it does nothing; on the website, with no page before (a link opened in a new tab), it opens the entry page.",
+    "",
+    'IconButton(icon: Icons.chevronLeft, ariaLabel: "Back", onTap: GoBack())',
   ),
   entry(
     "Navigate",
@@ -1069,7 +1148,7 @@ export const constructors: ReferenceEntry[] = [
   entry(
     "Route",
     "Page",
-    "Where a page lives: its path, with $params the page's data can read as route.<param>, and its search params (search: Search(…)), read as query.<name>. A field of the Page.",
+    "Where a page lives: its path, with $params the page (its data and its build) reads as route.<param>, and its search params (search: Search(…)), read as query.<name>. A field of the Page.",
     "path!: String|search: Search",
     'route: Route(path: "/stores", search: Search(city: String(default: ""), page: Number(default: 1)))',
   ),
@@ -1302,6 +1381,8 @@ export const functions: ReferenceEntry[] = [
     ["formatNumber", "Format a number with commas between thousands and decimals places (none without).", "formatNumber(stats.visitors)", "n,decimals?"],
     ["percent", "Show a fraction as a percentage: 0.42 is \"42%\".", "percent(stats.conversion, 1)", "n,decimals?"],
     ["abs", "A number without its sign.", "abs(balance)", "n"],
+    ["sin", "The sine of an angle in radians (a full turn is 6.2832): with cos, a point on a circle.", "sin(state.progress * 6.2832)", "n"],
+    ["cos", "The cosine of an angle in radians (a full turn is 6.2832): with sin, a point on a circle.", "cos(state.progress * 6.2832)", "n"],
     // Lists.
     ["sum", "Add up a list's numbers, one field of each item, or what a function (x => …) makes of each.", 'sum(cart.items, line => line.price_cents * line.quantity)', "list,field?"],
     ["last", "Return the last item or null.", "last(orders)", "list"],
@@ -1319,7 +1400,7 @@ export const functions: ReferenceEntry[] = [
     // Dates: ISO text, "2026-11-22" or "2026-11-22T09:30:00Z".
     ["now", "The current moment, as ISO text.", "formatDate(now(), \"HH:mm\")", ""],
     ["today", "Today, as \"2026-11-22\".", "today()", ""],
-    ["formatDate", "Show a date: yyyy yy MMMM MMM MM M dd d EEEE EEE HH H hh h mm ss a, 'quoted words' as they are (\"d MMM yyyy\" without a pattern).", 'formatDate(order.created_at, "EEE d MMM, HH:mm")', "date,pattern?"],
+    ["formatDate", "Show a date, or a time of day (\"14:30\", as h:mm a: 2:30 PM): yyyy yy MMMM MMM MM M dd d EEEE EEE HH H hh h mm ss a, 'quoted words' as they are (\"d MMM yyyy\" without a pattern).", 'formatDate(order.created_at, "EEE d MMM, HH:mm")', "date,pattern?"],
     ["addDays", "A date some days later (earlier, with a negative number).", "addDays(today(), 7)", "date,days"],
     ["daysBetween", "Whole days from one date to another.", "daysBetween(today(), event.date)", "from,to"],
     ["timeAgo", "How long ago a date was (or how long until): \"3 days ago\", \"in 2 hours\".", "timeAgo(order.created_at)", "date"],
@@ -1371,7 +1452,7 @@ export const tokenFamilies: Record<string, string[]> = {
     "warning",
   ],
   FontSize: ["xs", "sm", "md", "lg", "xl", "xxl", "display"],
-  FontWeight: ["regular", "medium", "semibold", "bold"],
+  FontWeight: ["thin", "extralight", "light", "regular", "medium", "semibold", "bold", "extrabold", "black"],
   FontStyle: ["normal", "italic"],
   TextAlign: ["start", "center", "end", "left", "right", "justify"],
   TextDecoration: ["none", "underline", "overline", "lineThrough"],
@@ -1379,6 +1460,8 @@ export const tokenFamilies: Record<string, string[]> = {
   TextOverflow: ["clip", "fade", "ellipsis", "visible"],
   TextDirection: ["ltr", "rtl"],
   BoxShape: ["rectangle", "circle"],
+  // Which way a Dismissible swipes away.
+  SwipeDirection: ["horizontal", "endToStart", "startToEnd"],
   Align: ["start", "center", "end", "stretch"],
   Justify: ["start", "center", "end", "between", "around", "evenly"],
   Axis: ["horizontal", "vertical"],
@@ -1415,7 +1498,7 @@ export const tokenFamilies: Record<string, string[]> = {
     "bottomRight",
   ],
   Size: ["sm", "md", "lg"],
-  Fit: ["cover", "contain"],
+  Fit: ["cover", "contain", "fill", "scaleDown"],
   Side: ["left", "right", "bottom"],
   Tone: ["neutral", "primary", "success", "warning", "danger"],
   ButtonStyle: ["primary", "secondary", "ghost"],

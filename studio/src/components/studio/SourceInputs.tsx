@@ -44,6 +44,12 @@ export interface FieldProps {
   value?: InputValue;
   rows?: number;
   clearable?: boolean;
+  /** A TextField's prefixIcon/prefixText and suffixIcon/suffixText, drawn. */
+  prefix?: ReactNode;
+  suffix?: ReactNode;
+  /** The suffix as a button (a password's show/hide), and its spoken name. */
+  onSuffixTap?(): void;
+  suffixLabel?: string;
   rules: FieldRules;
   options?: ReactNode;
   setBound?(value: InputValue): void;

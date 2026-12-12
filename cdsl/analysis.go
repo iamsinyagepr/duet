@@ -407,7 +407,12 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		base["imports"] = registry.ScopeEntry{Typed: status}
 	}
 	base["viewport"] = registry.ScopeEntry{IsList: true, Fields: []string{"width", "height"}}
-	base["route"] = registry.ScopeEntry{IsList: true, Fields: []string{"path", "pattern", "pageId"}}
+	// A page's own $params, read as route.storeId wherever it is.
+	routeFields := []string{"path", "pattern", "pageId", "params"}
+	if isPage {
+		routeFields = append(routeFields, pageRouteParams(root)...)
+	}
+	base["route"] = registry.ScopeEntry{IsList: true, Fields: routeFields}
 	// Options in scope by their type: a DataOption's is its data type.
 	typedOptions := map[string]string{}
 	for _, option := range result.Options {
@@ -715,8 +720,16 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		if node.Name == "Toggle" && !result.States.Has(Text(node.Arg("state"))) {
 			issue(node, "Unknown state: "+Text(node.Arg("state")))
 		}
-		if node.Name == "Grid" && (node.Arg("cols") != nil) == (node.Arg("minItemWidth") != nil) {
-			issue(node, "Grid requires either cols or minItemWidth.")
+		if node.Name == "Grid" {
+			ways := 0
+			for _, key := range []string{"cols", "minItemWidth", "maxItemWidth"} {
+				if node.Arg(key) != nil {
+					ways++
+				}
+			}
+			if ways != 1 {
+				issue(node, "Grid requires one of cols, minItemWidth or maxItemWidth.")
+			}
 		}
 		if node.Name == "Box" && node.Arg("onTap") != nil && node.Arg("ariaLabel") == nil {
 			issue(node, "A clickable Box requires ariaLabel.")
@@ -1038,4 +1051,19 @@ func fixedValue(e *Expr) bool {
 		return true
 	}
 	return false
+}
+
+var routeParam = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
+
+// pageRouteParams are the $params of a Page's Route(path: "…").
+func pageRouteParams(root *Expr) []string {
+	route := root.Arg("route")
+	if route == nil || route.Kind != Call {
+		return nil
+	}
+	var params []string
+	for _, match := range routeParam.FindAllStringSubmatch(Text(route.Arg("path")), -1) {
+		params = append(params, match[1])
+	}
+	return params
 }

@@ -170,6 +170,9 @@ func (e *editor) claudePrepare(w http.ResponseWriter, r *http.Request) {
 	check := `"` + filepath.ToSlash(self) + `" check --hook`
 	raw, _ := json.Marshal(settings)
 	raw = []byte(strings.ReplaceAll(string(raw), "__DUET_CHECK__", strings.ReplaceAll(check, `"`, `\"`)))
+	// A big build Claude wrote as Flutter (flutter/), imported when it stops (import flutter --hook).
+	importer := `"` + filepath.ToSlash(self) + `" import flutter --hook`
+	raw = []byte(strings.ReplaceAll(string(raw), "__DUET_IMPORT__", strings.ReplaceAll(importer, `"`, `\"`)))
 	if err := os.WriteFile(filepath.Join(dir, "settings.json"), raw, 0o644); err != nil {
 		problem(w, http.StatusInternalServerError, err.Error())
 		return

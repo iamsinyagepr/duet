@@ -33,7 +33,7 @@ test("storefront components use the SDK's widgets and actions", () => {
   assert.match(source("product-grid"), /AddToCart\(product: p, quantity: 1\)/);
   assert.match(source("recent-orders"), /Navigate\(to: Route\.order\(id: o\.id\)\)/);
   assert.match(source("checkout-button"), /disabled: cart\.count == 0/);
-  assert.match(source("account-menu"), /SignOutPreviewCustomer\(\)/);
+  assert.match(source("account-menu"), /SignOut\(\)/);
 });
 
 test("every component and store page is valid Duet", () => {
@@ -91,12 +91,14 @@ test("store templates follow the storefront SDK's flow, and only that", () => {
     for (const page of item.example.pages) {
       assert.match(page.source, /Scaffold\(\s*appBar: \w+Header\(\),\s*body: ScrollView\(/, `${item.id} ${page.id} is a Scaffold`);
       const tab = ["menu", "cart", "orders", "account"].includes(page.id);
-      assert.equal(Boolean(nav) && page.source.includes(`bottomNavigationBar: ${nav}()`), Boolean(nav) && tab, `${item.id} ${page.id}'s bottom navigation`);
+      // On a phone; a desktop window has the header's links instead.
+      const bar = new RegExp(`bottomNavigationBar: (?:If\\(condition: isDesktop\\(\\), then: Empty\\(\\), else: )?${nav}\\(\\)`);
+      assert.equal(Boolean(nav) && bar.test(page.source), Boolean(nav) && tab, `${item.id} ${page.id}'s bottom navigation`);
     }
     const all = item.example.pages.map((page) => page.source).join("\n");
     // Each draws every part itself, on the storefront's data and actions:
     // no ready-made storefront block anywhere.
-    for (const part of ["UseMyLocation", "SearchPlaces", "ChoosePlace", "ChooseCity", "SearchStores", "ChooseStore", "OpenProduct", "AddToCart", "ToggleOption", "AddConfiguredProduct", "ChangeCartLine", "RemoveCartLine", "PlaceOrder", "SetTip", "OpenOrder", "CancelOrder", "RemoveAddress", "SavePreviewAddress", "ResetPreviewPassword"])
+    for (const part of ["UseMyLocation", "SearchPlaces", "ChoosePlace", "ChooseCity", "SearchStores", "ChooseStore", "OpenProduct", "AddToCart", "ToggleOption", "AddConfiguredProduct", "ChangeCartLine", "RemoveCartLine", "PlaceOrder", "SetTip", "OpenOrder", "CancelOrder", "RemoveAddress", "SaveAddress", "ResetPassword"])
       assert.ok(all.includes(part + "("), `${item.id} uses ${part}`);
     // What it reads, imported (DUET.md, Data): the client's places, cities,
     // stores, choices and cart, and the tenant's orders and addresses.

@@ -1,7 +1,7 @@
 // Synced from Duet Studio (studio/src/console/components/studio/config-dialog/AddToken.tsx). Edit it there, then npm run sync.
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "../../../../components/ui";
-import { validCustomTokenName, validHexColor, MAX_CUSTOM_TOKENS } from "../../../../lib/studio/projectConfig";
+import { opaqueHex, validCustomTokenName, validHexColor, withSameAlpha, MAX_CUSTOM_TOKENS } from "../../../../lib/studio/projectConfig";
 
 /**
  * Adds a project-specific token next to the built-ins — Color.brand,
@@ -38,7 +38,7 @@ export function AddToken({
     if (taken(token)) return setProblem(`${family}.${token} already exists.`);
     if (kind === "color") {
       if (!validHexColor(value))
-        return setProblem("Use a six-digit HEX color, like #1a2b3c.");
+        return setProblem("Use a HEX color, like #1a2b3c (or #1a2b3c80 to see through).");
       onAdd(token, value.toLowerCase());
     } else {
       const number = Number(value);
@@ -87,9 +87,9 @@ export function AddToken({
             <input
               type="color"
               aria-label={`Pick new ${family} value`}
-              value={validHexColor(value) ? value : "#000000"}
+              value={opaqueHex(validHexColor(value) ? value : "#000000")}
               disabled={disabled}
-              onChange={(event) => setValue(event.target.value)}
+              onChange={(event) => setValue(withSameAlpha(event.target.value, value))}
             />
             <label className="studio-config-field w-32">
               <span>Value</span>
@@ -97,7 +97,7 @@ export function AddToken({
                 aria-label={`New ${family} value`}
                 className="font-mono"
                 value={value}
-                maxLength={7}
+                maxLength={9}
                 disabled={disabled}
                 onKeyDown={onKeyDown}
                 onChange={(event) => {

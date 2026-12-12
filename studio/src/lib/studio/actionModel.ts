@@ -26,6 +26,9 @@ export interface ActionChoice {
 /** The actions the builder offers, grouped and in plain words. */
 export const ACTION_CHOICES: ActionChoice[] = [
   { name: "Navigate", label: "Go to a page", group: "Navigation" },
+  { name: "GoBack", label: "Go back", group: "Navigation" },
+  { name: "PickDate", label: "Pick a date", group: "State" },
+  { name: "PickTime", label: "Pick a time", group: "State" },
   { name: "OpenProduct", label: "Open a product", group: "Navigation" },
   { name: "ScrollTo", label: "Scroll to a section", group: "Navigation" },
   { name: "SetState", label: "Set a state", group: "State" },

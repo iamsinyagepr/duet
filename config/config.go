@@ -26,15 +26,18 @@ var TokenGroups = map[string]string{
 }
 
 var (
-	hexColor      = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	// #rrggbb, or #rrggbbaa for a see-through colour.
+	hexColor      = regexp.MustCompile(`^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`)
 	customToken   = regexp.MustCompile(`^[a-z][A-Za-z0-9]{0,31}$`)
 	reservedNames = map[string]bool{"constructor": true, "prototype": true, "toString": true, "valueOf": true}
 	iconLibraries = map[string]bool{"material": true, "feather": true, "bootstrap": true}
 	// GoogleMapsKey is a Google API key as Config takes it (projectConfig.ts's GOOGLE_MAPS_KEY).
 	GoogleMapsKey = regexp.MustCompile(`^[A-Za-z0-9_-]{20,100}$`)
-	allowedKeys   = map[string]bool{"colors": true, "darkColors": true, "themeMode": true, "spacing": true, "radii": true, "fontSizes": true, "iconSizes": true, "iconLibrary": true, "pageTransition": true, "googleMapsKey": true, "notice": true, "breakpoints": true}
-	themeModes    = map[string]bool{"light": true, "dark": true, "system": true}
-	sizeMaximums  = map[string]float64{"spacing": 256, "radii": 9999, "fontSizes": 160, "iconSizes": 128}
+	// FontFamily is a Google Fonts family as Config's font takes it (projectConfig.ts's FONT_FAMILY).
+	FontFamily   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*( [A-Za-z0-9]+){0,5}$`)
+	allowedKeys  = map[string]bool{"colors": true, "darkColors": true, "themeMode": true, "spacing": true, "radii": true, "fontSizes": true, "iconSizes": true, "iconLibrary": true, "pageTransition": true, "googleMapsKey": true, "notice": true, "breakpoints": true, "font": true}
+	themeModes   = map[string]bool{"light": true, "dark": true, "system": true}
+	sizeMaximums = map[string]float64{"spacing": 256, "radii": 9999, "fontSizes": 160, "iconSizes": 128}
 )
 
 // ValidHexColor is a six-digit #rrggbb string.
@@ -77,6 +80,10 @@ func Valid(config *js.JSON) bool {
 	}
 	// The Google Maps display key (projectConfig.ts's GOOGLE_MAPS_KEY).
 	if key := config.Field("googleMapsKey"); key != nil && (key.Kind != js.JSONString || !GoogleMapsKey.MatchString(key.String)) {
+		return false
+	}
+	// The typeface (projectConfig.ts's FONT_FAMILY).
+	if font := config.Field("font"); font != nil && (font.Kind != js.JSONString || !FontFamily.MatchString(font.String)) {
 		return false
 	}
 	if transition := config.Field("pageTransition"); transition != nil && (transition.Kind != js.JSONString || !PageTransitions[transition.String]) {

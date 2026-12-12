@@ -1,0 +1,4 @@
+{
+ "name": "usage",
+ "source": "Component(dsl: 1, id: \"test/usage\", name: \"usage\", kind: Kind.section, description: \"Golden case\",\n  states: [StringState(name: \"quantity\", default: \"1\"), BoolState(name: \"open\", default: false)],\n  variants: [Variant(id: \"default\", label: \"Default\", build: Box(width: 120, height: 40, child: FittedBox(fit: Fit.scaleDown, child: Text(child: \"R 1 249,00\", size: FontSize.xl, weight: FontWeight.bold))))])"
+}

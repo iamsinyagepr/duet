@@ -17,6 +17,12 @@
  *
  *   upskale-studio studio-mcp <folder>
  *
+ * And, for a big build Claude wrote as Flutter in the folder's flutter/,
+ * Studio's import of it into the project's pages and components (also the
+ * studio-mcp tool import_flutter):
+ *
+ *   upskale-studio import-flutter [--replace] [folder]
+ *
  * check checks every source with Studio's own parser and language service. Plain,
  * it prints the problems and exits 1 when there are any. With --hook it is
  * silent when the folder is clean and otherwise exits 2 with the problems on
@@ -25,11 +31,11 @@
  * Built into one file by scripts/build-studio-cli.mjs and shipped with the
  * desktop app.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { checkWorkspace, formatProblems, type WorkspaceFile } from "../lib/studio/claudeWorkspace";
 import { runConsoleMcp } from "./consoleMcp";
-import { runStudioMcp } from "./studioMcp";
+import { importFlutterTool, runStudioMcp } from "./studioMcp";
 
 const MAX_FILES = 200;
 
@@ -50,8 +56,21 @@ function readWorkspace(root: string): WorkspaceFile[] {
 
 function main(args: string[]): number {
   const [command, ...rest] = args;
+  if (command === "import-flutter") {
+    const folder = rest.find((arg) => !arg.startsWith("--")) ?? process.cwd();
+    const outcome = importFlutterTool(readWorkspace(folder), rest.includes("--replace") ? "replace" : "add");
+    if (outcome.ok) {
+      for (const file of outcome.write) {
+        mkdirSync(dirname(join(folder, file.path)), { recursive: true });
+        writeFileSync(join(folder, file.path), file.content);
+      }
+      for (const path of outcome.remove) unlinkSync(join(folder, path));
+    }
+    (outcome.ok ? process.stdout : process.stderr).write(outcome.text + "\n");
+    return outcome.ok ? 0 : 1;
+  }
   if (command !== "check") {
-    process.stderr.write("usage: upskale-studio check [--hook] [folder] | console-mcp | studio-mcp <folder>\n");
+    process.stderr.write("usage: upskale-studio check [--hook] [folder] | import-flutter [--replace] [folder] | console-mcp | studio-mcp <folder>\n");
     return 64;
   }
   const hook = rest.includes("--hook");

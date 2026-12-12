@@ -1,14 +1,14 @@
 {
  "sources": {
   "src/studio/fetch.server.ts": "48052a7a02576adf8458b63c0d2825d2eb1aa93c820dd3275eba551c414f1856",
-  "src/studio/functions.ts": "0edc36bada3e7c7bfae93b54af30a8a8c12f2acd3dadf28a0629fc25be74772b",
+  "src/studio/functions.ts": "54c462ddc54153fd617e6a4c7aa083d9ce289987ed6cfc64447013251eb43c30",
   "src/studio/markdown.ts": "5a9ca06f11de776ebc6d8f2f194b8b1f589c03bc088d7bce10ff3a2b5d85ab89",
   "src/studio/messages.ts": "29a7063f1ecd6322582ada2edcc0d29e1670fac6bfe8b8c037a25c723aeca767",
-  "src/studio/runtime.tsx": "6b2a5c3bfc08ac89ed572fb8cd38572e83c298d1a657b554a3398791728ff0f4",
+  "src/studio/runtime.tsx": "f0d06482c613abfe688b02ff24f4d02147899d7dc1f0622371476d486a264cc5",
   "src/studio/storefront.ts": "2bba67a2f60457c033d521b76f91fcde0b1144fb34f084306ef57f2761a27f43",
   "src/studio/visitor.ts": "9d79b7bb7c19f2b4054d02a1745b3649b764df988c83dcf994b876aaed0c0a22",
-  "src/studio/widgets.tsx": "580a69c2846b4b2f780ee417e90db51ec6d9d6f80d3db48d1ab1d188b2f5a4b4",
-  "src/studio/studio.css": "2748343114ea274ad3c9e1dfa14248ab70e4eaac17411f24ce30ca356f98f586"
+  "src/studio/widgets.tsx": "ccb3d635129e8d55628cfa76fede165224ac7c0706640ab5c12fd16f72aebaf5",
+  "src/studio/studio.css": "5ef6fa1d4af860993e6cda0194ba3e6e0d0166be708d06d8fd461cae04ce9e46"
  },
  "files": [
   {
@@ -41,6 +41,13 @@
      "kind": "named",
      "imported": "createContext",
      "type": false
+    },
+    {
+     "local": "CSSProperties",
+     "module": "react",
+     "kind": "named",
+     "imported": "CSSProperties",
+     "type": true
     },
     {
      "local": "Fragment",
@@ -289,6 +296,13 @@
      "module": "react",
      "kind": "named",
      "imported": "ReactElement",
+     "type": true
+    },
+    {
+     "local": "ReactPointerEvent",
+     "module": "react",
+     "kind": "named",
+     "imported": "PointerEvent",
      "type": true
     },
     {
@@ -710,7 +724,7 @@
    "names": [
     "parseDate"
    ],
-   "code": "/** A date's text as a Date: a day at local midnight, a moment as it says; null when it isn't one. */\nfunction parseDate(value: unknown): Date | null {\n  const given = text(value).trim();\n  if (!given) return null;\n  const day = DAY.exec(given);\n  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(given);\n  return Number.isNaN(date.getTime()) ? null : date;\n}",
+   "code": "/** A date's text as a Date: a day at local midnight, a moment as it says; null when it isn't one. */\nfunction parseDate(value: unknown): Date | null {\n  const given = text(value).trim();\n  if (!given) return null;\n  const day = DAY.exec(given);\n  // A time of day on its own (\"14:30\", as PickTime keeps it) is today's.\n  const time = /^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/.exec(given);\n  if (time) {\n    const today = new Date();\n    return Number(time[1]) < 24 && Number(time[2]) < 60 ? new Date(today.getFullYear(), today.getMonth(), today.getDate(), Number(time[1]), Number(time[2]), Number(time[3] ?? 0)) : null;\n  }\n  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(given);\n  return Number.isNaN(date.getTime()) ? null : date;\n}",
    "dependencies": [
     "functions:DAY",
     "functions:text"
@@ -795,7 +809,7 @@
    "names": [
     "LIBRARY_FUNCTIONS"
    ],
-   "code": "// ------------------------------------------------------------- the library\n\n/** The functions this file has, by name. */\nexport const LIBRARY_FUNCTIONS = new Set([\n  \"replace\", \"split\", \"trim\", \"startsWith\", \"endsWith\", \"padStart\",\n  \"formatNumber\", \"percent\", \"abs\",\n  \"sum\", \"last\", \"reverse\", \"unique\", \"sort\", \"map\", \"find\", \"any\", \"all\", \"groupBy\",\n  \"now\", \"today\", \"formatDate\", \"addDays\", \"daysBetween\", \"timeAgo\",\n]);",
+   "code": "// ------------------------------------------------------------- the library\n\n/** The functions this file has, by name. */\nexport const LIBRARY_FUNCTIONS = new Set([\n  \"replace\", \"split\", \"trim\", \"startsWith\", \"endsWith\", \"padStart\",\n  \"formatNumber\", \"percent\", \"abs\", \"sin\", \"cos\",\n  \"sum\", \"last\", \"reverse\", \"unique\", \"sort\", \"map\", \"find\", \"any\", \"all\", \"groupBy\",\n  \"now\", \"today\", \"formatDate\", \"addDays\", \"daysBetween\", \"timeAgo\",\n]);",
    "dependencies": [],
    "imports": [],
    "classes": [],
@@ -821,7 +835,7 @@
    "names": [
     "libraryFunction"
    ],
-   "code": "/** One of the library's functions, run on its arguments (now: the time it runs at). */\nexport function libraryFunction(name: string, args: unknown[], now: Date = new Date()): unknown {\n  const [a, b, c] = args;\n  const list = Array.isArray(a) ? (a as unknown[]) : [];\n  switch (name) {\n    case \"replace\": return a == null ? null : text(a).split(text(b)).join(text(c));\n    case \"split\": return a == null ? [] : text(b) === \"\" ? [...text(a)] : text(a).split(text(b));\n    case \"trim\": return a == null ? null : text(a).trim();\n    case \"startsWith\": return text(a).startsWith(text(b));\n    case \"endsWith\": return text(a).endsWith(text(b));\n    case \"padStart\": return text(a).padStart(Math.max(0, int(b)), c == null || text(c) === \"\" ? \" \" : text(c));\n    case \"formatNumber\": return formatNumber(a, b);\n    case \"percent\": return formatNumber(num(a) * 100, b) + \"%\";\n    case \"abs\": return Math.abs(num(a));\n    case \"sum\": return list.reduce<number>((total, item) => total + num(field(item, b)), 0);\n    case \"last\": return list.length ? list[list.length - 1] : null;\n    case \"map\": return list.slice(0, 1000).map((item) => field(item, b));\n    case \"filter\": return list.filter((item) => truthy(field(item, b))).slice(0, 200);\n    case \"find\": return list.find((item) => truthy(field(item, b))) ?? null;\n    case \"any\": return list.some((item) => truthy(field(item, b)));\n    case \"all\": return list.every((item) => truthy(field(item, b)));\n    case \"groupBy\": {\n      // [{ key, items }], in the order each key first comes.\n      const groups = new Map<string, { key: unknown; items: unknown[] }>();\n      for (const item of list) {\n        const key = field(item, b) ?? null;\n        const id = JSON.stringify(key);\n        if (!groups.has(id)) groups.set(id, { key, items: [] });\n        groups.get(id)!.items.push(item);\n      }\n      return [...groups.values()];\n    }\n    case \"reverse\": return [...list].reverse();\n    case \"unique\": {\n      const seen = new Set<string>();\n      return list.filter((item) => {\n        const key = JSON.stringify(field(item, b) ?? null);\n        if (seen.has(key)) return false;\n        seen.add(key);\n        return true;\n      });\n    }\n    case \"sort\": {\n      // Stable: what compares equal keeps its order; an item without the field goes last.\n      const descending = c === true;\n      return list\n        .map((item, index) => ({ item, index }))\n        .sort((x, y) => {\n          const p = field(x.item, b),\n            q = field(y.item, b);\n          const order = p == null || q == null ? compare(p, q) : descending ? compare(q, p) : compare(p, q);\n          return order !== 0 ? order : x.index - y.index;\n        })\n        .map(({ item }) => item);\n    }\n    case \"now\": return now.toISOString();\n    case \"today\": return dayText(now);\n    case \"formatDate\": return formatDate(a, b);\n    case \"addDays\": {\n      const date = parseDate(a);\n      if (!date) return null;\n      const moved = new Date(date.getFullYear(), date.getMonth(), date.getDate() + int(b), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());\n      return DAY.test(text(a).trim()) ? dayText(moved) : moved.toISOString();\n    }\n    case \"daysBetween\": {\n      const from = parseDate(a),\n        to = parseDate(b);\n      return from && to ? Math.round((startOfDay(to) - startOfDay(from)) / 86400000) : 0;\n    }\n    case \"timeAgo\": return timeAgo(a, now);\n  }\n  return null;\n}",
+   "code": "/** One of the library's functions, run on its arguments (now: the time it runs at). */\nexport function libraryFunction(name: string, args: unknown[], now: Date = new Date()): unknown {\n  const [a, b, c] = args;\n  const list = Array.isArray(a) ? (a as unknown[]) : [];\n  switch (name) {\n    case \"replace\": return a == null ? null : text(a).split(text(b)).join(text(c));\n    case \"split\": return a == null ? [] : text(b) === \"\" ? [...text(a)] : text(a).split(text(b));\n    case \"trim\": return a == null ? null : text(a).trim();\n    case \"startsWith\": return text(a).startsWith(text(b));\n    case \"endsWith\": return text(a).endsWith(text(b));\n    case \"padStart\": return text(a).padStart(Math.max(0, int(b)), c == null || text(c) === \"\" ? \" \" : text(c));\n    case \"formatNumber\": return formatNumber(a, b);\n    case \"percent\": return formatNumber(num(a) * 100, b) + \"%\";\n    case \"abs\": return Math.abs(num(a));\n    case \"sin\": return Math.sin(num(a));\n    case \"cos\": return Math.cos(num(a));\n    case \"sum\": return list.reduce<number>((total, item) => total + num(field(item, b)), 0);\n    case \"last\": return list.length ? list[list.length - 1] : null;\n    case \"map\": return list.slice(0, 1000).map((item) => field(item, b));\n    case \"filter\": return list.filter((item) => truthy(field(item, b))).slice(0, 200);\n    case \"find\": return list.find((item) => truthy(field(item, b))) ?? null;\n    case \"any\": return list.some((item) => truthy(field(item, b)));\n    case \"all\": return list.every((item) => truthy(field(item, b)));\n    case \"groupBy\": {\n      // [{ key, items }], in the order each key first comes.\n      const groups = new Map<string, { key: unknown; items: unknown[] }>();\n      for (const item of list) {\n        const key = field(item, b) ?? null;\n        const id = JSON.stringify(key);\n        if (!groups.has(id)) groups.set(id, { key, items: [] });\n        groups.get(id)!.items.push(item);\n      }\n      return [...groups.values()];\n    }\n    case \"reverse\": return [...list].reverse();\n    case \"unique\": {\n      const seen = new Set<string>();\n      return list.filter((item) => {\n        const key = JSON.stringify(field(item, b) ?? null);\n        if (seen.has(key)) return false;\n        seen.add(key);\n        return true;\n      });\n    }\n    case \"sort\": {\n      // Stable: what compares equal keeps its order; an item without the field goes last.\n      const descending = c === true;\n      return list\n        .map((item, index) => ({ item, index }))\n        .sort((x, y) => {\n          const p = field(x.item, b),\n            q = field(y.item, b);\n          const order = p == null || q == null ? compare(p, q) : descending ? compare(q, p) : compare(p, q);\n          return order !== 0 ? order : x.index - y.index;\n        })\n        .map(({ item }) => item);\n    }\n    case \"now\": return now.toISOString();\n    case \"today\": return dayText(now);\n    case \"formatDate\": return formatDate(a, b);\n    case \"addDays\": {\n      const date = parseDate(a);\n      if (!date) return null;\n      const moved = new Date(date.getFullYear(), date.getMonth(), date.getDate() + int(b), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());\n      return DAY.test(text(a).trim()) ? dayText(moved) : moved.toISOString();\n    }\n    case \"daysBetween\": {\n      const from = parseDate(a),\n        to = parseDate(b);\n      return from && to ? Math.round((startOfDay(to) - startOfDay(from)) / 86400000) : 0;\n    }\n    case \"timeAgo\": return timeAgo(a, now);\n  }\n  return null;\n}",
    "dependencies": [
     "functions:DAY",
     "functions:compare",
@@ -1036,7 +1050,7 @@
    "names": [
     "Settings"
    ],
-   "code": "// ------------------------------------------------------------ configuration\n\ninterface Settings {\n  apiBaseUrl: string;\n  storeId: string;\n  entryPath: string;\n  routePaths: Record<string, string>;\n  /** What the pages fetch themselves (their Data settings): \"menu\", \"cities\". */\n  pageResources?: string[];\n  /** Where tablet and desktop widths start (Config's breakpoints). */\n  breakpoints?: { tablet: number; desktop: number };\n  /** What t(\"key\") says in each language, and the project's own language. */\n  messages?: DuetMessages;\n  language?: string;\n  /** The project's own sign-in (duet.json's providers.auth), through /studio-auth. */\n  auth?: boolean;\n}",
+   "code": "// ------------------------------------------------------------ configuration\n\ninterface Settings {\n  apiBaseUrl: string;\n  storeId: string;\n  entryPath: string;\n  routePaths: Record<string, string>;\n  /** What the pages fetch themselves (their Data settings): \"menu\", \"cities\". */\n  pageResources?: string[];\n  /** Where tablet and desktop widths start (Config's breakpoints). */\n  breakpoints?: { tablet: number; desktop: number };\n  /** What t(\"key\") says in each language, and the project's own language. */\n  messages?: DuetMessages;\n  language?: string;\n  /** The project's own sign-in (duet.json's providers.auth), through /studio-auth. */\n  auth?: boolean;\n  /** The typeface everything is set in (Config's font), a Google Fonts family. */\n  font?: string;\n}",
    "dependencies": [
     "messages:DuetMessages"
    ],
@@ -1640,10 +1654,11 @@
    "names": [
     "border"
    ],
-   "code": "export function border(width: unknown, color: unknown) {\n  return { $: \"Border\", width: Math.max(0, num(width)), color: paint(color) ?? \"var(--studio-border)\" };\n}",
+   "code": "/** Border(width:, color:), on its sides [top, right, bottom, left] when it names them. */\nexport function border(width: unknown, color: unknown, sides?: unknown[]) {\n  return {\n    $: \"Border\",\n    width: Math.max(0, num(width)),\n    color: paint(color) ?? \"var(--studio-border)\",\n    sides: sides?.map((side) => truthy(side)),\n  };\n}",
    "dependencies": [
     "runtime:num",
     "runtime:paint",
+    "runtime:truthy",
     "runtime:width"
    ],
    "imports": [],
@@ -1669,12 +1684,106 @@
    "always": false
   },
   {
+   "id": "runtime:borderStyle",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "borderStyle"
+   ],
+   "code": "/** A Border as style: all four sides, or only the ones it names. */\nexport function borderStyle(value: unknown): CSSProperties {\n  const all = borderCss(value);\n  if (!all) return {};\n  const sides = (value as Json).sides as boolean[] | undefined;\n  if (!sides) return { border: all };\n  const [top, right, bottom, left] = sides;\n  const none = \"none\";\n  return { borderTop: top ? all : none, borderRight: right ? all : none, borderBottom: bottom ? all : none, borderLeft: left ? all : none };\n}",
+   "dependencies": [
+    "runtime:borderCss",
+    "storefront:Json"
+   ],
+   "imports": [
+    "CSSProperties",
+    "Json"
+   ],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:span",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "span"
+   ],
+   "code": "/** Span(text:, …): a run of Text(spans:), tappable with onTap. */\nexport function span(style: Json, onTap?: (event: Event) => void) {\n  return { $: \"Span\", ...style, onTap };\n}",
+   "dependencies": [
+    "runtime:Event",
+    "storefront:Json"
+   ],
+   "imports": [
+    "Json"
+   ],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:boxShadow",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "boxShadow"
+   ],
+   "code": "/** BoxShadow(color:, blur:, x:, y:, spread:). */\nexport function boxShadow(color: unknown, blur: unknown, x: unknown, y: unknown, spread: unknown) {\n  return { $: \"BoxShadow\", color: paint(color) ?? \"rgba(0,0,0,0.2)\", blur: num(blur), x: num(x), y: num(y), spread: num(spread) };\n}",
+   "dependencies": [
+    "runtime:num",
+    "runtime:paint"
+   ],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:SHADOW_DEPTHS",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "SHADOW_DEPTHS"
+   ],
+   "code": "const SHADOW_DEPTHS: Record<string, [number, number]> = { sm: [1, 3], md: [4, 14], lg: [10, 30] };",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:shadowCss",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "shadowCss"
+   ],
+   "code": "/** A Shadow token, a BoxShadow or a list of them, as CSS (text-shadow when text: no spread). */\nexport function shadowCss(value: unknown, text = false): string | undefined {\n  const one = (shadow: unknown): string | undefined => {\n    if (typeof shadow === \"string\") {\n      const depth = SHADOW_DEPTHS[shadow];\n      if (!depth) return undefined;\n      return text\n        ? `0 ${depth[0] / 2}px ${depth[1] / 2}px rgba(0,0,0,0.25)`\n        : `0 ${depth[0]}px ${depth[1]}px rgba(0,0,0,0.14)`;\n    }\n    if (!shadow || typeof shadow !== \"object\" || (shadow as Json).$ !== \"BoxShadow\") return undefined;\n    const s = shadow as Json;\n    return `${s.x}px ${s.y}px ${s.blur}px${text ? \"\" : ` ${s.spread}px`} ${s.color}`;\n  };\n  const all = (Array.isArray(value) ? value : [value]).map(one).filter(Boolean);\n  return all.length ? all.join(\", \") : undefined;\n}",
+   "dependencies": [
+    "runtime:SHADOW_DEPTHS",
+    "runtime:text",
+    "storefront:Json"
+   ],
+   "imports": [
+    "Json"
+   ],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:corners",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "corners"
+   ],
+   "code": "/** Corners(...) as a CSS border-radius: top left, top right, bottom right, bottom left. */\nexport function corners(topLeft: unknown, topRight: unknown, bottomRight: unknown, bottomLeft: unknown) {\n  return [topLeft, topRight, bottomRight, bottomLeft].map((r) => Math.max(0, num(r)) + \"px\").join(\" \");\n}",
+   "dependencies": [
+    "runtime:num"
+   ],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
    "id": "runtime:paint",
    "file": "src/studio/runtime.tsx",
    "names": [
     "paint"
    ],
-   "code": "/** A colour: a theme variable (Color.primary) or a six-digit hex. */\nexport function paint(value: unknown): string | undefined {\n  if (typeof value !== \"string\") return undefined;\n  if (value.startsWith(\"var(--studio-\") || /^#[0-9a-fA-F]{6}$/.test(value)) return value;\n  return undefined;\n}",
+   "code": "/** A colour: a theme variable (Color.primary) or a hex, six digits or eight (with alpha). */\nexport function paint(value: unknown): string | undefined {\n  if (typeof value !== \"string\") return undefined;\n  if (value.startsWith(\"var(--studio-\") || /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)) return value;\n  return undefined;\n}",
    "dependencies": [],
    "imports": [],
    "classes": [],
@@ -2122,7 +2231,8 @@
    ],
    "code": "/** A long ForEach's items after the first hundred, a hundred more each time its end comes near. */\nfunction EachRest({ items, build }: { items: unknown[]; build: (item: any, index: number) => ReactNode }) {\n  const [shown, setShown] = useState(EACH_AT_ONCE);\n  const end = useRef<HTMLSpanElement>(null);\n  useEffect(() => {\n    const node = end.current;\n    if (!node || shown >= items.length) return;\n    const observer = new IntersectionObserver(\n      (entries) => {\n        if (entries.some((entry) => entry.isIntersecting)) setShown((count) => Math.min(items.length, count + EACH_AT_ONCE));\n      },\n      { rootMargin: \"800px\" },\n    );\n    observer.observe(node);\n    return () => observer.disconnect();\n  }, [shown, items.length]);\n  return (\n    <>\n      {items.slice(EACH_AT_ONCE, shown).map((item, index) => build(item, EACH_AT_ONCE + index))}\n      {shown < items.length && <span ref={end} aria-hidden=\"true\" style={{ display: \"block\", height: 1, gridColumn: \"1 / -1\" }} />}\n    </>\n  );\n}",
    "dependencies": [
-    "runtime:EACH_AT_ONCE"
+    "runtime:EACH_AT_ONCE",
+    "runtime:span"
    ],
    "imports": [
     "ReactNode",
@@ -2533,7 +2643,7 @@
    "names": [
     "useStudio"
    ],
-   "code": "/** What a compiled component reads: the bindings, and how to act. */\nexport function useStudio(): Studio {\n  const version = useSyncExternalStore(storefront.subscribe, storefront.getVersion, storefront.getVersion);\n  const page = useContext(PageContext);\n  const params = useParams({ strict: false }) as Record<string, string>;\n  const location = useLocation();\n  const viewport = useViewport();\n  const queryClient = useQueryClient();\n  const sf = storefront;\n  routeParams = params;\n  // The store a page's address names is the chosen store (its cart, its\n  // header), whatever was chosen before.\n  const addressStore = params.storeId;\n  useEffect(() => {\n    if (!addressStore || !sf.connected) return;\n    if (sf.store?.id === addressStore || sf.store?.slug === addressStore) return;\n    sf.selectStore(addressStore).catch(() => {});\n  }, [addressStore, sf]);\n  const productId = params.productId;\n  const orderId = params.orderId;\n  useEffect(() => {\n    // An order opened by its address (a link, a reload): fetched and followed.\n    if (orderId && sf.connected && sf.order?.id !== orderId && sf.order?.order_number !== orderId) {\n      sf.openOrder(orderId).catch((failure) => notice(errorText(failure)));\n    }\n  }, [orderId, sf]);\n  const bindings = useMemo(() => {\n    let product: Json | null = null;\n    if (productId) {\n      product =\n        sf.openProduct && String(sf.openProduct.id) === productId\n          ? sf.openProduct\n          : (sf.products.find((item) => String(item.id) === productId) ?? null);\n    }\n    const imported = importedBindings(page.data);\n    // An imported product is the one the page's options are chosen for.\n    if (imported.product && typeof imported.product === \"object\") product = imported.product;\n    const out: Json = {\n      ...sf.bindings(product),\n      ...(settings.auth && accountBindings()),\n      viewport,\n      route: { pageId: page.pageId, pattern: page.pattern, path: location.pathname, params },\n    };\n    if (product) {\n      out.product = product;\n      out.selectedProductId = product.id;\n      out.addonGroups = product.addon_groups ?? [];\n    }\n    // The page's own imports, by their names: over any built-in of the same\n    // name. The storefront's own state stays under $storefront: a page's\n    // Client import named cart or stores (reshaped, rt.useClient) must not\n    // hide the cart or the store list it's read from (client()).\n    return { ...out, ...imported, $storefront: out };\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, [version, page, location.pathname, viewport, productId, JSON.stringify(params)]);\n  // After signing in or out (the project's own sign-in): everything asked\n  // for again, as the visitor now is.\n  useEffect(() => {\n    refreshAll = () => {\n      // What only a page's loader reads (ensureQueryData keeps it, stale or\n      // not) is dropped, so the loader asks again; what's on screen, in place.\n      queryClient.removeQueries({ type: \"inactive\" });\n      void queryClient.invalidateQueries();\n      void router?.invalidate();\n    };\n  }, [queryClient]);\n  return useMemo(\n    () => ({\n      bindings,\n      navigate,\n      notice,\n      run: runAction,\n      form: (id: string) => forms.get(id) ?? null,\n      request,\n      // One import again: its query marked stale, then the page's loader\n      // (a server import) and its queries (a browser one) ask once more.\n      refetch: (name: string) => {\n        // A server import only the loader reads is dropped, so it's asked again.\n        queryClient.removeQueries({ queryKey: [page.pageId, name], type: \"inactive\" });\n        void queryClient.invalidateQueries({ queryKey: [page.pageId, name] });\n        void router?.invalidate();\n      },\n      // The page's, or a component's own (component:<Name>/<name>).\n      loadMore: (name: string) => (pagers.get(page.pageId + \"/\" + name) ?? [...pagers].find(([key]) => key.endsWith(\"/\" + name))?.[1])?.(),\n    }),\n    [bindings, queryClient, page.pageId],\n  );\n}",
+   "code": "/** What a compiled component reads: the bindings, and how to act. */\nexport function useStudio(): Studio {\n  const version = useSyncExternalStore(storefront.subscribe, storefront.getVersion, storefront.getVersion);\n  const page = useContext(PageContext);\n  const params = useParams({ strict: false }) as Record<string, string>;\n  const location = useLocation();\n  const viewport = useViewport();\n  const queryClient = useQueryClient();\n  const sf = storefront;\n  routeParams = params;\n  // The store a page's address names is the chosen store (its cart, its\n  // header), whatever was chosen before.\n  const addressStore = params.storeId;\n  useEffect(() => {\n    if (!addressStore || !sf.connected) return;\n    if (sf.store?.id === addressStore || sf.store?.slug === addressStore) return;\n    sf.selectStore(addressStore).catch(() => {});\n  }, [addressStore, sf]);\n  const productId = params.productId;\n  const orderId = params.orderId;\n  useEffect(() => {\n    // An order opened by its address (a link, a reload): fetched and followed.\n    if (orderId && sf.connected && sf.order?.id !== orderId && sf.order?.order_number !== orderId) {\n      sf.openOrder(orderId).catch((failure) => notice(errorText(failure)));\n    }\n  }, [orderId, sf]);\n  const bindings = useMemo(() => {\n    let product: Json | null = null;\n    if (productId) {\n      product =\n        sf.openProduct && String(sf.openProduct.id) === productId\n          ? sf.openProduct\n          : (sf.products.find((item) => String(item.id) === productId) ?? null);\n    }\n    const imported = importedBindings(page.data);\n    // An imported product is the one the page's options are chosen for.\n    if (imported.product && typeof imported.product === \"object\") product = imported.product;\n    const out: Json = {\n      ...sf.bindings(product),\n      ...(settings.auth && accountBindings()),\n      viewport,\n      // A page's $params read as route.storeId, as in its data.\n      route: { ...params, pageId: page.pageId, pattern: page.pattern, path: location.pathname, params },\n    };\n    if (product) {\n      out.product = product;\n      out.selectedProductId = product.id;\n      out.addonGroups = product.addon_groups ?? [];\n    }\n    // The page's own imports, by their names: over any built-in of the same\n    // name. The storefront's own state stays under $storefront: a page's\n    // Client import named cart or stores (reshaped, rt.useClient) must not\n    // hide the cart or the store list it's read from (client()).\n    return { ...out, ...imported, $storefront: out };\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n  }, [version, page, location.pathname, viewport, productId, JSON.stringify(params)]);\n  // After signing in or out (the project's own sign-in): everything asked\n  // for again, as the visitor now is.\n  useEffect(() => {\n    refreshAll = () => {\n      // What only a page's loader reads (ensureQueryData keeps it, stale or\n      // not) is dropped, so the loader asks again; what's on screen, in place.\n      queryClient.removeQueries({ type: \"inactive\" });\n      void queryClient.invalidateQueries();\n      void router?.invalidate();\n    };\n  }, [queryClient]);\n  return useMemo(\n    () => ({\n      bindings,\n      navigate,\n      notice,\n      run: runAction,\n      form: (id: string) => forms.get(id) ?? null,\n      request,\n      // One import again: its query marked stale, then the page's loader\n      // (a server import) and its queries (a browser one) ask once more.\n      refetch: (name: string) => {\n        // A server import only the loader reads is dropped, so it's asked again.\n        queryClient.removeQueries({ queryKey: [page.pageId, name], type: \"inactive\" });\n        void queryClient.invalidateQueries({ queryKey: [page.pageId, name] });\n        void router?.invalidate();\n      },\n      // The page's, or a component's own (component:<Name>/<name>).\n      loadMore: (name: string) => (pagers.get(page.pageId + \"/\" + name) ?? [...pagers].find(([key]) => key.endsWith(\"/\" + name))?.[1])?.(),\n    }),\n    [bindings, queryClient, page.pageId],\n  );\n}",
    "dependencies": [
     "runtime:PageContext",
     "runtime:Studio",
@@ -2635,6 +2745,62 @@
    "imports": [
     "Json"
    ],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:pickNative",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "pickNative"
+   ],
+   "code": "/**\n * PickDate and PickTime: the browser's own picker (an input's showPicker),\n * from the value there is. What's chosen (\"2026-12-10\", \"14:30\"), or null\n * when it's dismissed or the browser has no picker.\n */\nexport function pickNative(type: \"date\" | \"time\", current: unknown, min?: unknown, max?: unknown): Promise<string | null> {\n  return new Promise((resolve) => {\n    const input = document.createElement(\"input\");\n    input.type = type;\n    input.value = typeof current === \"string\" ? current : \"\";\n    if (typeof min === \"string\" && min) input.min = min.slice(0, 10);\n    if (typeof max === \"string\" && max) input.max = max.slice(0, 10);\n    // Out of sight, but in the page, so the picker opens where it can.\n    Object.assign(input.style, { position: \"fixed\", bottom: \"0\", left: \"50%\", opacity: \"0\", width: \"1px\", height: \"1px\", pointerEvents: \"none\" });\n    let done = false;\n    const finish = (value: string | null) => {\n      if (done) return;\n      done = true;\n      input.remove();\n      resolve(value);\n    };\n    input.addEventListener(\"change\", () => finish(input.value || null));\n    input.addEventListener(\"cancel\", () => finish(null));\n    input.addEventListener(\"blur\", () => window.setTimeout(() => finish(null), 300));\n    document.body.append(input);\n    try {\n      input.showPicker();\n    } catch {\n      input.focus();\n      input.click();\n    }\n  });\n}",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:pickDate",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "pickDate"
+   ],
+   "code": "export const pickDate = (current: unknown, first?: unknown, last?: unknown) => pickNative(\"date\", current, first, last);",
+   "dependencies": [
+    "runtime:pickNative"
+   ],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:pickTime",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "pickTime"
+   ],
+   "code": "export const pickTime = (current: unknown) => pickNative(\"time\", current);",
+   "dependencies": [
+    "runtime:pickNative"
+   ],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "runtime:goBack",
+   "file": "src/studio/runtime.tsx",
+   "names": [
+    "goBack"
+   ],
+   "code": "/** GoBack: the page before, or (none: a link opened in a new tab) the entry page. */\nexport function goBack() {\n  window.dispatchEvent(new CustomEvent(\"studio:navigate\"));\n  const history = router?.history as { canGoBack?: () => boolean; back(): void } | undefined;\n  if (history?.canGoBack?.() ?? window.history.length > 1) history?.back();\n  else navigate(settings.entryPath || \"/\", undefined, undefined, true);\n}",
+   "dependencies": [
+    "runtime:navigate",
+    "runtime:router",
+    "runtime:settings"
+   ],
+   "imports": [],
    "classes": [],
    "always": false
   },
@@ -3128,7 +3294,7 @@
    "names": [
     "siteHead"
    ],
-   "code": "/** Every page's head: the business's website settings (Studio's Release, SEO). */\nexport function siteHead(value: Site, stylesheets: string[]) {\n  site = value;\n  const name = value.app_name ?? \"\";\n  const title = value.title || name;\n  const meta: Meta[] = [\n    { charSet: \"utf-8\" },\n    { name: \"viewport\", content: \"width=device-width, initial-scale=1, viewport-fit=cover\" },\n    { title },\n    { property: \"og:type\", content: \"website\" },\n    { property: \"og:site_name\", content: value.site_name || name },\n    { property: \"og:title\", content: title },\n    { name: \"twitter:card\", content: https(value.image_url) ? \"summary_large_image\" : \"summary\" },\n  ];\n  if (value.theme_color) meta.push({ name: \"theme-color\", content: value.theme_color });\n  if (value.description)\n    meta.push({ name: \"description\", content: value.description }, { property: \"og:description\", content: value.description });\n  if (https(value.image_url)) {\n    meta.push({ property: \"og:image\", content: value.image_url! }, { name: \"twitter:image\", content: value.image_url! });\n    if (value.image_alt) meta.push({ property: \"og:image:alt\", content: value.image_alt });\n  }\n  if (value.keywords) meta.push({ name: \"keywords\", content: value.keywords });\n  if (value.locale) meta.push({ property: \"og:locale\", content: value.locale });\n  if (value.twitter_handle) meta.push({ name: \"twitter:site\", content: value.twitter_handle });\n  if (value.google_verification) meta.push({ name: \"google-site-verification\", content: value.google_verification });\n  if (value.bing_verification) meta.push({ name: \"msvalidate.01\", content: value.bing_verification });\n  if (value.indexable === false || value.follow === false)\n    meta.push({\n      name: \"robots\",\n      content: `${value.indexable === false ? \"noindex\" : \"index\"}, ${value.follow === false ? \"nofollow\" : \"follow\"}`,\n    });\n  const links = [\n    ...stylesheets.map((href) => ({ rel: \"stylesheet\", href })),\n    { rel: \"manifest\", href: \"/manifest.json\" },\n    // Only the business's own icon: linking ones that aren't there is a 404.\n    ...(value.has_icon\n      ? [\n          { rel: \"icon\", href: \"/favicon.png\" },\n          { rel: \"apple-touch-icon\", href: \"/icons/Icon-192.png\" },\n        ]\n      : []),\n    { rel: \"preconnect\", href: \"https://fonts.googleapis.com\" },\n    { rel: \"preconnect\", href: \"https://fonts.gstatic.com\", crossOrigin: \"anonymous\" as const },\n    {\n      rel: \"stylesheet\",\n      href: \"https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap\",\n    },\n  ];\n  // The business as structured data, for search's rich results.\n  const business = value.business ?? {};\n  const siteUrl = https(value.site_url).replace(/\\/$/, \"\");\n  const ld: Json = { \"@context\": \"https://schema.org\", \"@type\": business.type || \"LocalBusiness\", name: value.site_name || name };\n  const fields: [string, unknown][] = [\n    [\"description\", value.description],\n    [\"url\", siteUrl && siteUrl + \"/\"],\n    [\"image\", https(value.image_url)],\n    [\"telephone\", business.phone],\n    [\"email\", business.email],\n    [\"priceRange\", business.price_range],\n    [\"servesCuisine\", business.cuisine],\n  ];\n  for (const [key, field] of fields) if (field) ld[key] = field;\n  const parts: [string, string][] = [\n    [\"streetAddress\", \"street\"],\n    [\"addressLocality\", \"city\"],\n    [\"addressRegion\", \"region\"],\n    [\"postalCode\", \"postal_code\"],\n    [\"addressCountry\", \"country\"],\n  ];\n  const address = Object.fromEntries(parts.filter(([, from]) => business[from]).map(([to, from]) => [to, business[from]]));\n  if (Object.keys(address).length) ld.address = { \"@type\": \"PostalAddress\", ...address };\n  if (Array.isArray(business.same_as)) ld.sameAs = business.same_as.filter((url: unknown) => https(url));\n  return { meta, links, scripts: [{ type: \"application/ld+json\", children: jsonLd(ld) }] };\n}",
+   "code": "/** Every page's head: the business's website settings (Studio's Release, SEO). */\nexport function siteHead(value: Site, stylesheets: string[]) {\n  site = value;\n  const name = value.app_name ?? \"\";\n  const title = value.title || name;\n  const meta: Meta[] = [\n    { charSet: \"utf-8\" },\n    { name: \"viewport\", content: \"width=device-width, initial-scale=1, viewport-fit=cover\" },\n    { title },\n    { property: \"og:type\", content: \"website\" },\n    { property: \"og:site_name\", content: value.site_name || name },\n    { property: \"og:title\", content: title },\n    { name: \"twitter:card\", content: https(value.image_url) ? \"summary_large_image\" : \"summary\" },\n  ];\n  if (value.theme_color) meta.push({ name: \"theme-color\", content: value.theme_color });\n  if (value.description)\n    meta.push({ name: \"description\", content: value.description }, { property: \"og:description\", content: value.description });\n  if (https(value.image_url)) {\n    meta.push({ property: \"og:image\", content: value.image_url! }, { name: \"twitter:image\", content: value.image_url! });\n    if (value.image_alt) meta.push({ property: \"og:image:alt\", content: value.image_alt });\n  }\n  if (value.keywords) meta.push({ name: \"keywords\", content: value.keywords });\n  if (value.locale) meta.push({ property: \"og:locale\", content: value.locale });\n  if (value.twitter_handle) meta.push({ name: \"twitter:site\", content: value.twitter_handle });\n  if (value.google_verification) meta.push({ name: \"google-site-verification\", content: value.google_verification });\n  if (value.bing_verification) meta.push({ name: \"msvalidate.01\", content: value.bing_verification });\n  if (value.indexable === false || value.follow === false)\n    meta.push({\n      name: \"robots\",\n      content: `${value.indexable === false ? \"noindex\" : \"index\"}, ${value.follow === false ? \"nofollow\" : \"follow\"}`,\n    });\n  const links = [\n    ...stylesheets.map((href) => ({ rel: \"stylesheet\", href })),\n    { rel: \"manifest\", href: \"/manifest.json\" },\n    // Only the business's own icon: linking ones that aren't there is a 404.\n    ...(value.has_icon\n      ? [\n          { rel: \"icon\", href: \"/favicon.png\" },\n          { rel: \"apple-touch-icon\", href: \"/icons/Icon-192.png\" },\n        ]\n      : []),\n    { rel: \"preconnect\", href: \"https://fonts.googleapis.com\" },\n    { rel: \"preconnect\", href: \"https://fonts.gstatic.com\", crossOrigin: \"anonymous\" as const },\n    {\n      rel: \"stylesheet\",\n      href: `https://fonts.googleapis.com/css2?family=${(settings.font || \"Plus Jakarta Sans\").replace(/ /g, \"+\")}:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap`,\n    },\n  ];\n  // The business as structured data, for search's rich results.\n  const business = value.business ?? {};\n  const siteUrl = https(value.site_url).replace(/\\/$/, \"\");\n  const ld: Json = { \"@context\": \"https://schema.org\", \"@type\": business.type || \"LocalBusiness\", name: value.site_name || name };\n  const fields: [string, unknown][] = [\n    [\"description\", value.description],\n    [\"url\", siteUrl && siteUrl + \"/\"],\n    [\"image\", https(value.image_url)],\n    [\"telephone\", business.phone],\n    [\"email\", business.email],\n    [\"priceRange\", business.price_range],\n    [\"servesCuisine\", business.cuisine],\n  ];\n  for (const [key, field] of fields) if (field) ld[key] = field;\n  const parts: [string, string][] = [\n    [\"streetAddress\", \"street\"],\n    [\"addressLocality\", \"city\"],\n    [\"addressRegion\", \"region\"],\n    [\"postalCode\", \"postal_code\"],\n    [\"addressCountry\", \"country\"],\n  ];\n  const address = Object.fromEntries(parts.filter(([, from]) => business[from]).map(([to, from]) => [to, business[from]]));\n  if (Object.keys(address).length) ld.address = { \"@type\": \"PostalAddress\", ...address };\n  if (Array.isArray(business.same_as)) ld.sameAs = business.same_as.filter((url: unknown) => https(url));\n  return { meta, links, scripts: [{ type: \"application/ld+json\", children: jsonLd(ld) }] };\n}",
    "dependencies": [
     "runtime:Meta",
     "runtime:Site",
@@ -3136,6 +3302,7 @@
     "runtime:https",
     "runtime:jsonLd",
     "runtime:key",
+    "runtime:settings",
     "runtime:site",
     "storefront:Json"
    ],
@@ -3781,30 +3948,6 @@
    "always": false
   },
   {
-   "id": "widgets:shadows",
-   "file": "src/studio/widgets.tsx",
-   "names": [
-    "shadows"
-   ],
-   "code": "const shadows: Record<string, string> = {\n  sm: \"0 1px 3px rgba(0,0,0,0.14)\",\n  md: \"0 4px 14px rgba(0,0,0,0.14)\",\n  lg: \"0 10px 30px rgba(0,0,0,0.14)\",\n};",
-   "dependencies": [],
-   "imports": [],
-   "classes": [],
-   "always": false
-  },
-  {
-   "id": "widgets:textShadows",
-   "file": "src/studio/widgets.tsx",
-   "names": [
-    "textShadows"
-   ],
-   "code": "const textShadows: Record<string, string> = {\n  sm: \"0 0.5px 1.5px rgba(0,0,0,0.25)\",\n  md: \"0 2px 7px rgba(0,0,0,0.25)\",\n  lg: \"0 5px 15px rgba(0,0,0,0.25)\",\n};",
-   "dependencies": [],
-   "imports": [],
-   "classes": [],
-   "always": false
-  },
-  {
    "id": "widgets:Scaffold",
    "file": "src/studio/widgets.tsx",
    "names": [
@@ -3827,24 +3970,95 @@
    "always": false
   },
   {
+   "id": "widgets:usePull",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "usePull"
+   ],
+   "code": "/**\n * Pull to refresh: a touch dragging down from the top of a scroll region.\n * Pulled 64px it runs onRefresh, and a spinner shows for a moment.\n */\nfunction usePull(onRefresh: ((event: P) => void) | undefined, touchOnly: boolean) {\n  const start = useRef<number | null>(null);\n  const [pull, setPull] = useState(0);\n  const [busy, setBusy] = useState(false);\n  if (!onRefresh) return { pull: 0, busy: false, handlers: {} };\n  const handlers = {\n    onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {\n      if (busy || (touchOnly && event.pointerType !== \"touch\") || event.currentTarget.scrollTop > 0) return;\n      start.current = event.clientY;\n    },\n    onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {\n      if (start.current == null) return;\n      const d = event.clientY - start.current;\n      if (d <= 0 || event.currentTarget.scrollTop > 0) {\n        setPull(0);\n        return;\n      }\n      setPull(Math.min(96, d / 2));\n    },\n    onPointerUp: () => {\n      if (start.current == null) return;\n      start.current = null;\n      // Half the finger's travel shows: 64px of it pulls far enough.\n      if (pull >= 32) {\n        setBusy(true);\n        onRefresh({});\n        window.setTimeout(() => setBusy(false), 600);\n      }\n      setPull(0);\n    },\n    onPointerCancel: () => {\n      start.current = null;\n      setPull(0);\n    },\n  };\n  return { pull, busy, handlers };\n}",
+   "dependencies": [
+    "widgets:P"
+   ],
+   "imports": [
+    "ReactPointerEvent",
+    "useRef",
+    "useState"
+   ],
+   "classes": [],
+   "always": false
+  },
+  {
    "id": "widgets:ScrollView",
    "file": "src/studio/widgets.tsx",
    "names": [
     "ScrollView"
    ],
-   "code": "export function ScrollView(p: P) {\n  const horizontal = p.direction === \"horizontal\";\n  // onScrollEnd: once each time it's scrolled to its end.\n  const atEnd = useRef(false);\n  return (\n    <div\n      className={\"studio-scroll\" + (horizontal ? \" is-horizontal\" : \"\")}\n      role=\"region\"\n      aria-label={p.label != null ? rt.text(p.label) : undefined}\n      style={{ padding: rt.padding(p.padding) }}\n      onScroll={\n        p.onScrollEnd\n          ? (event) => {\n              const box = event.currentTarget;\n              const left = horizontal ? box.scrollWidth - box.clientWidth - box.scrollLeft : box.scrollHeight - box.clientHeight - box.scrollTop;\n              const near = left < 40;\n              if (near && !atEnd.current) p.onScrollEnd({});\n              atEnd.current = near;\n            }\n          : undefined\n      }\n    >\n      <div className=\"studio-scroll-content\">{p.child}</div>\n    </div>\n  );\n}",
+   "code": "export function ScrollView(p: P) {\n  const horizontal = p.direction === \"horizontal\";\n  // onScrollEnd: once each time it's scrolled to its end.\n  const atEnd = useRef(false);\n  const { pull, busy, handlers } = usePull(horizontal ? undefined : p.onRefresh, true);\n  return (\n    <div\n      className={\"studio-scroll\" + (horizontal ? \" is-horizontal\" : \"\")}\n      role=\"region\"\n      aria-label={p.label != null ? rt.text(p.label) : undefined}\n      aria-busy={busy || undefined}\n      style={{ padding: p.header ? undefined : rt.padding(p.padding), overscrollBehaviorY: p.onRefresh ? \"contain\" : undefined }}\n      {...handlers}\n      onScroll={\n        p.onScrollEnd\n          ? (event) => {\n              const box = event.currentTarget;\n              const left = horizontal ? box.scrollWidth - box.clientWidth - box.scrollLeft : box.scrollHeight - box.clientHeight - box.scrollTop;\n              const near = left < 40;\n              if (near && !atEnd.current) p.onScrollEnd({});\n              atEnd.current = near;\n            }\n          : undefined\n      }\n    >\n      {(pull > 0 || busy) && (\n        <div className=\"studio-pull\" style={{ height: busy ? 48 : pull }} aria-hidden=\"true\">\n          <span style={{ display: \"inline-flex\", opacity: busy ? 1 : Math.min(1, pull / 32) }}>\n            <Spinner size={24} />\n          </span>\n        </div>\n      )}\n      {p.header}\n      <div className=\"studio-scroll-content\" style={p.header ? { padding: rt.padding(p.padding) } : undefined}>\n        {p.child}\n      </div>\n    </div>\n  );\n}",
    "dependencies": [
     "runtime:padding",
     "runtime:text",
-    "widgets:P"
+    "widgets:P",
+    "widgets:Spinner",
+    "widgets:usePull"
    ],
    "imports": [
     "rt",
     "useRef"
    ],
    "classes": [
+    "studio-pull",
     "studio-scroll",
     "studio-scroll-content"
+   ],
+   "always": false
+  },
+  {
+   "id": "widgets:collapsingMotion",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "collapsingMotion"
+   ],
+   "code": "/**\n * How a CollapsingBar moves as its ScrollView scrolls to [scrollTop]: how\n * much of it shows (its natural place, a pinned bar's height at least, and a\n * floating one shown again as it's scrolled back up), so its sticky top, how\n * far it's collapsed (t, 0 to 1), the pixels its bar is down inside it, and its\n * picture's opacity (FlexibleSpaceBar's: held until the last 56 of the way).\n */\nexport function collapsingMotion(tall: number, bar: number, pinned: boolean, floating: boolean) {\n  const range = Math.max(0, tall - bar);\n  const fadeStart = range > 0 ? Math.max(0, 1 - 56 / range) : 0;\n  let last = 0;\n  let revealed = tall;\n  return (scrollTop: number) => {\n    const top = Math.max(0, scrollTop);\n    const natural = tall - top;\n    // Floating: scrolled up, it comes back that much; scrolled down, it goes again.\n    revealed = Math.min(tall, Math.max(0, revealed - (top - last)));\n    last = top;\n    const shown = Math.max(natural, floating ? revealed : 0, pinned ? bar : 0, 0);\n    const shrunk = Math.min(range, tall - Math.min(tall, shown));\n    const t = range > 0 ? shrunk / range : 1;\n    return { top: Math.min(tall, shown) - tall, t, shrunk, fade: 1 - Math.min(1, Math.max(0, (t - fadeStart) / (1 - fadeStart || 1))) };\n  };\n}",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "widgets:CollapsingBar",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "CollapsingBar"
+   ],
+   "code": "/**\n * CollapsingBar: a ScrollView's header, height tall at the top and shrinking\n * to its bar as it's scrolled (Flutter's SliverAppBar with a FlexibleSpaceBar).\n * Sticky, its top from collapsingMotion; how far it's shrunk\n * (--studio-collapse, 0 to 1) moves the rest.\n */\nexport function CollapsingBar(p: P) {\n  const box = useRef<HTMLDivElement>(null);\n  const tall = Math.max(0, n(p.height));\n  const bar = has(p.collapsedHeight) ? Math.max(0, n(p.collapsedHeight)) : 56;\n  const pinned = !has(p.pinned) || rt.truthy(p.pinned);\n  const floating = rt.truthy(p.floating);\n  useEffect(() => {\n    const el = box.current;\n    const scroller = el?.closest(\".studio-scroll\") as HTMLElement | null;\n    if (!el || !scroller) return;\n    el.style.setProperty(\"--studio-collapse-top\", \"0px\");\n    const move = collapsingMotion(tall, bar, pinned, floating);\n    const update = () => {\n      const m = move(scroller.scrollTop);\n      el.style.setProperty(\"--studio-collapse-top\", m.top + \"px\");\n      el.style.setProperty(\"--studio-collapse\", String(m.t));\n      el.style.setProperty(\"--studio-collapse-px\", m.shrunk + \"px\");\n      el.style.setProperty(\"--studio-collapse-fade\", String(m.fade));\n    };\n    update();\n    scroller.addEventListener(\"scroll\", update, { passive: true });\n    return () => scroller.removeEventListener(\"scroll\", update);\n  }, [tall, bar, pinned, floating]);\n  const actions = rt.kids(p.actions);\n  return (\n    <div\n      ref={box}\n      className=\"studio-collapsing\"\n      style={{ \"--studio-collapsing-tall\": tall + \"px\", \"--studio-collapsing-bar\": bar + \"px\", background: rt.paint(p.color) } as CSSProperties}\n    >\n      {p.background != null && <div className=\"studio-collapsing-background\">{p.background}</div>}\n      {p.title != null && <div className={\"studio-collapsing-title\" + (p.leading != null ? \" has-leading\" : \"\")}>{p.title}</div>}\n      <div className=\"studio-collapsing-bar\">\n        {p.leading}\n        <div className=\"studio-collapsing-bar-title\">{p.barTitle}</div>\n        {actions.length > 0 && <div className=\"studio-collapsing-actions\">{actions}</div>}\n      </div>\n    </div>\n  );\n}",
+   "dependencies": [
+    "runtime:kids",
+    "runtime:paint",
+    "runtime:truthy",
+    "widgets:P",
+    "widgets:collapsingMotion",
+    "widgets:has",
+    "widgets:n"
+   ],
+   "imports": [
+    "CSSProperties",
+    "rt",
+    "useEffect",
+    "useRef"
+   ],
+   "classes": [
+    "studio-collapse",
+    "studio-collapse-fade",
+    "studio-collapse-px",
+    "studio-collapse-top",
+    "studio-collapsing",
+    "studio-collapsing-actions",
+    "studio-collapsing-background",
+    "studio-collapsing-bar",
+    "studio-collapsing-bar-title",
+    "studio-collapsing-tall",
+    "studio-collapsing-title",
+    "studio-scroll"
    ],
    "always": false
   },
@@ -4021,7 +4235,7 @@
    "names": [
     "Grid"
    ],
-   "code": "export function Grid(p: P) {\n  const cols = has(p.cols) ? Math.min(100, Math.max(1, Math.trunc(n(p.cols)))) : 0;\n  return (\n    <div\n      className=\"studio-grid\"\n      style={{\n        gap: px(p.gap),\n        padding: rt.padding(p.padding),\n        gridTemplateColumns: cols\n          ? `repeat(${cols}, minmax(0, 1fr))`\n          : `repeat(auto-fill, minmax(min(100%, ${Math.max(40, n(p.minItemWidth) || 180)}px), 1fr))`,\n      }}\n    >\n      {rt.kids(p.children)}\n    </div>\n  );\n}",
+   "code": "export function Grid(p: P) {\n  // maxItemWidth: as many columns as keep each at most that wide, counted from the grid's width.\n  const box = useRef<HTMLDivElement>(null);\n  const [measured, setMeasured] = useState(0);\n  const max = has(p.maxItemWidth) && !has(p.cols) ? Math.max(40, n(p.maxItemWidth)) : 0;\n  const gap = has(p.gap) ? n(p.gap) : 0;\n  useEffect(() => {\n    const el = box.current;\n    if (!max || !el || typeof ResizeObserver === \"undefined\") return;\n    const measure = () => {\n      if (el.clientWidth) setMeasured(Math.min(100, Math.max(1, Math.ceil(el.clientWidth / (max + gap)))));\n    };\n    const observer = new ResizeObserver(measure);\n    observer.observe(el);\n    measure();\n    return () => observer.disconnect();\n  }, [max, gap]);\n  const cols = has(p.cols) ? Math.min(100, Math.max(1, Math.trunc(n(p.cols)))) : measured;\n  return (\n    <div\n      ref={box}\n      className=\"studio-grid\"\n      style={{\n        gap: px(p.gap),\n        rowGap: has(p.rowGap) ? px(p.rowGap) : undefined,\n        padding: rt.padding(p.padding),\n        gridTemplateColumns: cols\n          ? `repeat(${cols}, minmax(0, 1fr))`\n          : `repeat(auto-fill, minmax(min(100%, ${max || Math.max(40, n(p.minItemWidth) || 180)}px), 1fr))`,\n      }}\n    >\n      {rt.kids(p.children)}\n    </div>\n  );\n}",
    "dependencies": [
     "runtime:kids",
     "runtime:padding",
@@ -4031,7 +4245,10 @@
     "widgets:px"
    ],
    "imports": [
-    "rt"
+    "rt",
+    "useEffect",
+    "useRef",
+    "useState"
    ],
    "classes": [
     "studio-grid"
@@ -4044,7 +4261,7 @@
    "names": [
     "SizedBox"
    ],
-   "code": "export function SizedBox(p: P) {\n  return (\n    <div className=\"studio-sized\" style={{ width: px(p.width), height: px(p.height), flexShrink: has(p.width) || has(p.height) ? 0 : undefined }}>\n      {p.child}\n    </div>\n  );\n}",
+   "code": "export function SizedBox(p: P) {\n  return (\n    <div className={`studio-sized${has(p.width) ? \" fills-width\" : \"\"}${has(p.height) ? \" fills-height\" : \"\"}`} style={{ width: px(p.width), height: px(p.height), flexShrink: has(p.width) || has(p.height) ? 0 : undefined }}>\n      {p.child}\n    </div>\n  );\n}",
    "dependencies": [
     "widgets:P",
     "widgets:has",
@@ -4201,16 +4418,130 @@
    "always": false
   },
   {
+   "id": "widgets:SWITCH_EFFECTS",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "SWITCH_EFFECTS"
+   ],
+   "code": "/** Switcher's effect: where the new child starts and the old one ends (its own size away, from nothing, unseen). */\nconst SWITCH_EFFECTS: Record<string, [opacity: number, x: string, y: string, scale: number]> = {\n  fade: [0, \"0\", \"0\", 1],\n  scale: [1, \"0\", \"0\", 0],\n  pop: [0, \"0\", \"0\", 0],\n  slideLeft: [1, \"100%\", \"0\", 1],\n  slideRight: [1, \"-100%\", \"0\", 1],\n  slideUp: [1, \"0\", \"100%\", 1],\n  slideDown: [1, \"0\", \"-100%\", 1],\n};",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "widgets:Switcher",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "Switcher"
+   ],
+   "code": "/**\n * Switcher: when value changes, the child it showed fades out over the new\n * one fading in (Flutter's AnimatedSwitcher). Nothing plays at first.\n */\nexport function Switcher(p: P) {\n  const key = rt.text(p.value);\n  const ms = has(p.duration) ? Math.max(0, n(p.duration)) : 300;\n  // What it showed last, to fade out when value changes.\n  const latest = useRef<{ key: string; node: ReactNode }>({ key, node: p.child });\n  const [shown, setShown] = useState(key);\n  const [leaving, setLeaving] = useState<{ key: string; node: ReactNode } | null>(null);\n  if (shown !== key) {\n    setShown(key);\n    setLeaving(latest.current);\n  }\n  useEffect(() => {\n    latest.current = { key, node: p.child };\n  });\n  useEffect(() => {\n    if (!leaving) return;\n    const timer = window.setTimeout(() => setLeaving(null), ms);\n    return () => window.clearTimeout(timer);\n  }, [leaving, ms]);\n  const timing = { animationDuration: `${ms}ms` };\n  const [o, x, y, s] = SWITCH_EFFECTS[p.effect] ?? SWITCH_EFFECTS.fade;\n  const look = { \"--studio-switch-o\": o, \"--studio-switch-x\": x, \"--studio-switch-y\": y, \"--studio-switch-s\": s } as CSSProperties;\n  return (\n    <div className=\"studio-switcher\" style={look}>\n      {leaving && (\n        <div key={\"out:\" + leaving.key} className=\"studio-switcher-leaving\" style={timing} aria-hidden=\"true\">\n          {leaving.node}\n        </div>\n      )}\n      <div key={\"in:\" + key} className={leaving ? \"studio-switcher-entering\" : undefined} style={timing}>\n        {p.child}\n      </div>\n    </div>\n  );\n}",
+   "dependencies": [
+    "runtime:text",
+    "widgets:P",
+    "widgets:SWITCH_EFFECTS",
+    "widgets:has",
+    "widgets:n"
+   ],
+   "imports": [
+    "CSSProperties",
+    "ReactNode",
+    "rt",
+    "useEffect",
+    "useRef",
+    "useState"
+   ],
+   "classes": [
+    "studio-switch-o",
+    "studio-switch-s",
+    "studio-switch-x",
+    "studio-switch-y",
+    "studio-switcher",
+    "studio-switcher-entering",
+    "studio-switcher-leaving"
+   ],
+   "always": false
+  },
+  {
+   "id": "widgets:FittedBox",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "FittedBox"
+   ],
+   "code": "/**\n * FittedBox: its child laid out at its own size, then scaled to the space\n * it's given, keeping its shape (Flutter's FittedBox).\n */\nexport function FittedBox(p: P) {\n  const outer = useRef<HTMLDivElement>(null);\n  const inner = useRef<HTMLDivElement>(null);\n  const [scale, setScale] = useState(1);\n  const fit = typeof p.fit === \"string\" ? p.fit : \"contain\";\n  useEffect(() => {\n    const box = outer.current;\n    const child = inner.current;\n    if (!box || !child || typeof ResizeObserver === \"undefined\") return;\n    const measure = () => setScale(fittedScale(fit, box.clientWidth, box.clientHeight, child.offsetWidth, child.offsetHeight));\n    const observer = new ResizeObserver(measure);\n    observer.observe(box);\n    observer.observe(child);\n    measure();\n    return () => observer.disconnect();\n  }, [fit]);\n  const [x, y] = anchorPercent(p.alignment);\n  return (\n    <div ref={outer} className=\"studio-fitted\" style={{ justifyContent: x === 0 ? \"flex-start\" : x === 100 ? \"flex-end\" : \"center\", alignItems: y === 0 ? \"flex-start\" : y === 100 ? \"flex-end\" : \"center\" }}>\n      <div ref={inner} className=\"studio-fitted-child\" style={{ transform: scale !== 1 ? `scale(${scale})` : undefined, transformOrigin: `${x}% ${y}%` }}>\n        {p.child}\n      </div>\n    </div>\n  );\n}",
+   "dependencies": [
+    "widgets:P",
+    "widgets:anchorPercent",
+    "widgets:fittedScale"
+   ],
+   "imports": [
+    "useEffect",
+    "useRef",
+    "useState"
+   ],
+   "classes": [
+    "studio-fitted",
+    "studio-fitted-child"
+   ],
+   "always": false
+  },
+  {
+   "id": "widgets:fittedScale",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "fittedScale"
+   ],
+   "code": "/** How much a FittedBox scales a child of w×h into a space of W×H (0 is a side that isn't bounded). */\nfunction fittedScale(fit: string, W: number, H: number, w: number, h: number): number {\n  if (!w || !h) return 1;\n  const sx = W ? W / w : Infinity;\n  const sy = H ? H / h : Infinity;\n  const contain = Math.min(sx, sy);\n  if (!Number.isFinite(contain)) return 1;\n  if (fit === \"cover\") return Number.isFinite(Math.max(sx, sy)) ? Math.max(sx, sy) : contain;\n  if (fit === \"scaleDown\") return Math.min(1, contain);\n  return contain;\n}",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "widgets:anchorPercent",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "anchorPercent"
+   ],
+   "code": "/** An Anchor token as percentages across and down (left/top 0, centre 50, right/bottom 100). */\nfunction anchorPercent(anchor: unknown): [number, number] {\n  const name = typeof anchor === \"string\" ? anchor : \"center\";\n  const x = /Left$|^left|start/i.test(name) ? 0 : /Right$|^right|end/i.test(name) ? 100 : 50;\n  const y = /^top/.test(name) ? 0 : /^bottom/.test(name) ? 100 : 50;\n  return [x, y];\n}",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "widgets:Dismissible",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "Dismissible"
+   ],
+   "code": "/**\n * Dismissible: dragged sideways past 40% of its width it slides out and\n * onDismiss runs; short of that it springs back. Its background shows\n * behind it as it moves.\n */\nexport function Dismissible(p: P) {\n  const box = useRef<HTMLDivElement>(null);\n  const drag = useRef<{ x: number; y: number; moving: boolean } | null>(null);\n  const [dx, setDx] = useState(0);\n  const [settling, setSettling] = useState(false);\n  const direction = typeof p.direction === \"string\" ? p.direction : \"horizontal\";\n  const allowed = (d: number) => (direction === \"endToStart\" ? Math.min(0, d) : direction === \"startToEnd\" ? Math.max(0, d) : d);\n  const settle = (to: number, then?: () => void) => {\n    setSettling(true);\n    setDx(to);\n    window.setTimeout(() => {\n      then?.();\n      setSettling(false);\n      setDx(0);\n    }, 200);\n  };\n  return (\n    <div\n      ref={box}\n      className=\"studio-dismissible\"\n      style={{ touchAction: \"pan-y\" }}\n      onPointerDown={(event) => {\n        if (settling) return;\n        drag.current = { x: event.clientX, y: event.clientY, moving: false };\n      }}\n      onPointerMove={(event) => {\n        const d = drag.current;\n        if (!d) return;\n        const x = event.clientX - d.x;\n        if (!d.moving) {\n          if (Math.abs(x) < 8 || Math.abs(x) < Math.abs(event.clientY - d.y)) return;\n          d.moving = true;\n          event.currentTarget.setPointerCapture(event.pointerId);\n        }\n        setDx(allowed(x));\n      }}\n      onPointerUp={() => {\n        const d = drag.current;\n        drag.current = null;\n        if (!d?.moving) return;\n        const width = box.current?.offsetWidth || 1;\n        if (Math.abs(dx) > width * 0.4) settle(Math.sign(dx) * width, () => p.onDismiss?.({}));\n        else settle(0);\n      }}\n      onPointerCancel={() => {\n        drag.current = null;\n        settle(0);\n      }}\n      // The tap that ends a swipe isn't a tap on what's inside.\n      onClickCapture={(event) => {\n        if (dx !== 0 || settling) event.stopPropagation();\n      }}\n    >\n      {dx !== 0 && (dx < 0 && p.endBackground != null ? p.endBackground : p.background) != null ? (\n        <div className=\"studio-dismissible-background\">{dx < 0 && p.endBackground != null ? p.endBackground : p.background}</div>\n      ) : null}\n      <div className=\"studio-dismissible-child\" style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: settling ? \"transform 200ms ease-out\" : undefined }}>\n        {p.child}\n      </div>\n    </div>\n  );\n}",
+   "dependencies": [
+    "widgets:P"
+   ],
+   "imports": [
+    "useRef",
+    "useState"
+   ],
+   "classes": [
+    "studio-dismissible",
+    "studio-dismissible-background",
+    "studio-dismissible-child"
+   ],
+   "always": false
+  },
+  {
    "id": "widgets:Box",
    "file": "src/studio/widgets.tsx",
    "names": [
     "Box"
    ],
-   "code": "export function Box(p: P) {\n  const appear = useAppear(p.onAppear);\n  const long = useLongPress(p.onLongPress);\n  const hover = p.onHover\n    ? { onPointerEnter: () => p.onHover({ value: true }), onPointerLeave: (event: unknown) => { p.onHover({ value: false }); (long.handlers as P).onPointerLeave?.(event); } }\n    : {};\n  const placed = has(p.alignment) ? anchors[String(p.alignment)] : undefined;\n  const circle = p.shape === \"circle\";\n  const transform = [has(p.rotate) && `rotate(${n(p.rotate)}deg)`, has(p.scale) && `scale(${n(p.scale)})`].filter(Boolean).join(\" \");\n  const style: CSSProperties = {\n    padding: rt.padding(p.padding),\n    margin: rt.padding(p.margin),\n    backgroundColor: rt.paint(p.background),\n    backgroundImage: typeof p.gradient === \"string\" ? p.gradient : undefined,\n    ...(placed && { display: \"flex\", justifyContent: placed[0], alignItems: placed[1], \"--studio-text-align\": textAligns[placed[0]] }),\n    transform: transform || undefined,\n    opacity: has(p.opacity) ? Math.max(0, Math.min(1, n(p.opacity))) : undefined,\n    transition: has(p.transition) ? `all ${Math.max(0, n(p.transition))}ms ease-out` : undefined,\n    borderRadius: circle ? \"50%\" : has(p.radius) ? px(p.radius) : undefined,\n    border: rt.borderCss(p.border),\n    width: px(p.width),\n    height: px(p.height),\n    minWidth: px(p.minWidth),\n    minHeight: px(p.minHeight),\n    maxWidth: px(p.maxWidth),\n    maxHeight: px(p.maxHeight),\n    aspectRatio: has(p.aspectRatio) && n(p.aspectRatio) > 0 ? String(n(p.aspectRatio)) : undefined,\n    overflow: rt.truthy(p.clip) || circle ? \"hidden\" : undefined,\n    boxShadow: shadows[p.shadow],\n    flexShrink: has(p.width) || has(p.height) ? 0 : undefined,\n  };\n  const id = has(p.id) ? \"studio-\" + rt.text(p.id) : undefined;\n  if (p.onTap) {\n    return (\n      <button\n        type=\"button\"\n        id={id}\n        ref={appear}\n        className=\"studio-box studio-tap\"\n        aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n        style={style}\n        {...long.handlers}\n        {...hover}\n        onClick={(event) => {\n          // The innermost tap is the one meant, as in the app.\n          event.stopPropagation();\n          if (long.pressed.current) {\n            long.pressed.current = false;\n            return;\n          }\n          p.onTap({});\n        }}\n      >\n        {p.child}\n      </button>\n    );\n  }\n  return (\n    <div\n      id={id}\n      ref={appear}\n      className=\"studio-box\"\n      role={has(p.ariaLabel) ? \"group\" : undefined}\n      aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n      style={style}\n      {...long.handlers}\n      {...hover}\n    >\n      {p.child}\n    </div>\n  );\n}",
+   "code": "export function Box(p: P) {\n  const appear = useAppear(p.onAppear);\n  const long = useLongPress(p.onLongPress);\n  const hover = p.onHover\n    ? { onPointerEnter: () => p.onHover({ value: true }), onPointerLeave: (event: unknown) => { p.onHover({ value: false }); (long.handlers as P).onPointerLeave?.(event); } }\n    : {};\n  const placed = has(p.alignment) ? anchors[String(p.alignment)] : undefined;\n  const circle = p.shape === \"circle\";\n  const moved = has(p.translateX) || has(p.translateY);\n  // quarterTurns: an odd number lays it out on its side (writing-mode), so its width and height swap.\n  const turns = has(p.quarterTurns) ? ((Math.trunc(n(p.quarterTurns)) % 4) + 4) % 4 : 0;\n  const transform = [\n    moved && `translate(${n(p.translateX) || 0}px, ${n(p.translateY) || 0}px)`,\n    turns >= 2 && \"rotate(180deg)\",\n    has(p.rotate) && `rotate(${n(p.rotate)}deg)`,\n    has(p.scale) && `scale(${n(p.scale)})`,\n  ].filter(Boolean).join(\" \");\n  // A share of the space it's offered, centred as Flutter centres it.\n  const share = (factor: unknown) => (has(factor) ? `${Math.max(0, n(factor)) * 100}%` : undefined);\n  // Like Flutter's Container, a set size with no alignment is its child's\n  // size: a Button directly inside fills it.\n  const fills = placed ? \"\" : `${has(p.width) || has(p.widthFactor) ? \" fills-width\" : \"\"}${has(p.height) || has(p.heightFactor) ? \" fills-height\" : \"\"}`;\n  const blur = has(p.blur) && n(p.blur) > 0 ? `blur(${n(p.blur)}px)` : undefined;\n  const style: CSSProperties = {\n    padding: rt.padding(p.padding),\n    margin: rt.padding(p.margin),\n    backgroundColor: rt.paint(p.background),\n    backgroundImage: typeof p.gradient === \"string\" ? p.gradient : undefined,\n    ...(placed && { display: \"flex\", justifyContent: placed[0], alignItems: placed[1], \"--studio-text-align\": textAligns[placed[0]] }),\n    transform: transform || undefined,\n    opacity: has(p.opacity) ? Math.max(0, Math.min(1, n(p.opacity))) : undefined,\n    transition: has(p.transition) ? `all ${Math.max(0, n(p.transition))}ms ease-out` : undefined,\n    borderRadius: circle ? \"50%\" : typeof p.radius === \"string\" ? p.radius : has(p.radius) ? px(p.radius) : undefined,\n    ...rt.borderStyle(p.border),\n    width: px(p.width) ?? share(p.widthFactor),\n    height: px(p.height) ?? share(p.heightFactor),\n    ...(has(p.widthFactor) && !has(p.margin) && { marginInline: \"auto\", alignSelf: \"center\" }),\n    backdropFilter: blur,\n    WebkitBackdropFilter: blur,\n    minWidth: px(p.minWidth),\n    minHeight: px(p.minHeight),\n    maxWidth: px(p.maxWidth),\n    maxHeight: px(p.maxHeight),\n    aspectRatio: has(p.aspectRatio) && n(p.aspectRatio) > 0 ? String(n(p.aspectRatio)) : undefined,\n    overflow: rt.truthy(p.clip) || circle ? \"hidden\" : undefined,\n    pointerEvents: rt.truthy(p.ignoreTaps) ? \"none\" : undefined,\n    writingMode: turns % 2 ? \"vertical-rl\" : undefined,\n    boxShadow: rt.shadowCss(p.shadow),\n    flexShrink: has(p.width) || has(p.height) ? 0 : undefined,\n  };\n  const id = has(p.id) ? \"studio-\" + rt.text(p.id) : undefined;\n  if (p.onTap) {\n    return (\n      <button\n        type=\"button\"\n        id={id}\n        ref={appear}\n        className={`studio-box studio-tap${fills}`}\n        aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n        style={style}\n        {...long.handlers}\n        {...hover}\n        onClick={(event) => {\n          // The innermost tap is the one meant, as in the app.\n          event.stopPropagation();\n          if (long.pressed.current) {\n            long.pressed.current = false;\n            return;\n          }\n          p.onTap({});\n        }}\n      >\n        {p.child}\n      </button>\n    );\n  }\n  return (\n    <div\n      id={id}\n      ref={appear}\n      className={`studio-box${fills}`}\n      role={has(p.ariaLabel) ? \"group\" : undefined}\n      aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n      style={style}\n      {...long.handlers}\n      {...hover}\n    >\n      {p.child}\n    </div>\n  );\n}",
    "dependencies": [
-    "runtime:borderCss",
+    "runtime:borderStyle",
     "runtime:padding",
     "runtime:paint",
+    "runtime:shadowCss",
     "runtime:text",
     "runtime:truthy",
     "widgets:P",
@@ -4218,7 +4549,6 @@
     "widgets:has",
     "widgets:n",
     "widgets:px",
-    "widgets:shadows",
     "widgets:textAligns",
     "widgets:useAppear",
     "widgets:useLongPress"
@@ -4314,20 +4644,58 @@
    "always": false
   },
   {
+   "id": "widgets:decorations",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "decorations"
+   ],
+   "code": "// ----------------------------------------------------------------- content\n\nconst decorations: Record<string, string> = { none: \"none\", underline: \"underline\", overline: \"overline\", lineThrough: \"line-through\" };",
+   "dependencies": [],
+   "imports": [],
+   "classes": [],
+   "always": false
+  },
+  {
+   "id": "widgets:Run",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "Run"
+   ],
+   "code": "/** One run of Text(spans:): its own style; a button when it has onTap. */\nfunction Run({ span }: { span: P }) {\n  const style: CSSProperties = {\n    fontSize: has(span.size) ? n(span.size) : undefined,\n    fontWeight: has(span.weight) ? n(span.weight) : undefined,\n    fontStyle: span.fontStyle === \"italic\" ? \"italic\" : undefined,\n    color: rt.paint(span.color),\n    backgroundColor: rt.paint(span.background),\n    textDecorationLine: span.decoration != null ? decorations[span.decoration] : undefined,\n    letterSpacing: has(span.letterSpacing) ? n(span.letterSpacing) : undefined,\n    fontFamily: has(span.fontFamily) ? `${rt.text(span.fontFamily)}, var(--studio-font)` : undefined,\n  };\n  const tap = typeof span.onTap === \"function\" ? (span.onTap as (event: P) => void) : undefined;\n  if (!tap) return <span style={style}>{rt.text(span.text)}</span>;\n  return (\n    <span\n      role=\"button\"\n      tabIndex={0}\n      className=\"studio-span-tap\"\n      style={style}\n      onClick={(event) => {\n        event.stopPropagation();\n        tap({});\n      }}\n      onKeyDown={(event) => {\n        if (event.key !== \"Enter\" && event.key !== \" \") return;\n        event.preventDefault();\n        tap({});\n      }}\n    >\n      {rt.text(span.text)}\n    </span>\n  );\n}",
+   "dependencies": [
+    "runtime:paint",
+    "runtime:text",
+    "widgets:P",
+    "widgets:decorations",
+    "widgets:has",
+    "widgets:n"
+   ],
+   "imports": [
+    "CSSProperties",
+    "rt"
+   ],
+   "classes": [
+    "studio-font",
+    "studio-span-tap"
+   ],
+   "always": false
+  },
+  {
    "id": "widgets:Text",
    "file": "src/studio/widgets.tsx",
    "names": [
     "Text"
    ],
-   "code": "// ----------------------------------------------------------------- content\n\nexport function Text(p: P) {\n  const content = p.child;\n  if (content == null || content === \"\") return null;\n  const decoration =\n    p.decoration != null\n      ? ({ none: \"none\", underline: \"underline\", overline: \"overline\", lineThrough: \"line-through\" } as Record<string, string>)[p.decoration]\n      : rt.truthy(p.strike)\n        ? \"line-through\"\n        : undefined;\n  const align = ({ start: \"left\", center: \"center\", end: \"right\", left: \"left\", right: \"right\", justify: \"justify\" } as Record<string, any>)[p.align];\n  const noWrap = has(p.softWrap) && !rt.truthy(p.softWrap);\n  const style: CSSProperties = {\n    fontSize: has(p.size) ? n(p.size) : undefined,\n    fontWeight: has(p.weight) ? n(p.weight) : undefined,\n    fontStyle: p.fontStyle === \"italic\" ? \"italic\" : undefined,\n    color: rt.paint(p.color),\n    backgroundColor: rt.paint(p.background),\n    textAlign: align,\n    textDecorationLine: decoration,\n    textDecorationColor: rt.paint(p.decorationColor),\n    textDecorationStyle: p.decorationStyle,\n    textDecorationThickness: has(p.decorationThickness) ? n(p.decorationThickness) : undefined,\n    letterSpacing: has(p.letterSpacing) ? n(p.letterSpacing) : undefined,\n    wordSpacing: has(p.wordSpacing) ? n(p.wordSpacing) : undefined,\n    lineHeight: has(p.lineHeight) ? Math.max(0.5, n(p.lineHeight) || 1.5) : undefined,\n    fontFamily: has(p.fontFamily) ? `${rt.text(p.fontFamily)}, var(--studio-font)` : undefined,\n    textShadow: textShadows[p.shadow],\n    direction: p.textDirection,\n    whiteSpace: noWrap ? \"pre\" : undefined,\n    overflow: p.overflow && p.overflow !== \"visible\" ? \"hidden\" : undefined,\n    textOverflow: p.overflow === \"ellipsis\" ? \"ellipsis\" : undefined,\n  };\n  if (has(p.maxLines)) {\n    style.display = \"-webkit-box\";\n    style.WebkitLineClamp = Math.max(1, Math.trunc(n(p.maxLines)));\n    style.WebkitBoxOrient = \"vertical\";\n    style.overflow = \"hidden\";\n  }\n  const label = has(p.semanticsLabel) ? rt.text(p.semanticsLabel) : undefined;\n  const body = rt.text(content);\n  const level = has(p.level) ? Math.min(6, Math.max(1, Math.trunc(n(p.level)))) : p.role === \"heading\" ? 2 : 0;\n  if (level) {\n    const Heading = (\"h\" + level) as \"h1\";\n    return (\n      <Heading className=\"studio-text\" style={style} aria-label={label}>\n        {body}\n      </Heading>\n    );\n  }\n  return (\n    <p className=\"studio-text\" style={style} aria-label={label}>\n      {body}\n    </p>\n  );\n}",
+   "code": "export function Text(p: P) {\n  const content = p.child;\n  const spans = Array.isArray(p.spans) ? (p.spans as P[]).filter((span) => span && span.$ === \"Span\") : [];\n  if ((content == null || content === \"\") && !spans.length) return null;\n  const decoration =\n    p.decoration != null\n      ? ({ none: \"none\", underline: \"underline\", overline: \"overline\", lineThrough: \"line-through\" } as Record<string, string>)[p.decoration]\n      : rt.truthy(p.strike)\n        ? \"line-through\"\n        : undefined;\n  const align = ({ start: \"left\", center: \"center\", end: \"right\", left: \"left\", right: \"right\", justify: \"justify\" } as Record<string, any>)[p.align];\n  const noWrap = has(p.softWrap) && !rt.truthy(p.softWrap);\n  const style: CSSProperties = {\n    fontSize: has(p.size) ? n(p.size) : undefined,\n    fontWeight: has(p.weight) ? n(p.weight) : undefined,\n    fontStyle: p.fontStyle === \"italic\" ? \"italic\" : undefined,\n    color: rt.paint(p.color),\n    backgroundColor: rt.paint(p.background),\n    textAlign: align,\n    textDecorationLine: decoration,\n    textDecorationColor: rt.paint(p.decorationColor),\n    textDecorationStyle: p.decorationStyle,\n    textDecorationThickness: has(p.decorationThickness) ? n(p.decorationThickness) : undefined,\n    letterSpacing: has(p.letterSpacing) ? n(p.letterSpacing) : undefined,\n    wordSpacing: has(p.wordSpacing) ? n(p.wordSpacing) : undefined,\n    lineHeight: has(p.lineHeight) ? Math.max(0.5, n(p.lineHeight) || 1.5) : undefined,\n    fontFamily: has(p.fontFamily) ? `${rt.text(p.fontFamily)}, var(--studio-font)` : undefined,\n    textShadow: rt.shadowCss(p.shadow, true),\n    direction: p.textDirection,\n    whiteSpace: noWrap ? \"pre\" : undefined,\n    overflow: p.overflow && p.overflow !== \"visible\" ? \"hidden\" : undefined,\n    textOverflow: p.overflow === \"ellipsis\" ? \"ellipsis\" : undefined,\n  };\n  if (has(p.maxLines)) {\n    style.display = \"-webkit-box\";\n    style.WebkitLineClamp = Math.max(1, Math.trunc(n(p.maxLines)));\n    style.WebkitBoxOrient = \"vertical\";\n    style.overflow = \"hidden\";\n  }\n  const label = has(p.semanticsLabel) ? rt.text(p.semanticsLabel) : undefined;\n  const body = spans.length ? (\n    <>\n      {content != null && content !== \"\" && rt.text(content)}\n      {spans.map((span, i) => (\n        <Run key={i} span={span} />\n      ))}\n    </>\n  ) : (\n    rt.text(content)\n  );\n  const level = has(p.level) ? Math.min(6, Math.max(1, Math.trunc(n(p.level)))) : p.role === \"heading\" ? 2 : 0;\n  if (level) {\n    const Heading = (\"h\" + level) as \"h1\";\n    return (\n      <Heading className=\"studio-text\" style={style} aria-label={label}>\n        {body}\n      </Heading>\n    );\n  }\n  return (\n    <p className=\"studio-text\" style={style} aria-label={label}>\n      {body}\n    </p>\n  );\n}",
    "dependencies": [
     "runtime:paint",
+    "runtime:shadowCss",
     "runtime:text",
     "runtime:truthy",
     "widgets:P",
+    "widgets:Run",
     "widgets:has",
-    "widgets:n",
-    "widgets:textShadows"
+    "widgets:n"
    ],
    "imports": [
     "CSSProperties",
@@ -4357,7 +4725,7 @@
    "names": [
     "Image"
    ],
-   "code": "export function Image(p: P) {\n  const src = imageSource(p.src);\n  const [failed, setFailed] = useState(false);\n  const [loaded, setLoaded] = useState(false);\n  const picture = useRef<HTMLImageElement>(null);\n  useEffect(() => {\n    setFailed(false);\n    // A page drawn on the server can load its image before this runs (and\n    // its load event is gone by then): one already loaded is shown at once.\n    const img = picture.current;\n    setLoaded(!!img && img.complete && img.naturalWidth > 0);\n  }, [src]);\n  const ratio = has(p.aspectRatio) && n(p.aspectRatio) > 0 ? n(p.aspectRatio) : undefined;\n  const style: CSSProperties = {\n    width: has(p.width) ? px(p.width) : \"100%\",\n    height: px(p.height),\n    aspectRatio: ratio ? String(ratio) : undefined,\n    borderRadius: px(p.radius),\n  };\n  const alt = rt.truthy(p.decorative) ? \"\" : rt.text(p.alt);\n  if (!src || failed) {\n    if (p.fallback === \"none\") return null;\n    return (\n      <div className=\"studio-image is-missing\" role={alt ? \"img\" : \"presentation\"} aria-label={alt || undefined} style={style}>\n        {p.fallback === \"initials\" && alt ? <span className=\"studio-initials\">{alt.trim().slice(0, 2).toUpperCase()}</span> : <MdImage aria-hidden=\"true\" />}\n      </div>\n    );\n  }\n  // A frame holds the image's place, its size and shape, with a placeholder\n  // in it until the picture has loaded (then it fades in over it). One with\n  // neither a height nor an aspect ratio keeps a height while it loads.\n  const sized = has(p.height) || ratio !== undefined;\n  return (\n    <span\n      className={\"studio-image-frame\" + (loaded ? \" is-loaded\" : \"\")}\n      style={{ ...style, minHeight: !sized && !loaded ? 96 : undefined }}\n    >\n      {!loaded && <MdImage className=\"studio-image-placeholder\" aria-hidden=\"true\" />}\n      <img\n        ref={picture}\n        className={\"studio-image\" + (loaded ? \" is-loaded\" : \"\") + (sized ? \" is-sized\" : \"\")}\n        src={src}\n        alt={alt}\n        loading=\"lazy\"\n        decoding=\"async\"\n        referrerPolicy=\"no-referrer\"\n        onLoad={() => setLoaded(true)}\n        onError={() => setFailed(true)}\n        style={{ objectFit: p.fit === \"contain\" ? \"contain\" : p.fit === \"fill\" ? \"fill\" : \"cover\" }}\n      />\n    </span>\n  );\n}",
+   "code": "export function Image(p: P) {\n  const src = imageSource(p.src);\n  const [failed, setFailed] = useState(false);\n  const [loaded, setLoaded] = useState(false);\n  const picture = useRef<HTMLImageElement>(null);\n  useEffect(() => {\n    setFailed(false);\n    // A page drawn on the server can load its image before this runs (and\n    // its load event is gone by then): one already loaded is shown at once.\n    const img = picture.current;\n    setLoaded(!!img && img.complete && img.naturalWidth > 0);\n  }, [src]);\n  const ratio = has(p.aspectRatio) && n(p.aspectRatio) > 0 ? n(p.aspectRatio) : undefined;\n  const style: CSSProperties = {\n    width: has(p.width) ? px(p.width) : \"100%\",\n    height: px(p.height),\n    aspectRatio: ratio ? String(ratio) : undefined,\n    borderRadius: px(p.radius),\n  };\n  const alt = rt.truthy(p.decorative) ? \"\" : rt.text(p.alt);\n  if (!src || failed) {\n    if (p.fallback === \"none\") return null;\n    return (\n      <div className=\"studio-image is-missing\" role={alt ? \"img\" : \"presentation\"} aria-label={alt || undefined} style={style}>\n        {p.fallback === \"initials\" && alt ? <span className=\"studio-initials\">{alt.trim().slice(0, 2).toUpperCase()}</span> : <MdImage aria-hidden=\"true\" />}\n      </div>\n    );\n  }\n  // A frame holds the image's place, its size and shape, with a placeholder\n  // in it until the picture has loaded (then it fades in over it). One with\n  // neither a height nor an aspect ratio keeps a height while it loads.\n  const sized = has(p.height) || ratio !== undefined;\n  return (\n    <span\n      className={\"studio-image-frame\" + (loaded ? \" is-loaded\" : \"\")}\n      style={{ ...style, minHeight: !sized && !loaded ? 96 : undefined }}\n    >\n      {!loaded && <MdImage className=\"studio-image-placeholder\" aria-hidden=\"true\" />}\n      <img\n        ref={picture}\n        className={\"studio-image\" + (loaded ? \" is-loaded\" : \"\") + (sized ? \" is-sized\" : \"\")}\n        src={src}\n        alt={alt}\n        loading=\"lazy\"\n        decoding=\"async\"\n        referrerPolicy=\"no-referrer\"\n        onLoad={() => setLoaded(true)}\n        onError={() => setFailed(true)}\n        style={{ objectFit: p.fit === \"contain\" ? \"contain\" : p.fit === \"fill\" ? \"fill\" : p.fit === \"scaleDown\" ? \"scale-down\" : \"cover\" }}\n      />\n    </span>\n  );\n}",
    "dependencies": [
     "runtime:text",
     "runtime:truthy",
@@ -4587,13 +4955,14 @@
    "names": [
     "Menu"
    ],
-   "code": "/** Menu: a button that opens its MenuItems. */\nexport function Menu(p: P) {\n  const [open, setOpen] = useState(false);\n  const box = useRef<HTMLDivElement>(null);\n  const id = useId();\n  useEffect(() => {\n    if (!open) return;\n    const outside = (event: Event) => {\n      if (!box.current?.contains(event.target as Node)) setOpen(false);\n    };\n    const key = (event: KeyboardEvent) => {\n      if (event.key === \"Escape\") setOpen(false);\n    };\n    document.addEventListener(\"pointerdown\", outside);\n    window.addEventListener(\"keydown\", key);\n    return () => {\n      document.removeEventListener(\"pointerdown\", outside);\n      window.removeEventListener(\"keydown\", key);\n    };\n  }, [open]);\n  return (\n    <div className=\"studio-menu\" ref={box}>\n      <button type=\"button\" className=\"studio-button studio-button-outline studio-menu-button\" aria-haspopup=\"menu\" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>\n        {rt.text(p.label)} <span aria-hidden=\"true\">▾</span>\n      </button>\n      {open && (\n        <div className=\"studio-menu-list\" role=\"menu\" id={id}>\n          <MenuClose.Provider value={() => setOpen(false)}>{p.items}</MenuClose.Provider>\n        </div>\n      )}\n    </div>\n  );\n}",
+   "code": "/** Menu: a button that opens its MenuItems. */\nexport function Menu(p: P) {\n  const [open, setOpen] = useState(false);\n  const box = useRef<HTMLDivElement>(null);\n  const id = useId();\n  useEffect(() => {\n    if (!open) return;\n    const outside = (event: Event) => {\n      if (!box.current?.contains(event.target as Node)) setOpen(false);\n    };\n    const key = (event: KeyboardEvent) => {\n      if (event.key === \"Escape\") setOpen(false);\n    };\n    document.addEventListener(\"pointerdown\", outside);\n    window.addEventListener(\"keydown\", key);\n    return () => {\n      document.removeEventListener(\"pointerdown\", outside);\n      window.removeEventListener(\"keydown\", key);\n    };\n  }, [open]);\n  return (\n    <div className=\"studio-menu\" ref={box}>\n      {typeof p.icon === \"function\" ? (\n        // An icon alone (PopupMenuButton's ⋮), named by its label.\n        <button type=\"button\" className=\"studio-button is-ghost is-icon studio-menu-button\" aria-label={rt.text(p.label)} title={rt.text(p.label)} aria-haspopup=\"menu\" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>\n          {(() => {\n            const Glyph = p.icon as IconType;\n            return <Glyph aria-hidden=\"true\" />;\n          })()}\n        </button>\n      ) : (\n        <button type=\"button\" className=\"studio-button studio-button-outline studio-menu-button\" aria-haspopup=\"menu\" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>\n          {rt.text(p.label)} <span aria-hidden=\"true\">▾</span>\n        </button>\n      )}\n      {open && (\n        <div className=\"studio-menu-list\" role=\"menu\" id={id}>\n          <MenuClose.Provider value={() => setOpen(false)}>{p.items}</MenuClose.Provider>\n        </div>\n      )}\n    </div>\n  );\n}",
    "dependencies": [
     "runtime:text",
     "widgets:MenuClose",
     "widgets:P"
    ],
    "imports": [
+    "IconType",
     "rt",
     "useEffect",
     "useId",
@@ -4637,18 +5006,23 @@
    "names": [
     "Accordion"
    ],
-   "code": "export function Accordion(p: P) {\n  return (\n    <details className=\"studio-accordion\" open={rt.truthy(p.open) || undefined}>\n      <summary>{rt.text(p.title)}</summary>\n      <div className=\"studio-accordion-body\">{p.child}</div>\n    </details>\n  );\n}",
+   "code": "export function Accordion(p: P) {\n  return (\n    <details className=\"studio-accordion\" open={rt.truthy(p.open) || undefined}>\n      <summary>\n        {typeof p.icon === \"function\" &&\n          (() => {\n            const Glyph = p.icon as IconType;\n            return <Glyph className=\"studio-accordion-icon\" aria-hidden=\"true\" />;\n          })()}\n        <span className=\"studio-accordion-title\">\n          {rt.text(p.title)}\n          {has(p.subtitle) && <small className=\"studio-accordion-subtitle\">{rt.text(p.subtitle)}</small>}\n        </span>\n      </summary>\n      <div className=\"studio-accordion-body\">{p.child}</div>\n    </details>\n  );\n}",
    "dependencies": [
     "runtime:text",
     "runtime:truthy",
-    "widgets:P"
+    "widgets:P",
+    "widgets:has"
    ],
    "imports": [
+    "IconType",
     "rt"
    ],
    "classes": [
     "studio-accordion",
-    "studio-accordion-body"
+    "studio-accordion-body",
+    "studio-accordion-icon",
+    "studio-accordion-subtitle",
+    "studio-accordion-title"
    ],
    "always": false
   },
@@ -5007,7 +5381,7 @@
    "names": [
     "validate"
    ],
-   "code": "/** The preview's field rules and messages (formRuntime's validateField). */\nfunction validate(value: unknown, p: P, label: string): string | null {\n  const empty =\n    value == null ||\n    (typeof value === \"string\" && value.trim() === \"\") ||\n    // A FileInput's Record state with no file in it yet.\n    (typeof value === \"object\" && !Array.isArray(value) && Object.keys(value).length === 0);\n  if (rt.truthy(p.required) && (empty || value === false)) return label + \" is required.\";\n  if (empty) return null;\n  if (isFile(value)) return fileProblem(value, label, has(p.accept) ? rt.text(p.accept) : \"\", has(p.maxSize) ? n(p.maxSize) : 5);\n  if (p.type === \"number\" && (typeof value !== \"number\" || !Number.isFinite(value))) return \"Enter a number for \" + label + \".\";\n  if (typeof value === \"number\") {\n    if (has(p.min) && value < n(p.min)) return `${label} must be at least ${n(p.min)}.`;\n    if (has(p.max) && value > n(p.max)) return `${label} must be at most ${n(p.max)}.`;\n  }\n  if (typeof value === \"string\") {\n    if (has(p.minLength) && value.length < n(p.minLength)) return `${label} needs at least ${n(p.minLength)} characters.`;\n    if (has(p.maxLength) && value.length > n(p.maxLength)) return `${label} allows at most ${n(p.maxLength)} characters.`;\n    if (p.type === \"email\" && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) return \"Enter a valid email address.\";\n    if (p.type === \"url\" && !/^https?:\\/\\/\\S+$/.test(value)) return \"Enter a valid URL.\";\n  }\n  return null;\n}",
+   "code": "/** The preview's field rules and messages (formRuntime's validateField). */\nfunction validate(value: unknown, p: P, label: string): string | null {\n  // A check of the page's own (error: …): its message, first.\n  if (has(p.error) && rt.text(p.error)) return rt.text(p.error);\n  const empty =\n    value == null ||\n    (typeof value === \"string\" && value.trim() === \"\") ||\n    // A FileInput's Record state with no file in it yet.\n    (typeof value === \"object\" && !Array.isArray(value) && Object.keys(value).length === 0);\n  if (rt.truthy(p.required) && (empty || value === false)) return label + \" is required.\";\n  if (empty) return null;\n  if (isFile(value)) return fileProblem(value, label, has(p.accept) ? rt.text(p.accept) : \"\", has(p.maxSize) ? n(p.maxSize) : 5);\n  if (p.type === \"number\" && (typeof value !== \"number\" || !Number.isFinite(value))) return \"Enter a number for \" + label + \".\";\n  if (typeof value === \"number\") {\n    if (has(p.min) && value < n(p.min)) return `${label} must be at least ${n(p.min)}.`;\n    if (has(p.max) && value > n(p.max)) return `${label} must be at most ${n(p.max)}.`;\n  }\n  if (typeof value === \"string\") {\n    if (has(p.minLength) && value.length < n(p.minLength)) return `${label} needs at least ${n(p.minLength)} characters.`;\n    if (has(p.maxLength) && value.length > n(p.maxLength)) return `${label} allows at most ${n(p.maxLength)} characters.`;\n    if (p.type === \"email\" && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) return \"Enter a valid email address.\";\n    if (p.type === \"url\" && !/^https?:\\/\\/\\S+$/.test(value)) return \"Enter a valid URL.\";\n  }\n  return null;\n}",
    "dependencies": [
     "runtime:text",
     "runtime:truthy",
@@ -5055,11 +5429,12 @@
    "names": [
     "fieldStyle"
    ],
-   "code": "function fieldStyle(p: P): CSSProperties {\n  return {\n    background: rt.paint(p.background),\n    color: rt.paint(p.color),\n    border: rt.borderCss(p.border),\n    borderRadius: has(p.radius) ? px(p.radius) : undefined,\n    padding: rt.padding(p.padding),\n    fontSize: has(p.fontSize) ? n(p.fontSize) : undefined,\n    ...(p.placeholderColor ? ({ \"--studio-placeholder\": rt.paint(p.placeholderColor) } as CSSProperties) : {}),\n    ...(p.focusColor ? ({ \"--studio-focus\": rt.paint(p.focusColor) } as CSSProperties) : {}),\n  };\n}",
+   "code": "function fieldStyle(p: P): CSSProperties {\n  // underline: a line under the field only, unfilled unless a background is set.\n  const under = rt.truthy(p.underline);\n  const border = rt.borderStyle(p.border);\n  return {\n    background: rt.paint(p.background) ?? (under ? \"transparent\" : undefined),\n    color: rt.paint(p.color),\n    ...(under\n      ? { borderTop: \"none\", borderRight: \"none\", borderLeft: \"none\", borderBottom: border.border ?? border.borderBottom ?? \"1px solid var(--studio-border)\", borderRadius: 0 }\n      : border),\n    ...(under ? {} : { borderRadius: has(p.radius) ? px(p.radius) : undefined }),\n    padding: rt.padding(p.padding),\n    fontSize: has(p.fontSize) ? n(p.fontSize) : undefined,\n    ...(p.placeholderColor ? ({ \"--studio-placeholder\": rt.paint(p.placeholderColor) } as CSSProperties) : {}),\n    ...(p.focusColor ? ({ \"--studio-focus\": rt.paint(p.focusColor) } as CSSProperties) : {}),\n  };\n}",
    "dependencies": [
-    "runtime:borderCss",
+    "runtime:borderStyle",
     "runtime:padding",
     "runtime:paint",
+    "runtime:truthy",
     "widgets:P",
     "widgets:has",
     "widgets:n",
@@ -5070,6 +5445,7 @@
     "rt"
    ],
    "classes": [
+    "studio-border",
     "studio-focus",
     "studio-placeholder"
    ],
@@ -5100,17 +5476,42 @@
    "always": false
   },
   {
+   "id": "widgets:affixes",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "affixes"
+   ],
+   "code": "/** A field's prefixIcon/prefixText and suffixIcon/suffixText, over the input's ends; the input padded clear of them. */\nfunction affixes(p: P): { before?: ReactNode; after?: ReactNode; pad: CSSProperties } {\n  const part = (icon: unknown, text: unknown, side: \"before\" | \"after\") => {\n    const Glyph = typeof icon === \"function\" ? (icon as IconType) : null;\n    const words = has(text) ? rt.text(text) : \"\";\n    if (!Glyph && !words) return { node: undefined, width: \"\" };\n    const node = (\n      <span className={\"studio-input-affix is-\" + side} aria-hidden=\"true\">\n        {side === \"before\" && Glyph && <Glyph />}\n        {words}\n        {side === \"after\" && Glyph && <Glyph />}\n      </span>\n    );\n    // Where the typing starts: past the icon (20px) and the words, with a gap.\n    return { node, width: `calc(12px + ${Glyph ? \"20px\" : \"0px\"} + ${words.length}ch + ${Glyph && words ? \"4px\" : \"0px\"} + 8px)` };\n  };\n  const before = part(p.prefixIcon, p.prefixText, \"before\");\n  const after = part(p.suffixIcon, p.suffixText, \"after\");\n  // A suffix icon that does something (a password's show/hide) is a button.\n  const Tap = typeof p.suffixIcon === \"function\" && p.onSuffixTap ? (p.suffixIcon as IconType) : null;\n  return {\n    before: before.node,\n    after: Tap ? (\n      <button\n        type=\"button\"\n        className=\"studio-input-affix is-after is-button\"\n        aria-label={has(p.suffixLabel) ? rt.text(p.suffixLabel) : undefined}\n        disabled={rt.truthy(p.disabled)}\n        onClick={() => p.onSuffixTap({})}\n      >\n        {has(p.suffixText) && rt.text(p.suffixText)}\n        <Tap />\n      </button>\n    ) : after.node,\n    pad: { ...(before.width && { paddingLeft: before.width }), ...(after.width && { paddingRight: after.width }) },\n  };\n}",
+   "dependencies": [
+    "runtime:text",
+    "runtime:truthy",
+    "widgets:P",
+    "widgets:has"
+   ],
+   "imports": [
+    "CSSProperties",
+    "IconType",
+    "ReactNode",
+    "rt"
+   ],
+   "classes": [
+    "studio-input-affix"
+   ],
+   "always": false
+  },
+  {
    "id": "widgets:TextInput",
    "file": "src/studio/widgets.tsx",
    "names": [
     "TextInput"
    ],
-   "code": "function TextInput(p: P & { search?: boolean }) {\n  const id = useId();\n  const field = useField(p, p.value ?? \"\");\n  const type = p.search ? \"search\" : (p.type as string) || \"text\";\n  const changed = (raw: string) => {\n    const next = type === \"number\" ? (raw === \"\" ? null : Number(raw)) : raw;\n    field.set(next);\n    if (field.error) field.setError(null);\n    p.onChanged?.({ value: next, input: { value: next, name: field.name } });\n  };\n  const common = {\n    id,\n    name: field.name || undefined,\n    value: field.value == null ? \"\" : String(field.value),\n    placeholder: has(p.placeholder) ? rt.text(p.placeholder) : undefined,\n    disabled: rt.truthy(p.disabled),\n    \"aria-label\": has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined,\n    \"aria-invalid\": field.error ? true : undefined,\n    maxLength: has(p.maxLength) ? Math.trunc(n(p.maxLength)) : undefined,\n    style: fieldStyle(p),\n    className: \"studio-input\",\n    onFocus: p.onFocus ? () => p.onFocus({}) : undefined,\n    onBlur: p.onBlur ? () => p.onBlur({}) : undefined,\n  };\n  return (\n    <Labelled {...p} id={id} error={field.error}>\n      {n(p.rows) > 1 ? (\n        <textarea {...common} rows={Math.trunc(n(p.rows))} onChange={(event) => changed(event.target.value)} />\n      ) : (\n        <input\n          {...common}\n          type={type === \"search\" ? \"search\" : type}\n          inputMode={type === \"number\" ? \"decimal\" : undefined}\n          onChange={(event) => changed(event.target.value)}\n          onKeyDown={(event) => {\n            if (event.key === \"Enter\" && p.onSubmitted) {\n              event.preventDefault();\n              p.onSubmitted({ value: field.value, input: { value: field.value, name: field.name } });\n            }\n          }}\n        />\n      )}\n    </Labelled>\n  );\n}",
+   "code": "function TextInput(p: P & { search?: boolean }) {\n  const id = useId();\n  const affix = affixes(p);\n  const field = useField(p, p.value ?? \"\");\n  const type = p.search ? \"search\" : (p.type as string) || \"text\";\n  const changed = (raw: string) => {\n    const next = type === \"number\" ? (raw === \"\" ? null : Number(raw)) : raw;\n    field.set(next);\n    if (field.error) field.setError(null);\n    p.onChanged?.({ value: next, input: { value: next, name: field.name } });\n  };\n  const common = {\n    id,\n    name: field.name || undefined,\n    value: field.value == null ? \"\" : String(field.value),\n    placeholder: has(p.placeholder) ? rt.text(p.placeholder) : undefined,\n    disabled: rt.truthy(p.disabled),\n    \"aria-label\": has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined,\n    \"aria-invalid\": field.error ? true : undefined,\n    maxLength: has(p.maxLength) ? Math.trunc(n(p.maxLength)) : undefined,\n    style: { ...fieldStyle(p), ...affix.pad },\n    className: \"studio-input\",\n    onFocus: p.onFocus ? () => p.onFocus({}) : undefined,\n    onBlur: p.onBlur ? () => p.onBlur({}) : undefined,\n  };\n  const control =\n    n(p.rows) > 1 ? (\n        <textarea {...common} rows={Math.trunc(n(p.rows))} onChange={(event) => changed(event.target.value)} />\n      ) : (\n        <input\n          {...common}\n          type={type === \"search\" ? \"search\" : type}\n          inputMode={type === \"number\" ? \"decimal\" : undefined}\n          onChange={(event) => changed(event.target.value)}\n          onKeyDown={(event) => {\n            if (event.key === \"Enter\" && p.onSubmitted) {\n              event.preventDefault();\n              p.onSubmitted({ value: field.value, input: { value: field.value, name: field.name } });\n            }\n          }}\n        />\n      );\n  return (\n    <Labelled {...p} id={id} error={field.error}>\n      {affix.before || affix.after ? (\n        <span className=\"studio-input-affixed\">\n          {affix.before}\n          {control}\n          {affix.after}\n        </span>\n      ) : (\n        control\n      )}\n    </Labelled>\n  );\n}",
    "dependencies": [
     "runtime:text",
     "runtime:truthy",
     "widgets:Labelled",
     "widgets:P",
+    "widgets:affixes",
     "widgets:fieldStyle",
     "widgets:has",
     "widgets:n",
@@ -5121,7 +5522,8 @@
     "useId"
    ],
    "classes": [
-    "studio-input"
+    "studio-input",
+    "studio-input-affixed"
    ],
    "always": false
   },
@@ -5248,7 +5650,7 @@
    "names": [
     "Checkbox"
    ],
-   "code": "export function Checkbox(p: P & { toggle?: boolean }) {\n  const id = useId();\n  const field = useField(p, rt.truthy(p.value));\n  return (\n    <div className=\"studio-field\">\n      <label className={p.toggle ? \"studio-checkbox studio-switch\" : \"studio-checkbox\"} htmlFor={id} style={{ color: rt.paint(p.labelColor) }}>\n        <input\n          id={id}\n          type=\"checkbox\"\n          role={p.toggle ? \"switch\" : undefined}\n          name={field.name || undefined}\n          checked={rt.truthy(field.value)}\n          disabled={rt.truthy(p.disabled)}\n          onChange={(event) => {\n            field.set(event.target.checked);\n            if (field.error) field.setError(null);\n            p.onChanged?.({ value: event.target.checked, input: { value: event.target.checked, checked: event.target.checked, name: field.name } });\n          }}\n        />\n        <span>{rt.text(p.label)}</span>\n      </label>\n      {field.error ? <small className=\"studio-field-error\">{field.error}</small> : has(p.helperText) && <small className=\"studio-field-helper\">{rt.text(p.helperText)}</small>}\n    </div>\n  );\n}",
+   "code": "export function Checkbox(p: P & { toggle?: boolean }) {\n  const id = useId();\n  const field = useField(p, rt.truthy(p.value));\n  return (\n    <div className=\"studio-field\">\n      <label className={p.toggle ? \"studio-checkbox studio-switch\" : \"studio-checkbox\"} htmlFor={id} style={{ color: rt.paint(p.labelColor) }}>\n        <input\n          id={id}\n          type=\"checkbox\"\n          role={p.toggle ? \"switch\" : undefined}\n          name={field.name || undefined}\n          aria-label={!rt.text(p.label) && has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}\n          checked={rt.truthy(field.value)}\n          disabled={rt.truthy(p.disabled)}\n          onChange={(event) => {\n            field.set(event.target.checked);\n            if (field.error) field.setError(null);\n            p.onChanged?.({ value: event.target.checked, input: { value: event.target.checked, checked: event.target.checked, name: field.name } });\n          }}\n        />\n        {rt.text(p.label) && <span>{rt.text(p.label)}</span>}\n      </label>\n      {field.error ? <small className=\"studio-field-error\">{field.error}</small> : has(p.helperText) && <small className=\"studio-field-helper\">{rt.text(p.helperText)}</small>}\n    </div>\n  );\n}",
    "dependencies": [
     "runtime:paint",
     "runtime:text",
@@ -5361,7 +5763,7 @@
    "names": [
     "RadioGroup"
    ],
-   "code": "/** One of its options, each shown: a SelectField drawn as radio buttons. */\nexport function RadioGroup(p: P) {\n  const id = useId();\n  const choices = optionsOf(p.options);\n  const values = choices.map((option) => rt.text(option.value));\n  const first = values.includes(rt.text(p.value)) ? rt.text(p.value) : (values[0] ?? \"\");\n  const field = useField(p, first);\n  return (\n    <Labelled {...p} id={id} error={field.error}>\n      <div className=\"studio-radios\" role=\"radiogroup\" id={id} aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}>\n        {choices.map((option, index) => {\n          const value = rt.text(option.value);\n          return (\n            <label key={index} className=\"studio-checkbox\" style={{ color: rt.paint(p.labelColor) }}>\n              <input\n                type=\"radio\"\n                name={field.name || id}\n                value={value}\n                checked={rt.text(field.value) === value}\n                disabled={rt.truthy(p.disabled) || rt.truthy(option.disabled)}\n                onChange={() => {\n                  field.set(value);\n                  if (field.error) field.setError(null);\n                  p.onChanged?.({ value, input: { value, name: field.name } });\n                }}\n              />\n              <span>{rt.text(option.label ?? option.value)}</span>\n            </label>\n          );\n        })}\n      </div>\n    </Labelled>\n  );\n}",
+   "code": "/** One of its options, each shown: a SelectField drawn as radio buttons. */\nexport function RadioGroup(p: P) {\n  const id = useId();\n  const choices = optionsOf(p.options);\n  const values = choices.map((option) => rt.text(option.value));\n  const first = values.includes(rt.text(p.value)) ? rt.text(p.value) : (values[0] ?? \"\");\n  const field = useField(p, first);\n  // Given a value and an onChanged but no state (a checkout's payment method,\n  // as Flutter's groupValue): it shows that value, and none when it's none of them.\n  const follows = !has(p.stateValue) && !has(p.state) && has(p.value) && !!p.onChanged;\n  const current = follows ? rt.text(p.value) : rt.text(field.value);\n  return (\n    <Labelled {...p} id={id} error={field.error}>\n      <div className=\"studio-radios\" role=\"radiogroup\" id={id} aria-label={has(p.ariaLabel) ? rt.text(p.ariaLabel) : undefined}>\n        {choices.map((option, index) => {\n          const value = rt.text(option.value);\n          return (\n            <label key={index} className=\"studio-checkbox\" style={{ color: rt.paint(p.labelColor) }}>\n              <input\n                type=\"radio\"\n                name={field.name || id}\n                value={value}\n                checked={current === value}\n                disabled={rt.truthy(p.disabled) || rt.truthy(option.disabled)}\n                onChange={() => {\n                  field.set(value);\n                  if (field.error) field.setError(null);\n                  p.onChanged?.({ value, input: { value, name: field.name } });\n                }}\n              />\n              <span>{rt.text(option.label ?? option.value)}</span>\n            </label>\n          );\n        })}\n      </div>\n    </Labelled>\n  );\n}",
    "dependencies": [
     "runtime:paint",
     "runtime:text",
@@ -5448,6 +5850,31 @@
     "studio-carousel-dots",
     "studio-carousel-item",
     "studio-carousel-track"
+   ],
+   "always": false
+  },
+  {
+   "id": "widgets:PageView",
+   "file": "src/studio/widgets.tsx",
+   "names": [
+    "PageView"
+   ],
+   "code": "/** PageView: pages as wide as it is, snapping one at a time; onPage with each's number. */\nexport function PageView(p: P) {\n  const track = useRef<HTMLDivElement>(null);\n  const items = rt.kids(p.children);\n  const [index, setIndex] = useState(0);\n  // direction: Axis.vertical: the pages go up and down.\n  const vertical = p.direction === \"vertical\";\n  const go = (next: number) => {\n    const el = track.current;\n    const at = Math.max(0, Math.min(items.length - 1, next));\n    if (el) el.scrollTo(vertical ? { top: at * el.clientHeight, behavior: \"smooth\" } : { left: at * el.clientWidth, behavior: \"smooth\" });\n  };\n  return (\n    <div className={\"studio-pageview\" + (vertical ? \" is-vertical\" : \"\")}>\n      <div\n        ref={track}\n        className=\"studio-pageview-track\"\n        onScroll={(event) => {\n          const el = event.currentTarget;\n          const [offset, size] = vertical ? [el.scrollTop, el.clientHeight] : [el.scrollLeft, el.clientWidth];\n          const at = Math.round(offset / (size || 1));\n          if (at !== index && Math.abs(offset - at * size) < 2) {\n            setIndex(at);\n            p.onPage?.({ value: at });\n          }\n        }}\n      >\n        {items.map((item, i) => (\n          <div key={i} className=\"studio-pageview-page\" aria-roledescription=\"page\" aria-label={`${i + 1} of ${items.length}`}>\n            {item}\n          </div>\n        ))}\n      </div>\n      {rt.truthy(p.showDots) && items.length > 1 && (\n        <div className=\"studio-pageview-dots\">\n          {items.map((_, i) => (\n            <button key={i} type=\"button\" aria-label={`Page ${i + 1}`} aria-current={i === index} onClick={() => go(i)} />\n          ))}\n        </div>\n      )}\n    </div>\n  );\n}",
+   "dependencies": [
+    "runtime:kids",
+    "runtime:truthy",
+    "widgets:P"
+   ],
+   "imports": [
+    "rt",
+    "useRef",
+    "useState"
+   ],
+   "classes": [
+    "studio-pageview",
+    "studio-pageview-dots",
+    "studio-pageview-page",
+    "studio-pageview-track"
    ],
    "always": false
   },
@@ -5753,6 +6180,86 @@
     "keyframes": ""
    },
    {
+    "code": ".studio-collapsing {\n  position: sticky;\n  top: var(--studio-collapse-top, 0px);\n  z-index: 2;\n  height: var(--studio-collapsing-tall);\n  overflow: hidden;\n  background: var(--studio-surface);\n  color: var(--studio-text);\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-collapsing-background {\n  position: absolute;\n  inset: 0;\n  opacity: var(--studio-collapse-fade, 1);\n  /* Parallax (FlexibleSpaceBar's): up a quarter of what the bar shrinks by, while the bar goes up all of it. */\n  transform: translateY(calc(var(--studio-collapse-px, 0px) * 0.75));\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing-background"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-collapsing-background > * {\n  width: 100%;\n  height: 100%;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing-background"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-collapsing-bar {\n  position: absolute;\n  left: 0;\n  right: 0;\n  top: var(--studio-collapse-px, 0px);\n  height: var(--studio-collapsing-bar);\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 0 4px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing-bar"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-collapsing-bar-title {\n  flex: 1;\n  min-width: 0;\n  padding-left: 12px;\n  font-size: 22px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing-bar-title"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-collapsing-actions {\n  display: flex;\n  align-items: center;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing-actions"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-collapsing-title {\n  position: absolute;\n  left: 0;\n  bottom: 16px;\n  font-size: 22px;\n  transform-origin: left bottom;\n  transform: scale(calc(1.5 - 0.5 * var(--studio-collapse, 0)));\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing-title"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-collapsing-title.has-leading {\n  left: 72px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-collapsing-title"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
     "code": ".studio-scroll.is-horizontal {\n  height: auto;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n}",
     "wrap": "",
     "selectors": [
@@ -5948,6 +6455,36 @@
     "selectors": [
      [
       "studio-box"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-box.fills-width > .studio-button,\n.studio-sized.fills-width > .studio-button {\n  width: 100%;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-box",
+      "studio-button"
+     ],
+     [
+      "studio-button",
+      "studio-sized"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-box.fills-height > .studio-button,\n.studio-sized.fills-height > .studio-button {\n  height: 100%;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-box",
+      "studio-button"
+     ],
+     [
+      "studio-button",
+      "studio-sized"
      ]
     ],
     "keyframes": ""
@@ -6454,6 +6991,330 @@
     "selectors": [
      [
       "studio-input"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-input-affixed {\n  position: relative;\n  display: block;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-input-affixed"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-input-affix {\n  position: absolute;\n  top: 0;\n  bottom: 0;\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  color: var(--studio-textMuted);\n  font-size: 14px;\n  pointer-events: none;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-input-affix"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-input-affix svg {\n  width: 20px;\n  height: 20px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-input-affix"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-input-affix.is-before {\n  left: 12px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-input-affix"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-input-affix.is-after {\n  right: 12px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-input-affix"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-width: 0;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview-track {\n  flex: 1;\n  display: flex;\n  overflow-x: auto;\n  scroll-snap-type: x mandatory;\n  scrollbar-width: none;\n  overscroll-behavior-x: contain;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview-track"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview-track::-webkit-scrollbar {\n  display: none;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview-track"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview-page {\n  flex: 0 0 100%;\n  min-width: 0;\n  scroll-snap-align: start;\n  scroll-snap-stop: always;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview-page"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview.is-vertical .studio-pageview-track {\n  flex-direction: column;\n  overflow-x: hidden;\n  overflow-y: auto;\n  scroll-snap-type: y mandatory;\n  overscroll-behavior-y: contain;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview",
+      "studio-pageview-track"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview.is-vertical .studio-pageview-page {\n  min-height: 0;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview",
+      "studio-pageview-page"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview-dots {\n  display: flex;\n  justify-content: center;\n  gap: 6px;\n  padding-top: 8px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview-dots"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview-dots > button {\n  width: 8px;\n  height: 8px;\n  padding: 0;\n  border: 0;\n  border-radius: 4px;\n  background: var(--studio-border);\n  cursor: pointer;\n  transition: width 200ms ease-out;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview-dots"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pageview-dots > button[aria-current=\"true\"] {\n  width: 18px;\n  background: var(--studio-primary);\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pageview-dots"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-switcher {\n  display: grid;\n  min-width: 0;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-switcher"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-switcher > * {\n  grid-area: 1 / 1;\n  min-width: 0;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-switcher"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-switcher-leaving {\n  animation: studio-switch-out ease-out forwards;\n  pointer-events: none;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-switcher-leaving"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-switcher-entering {\n  animation: studio-switch-in ease-in;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-switcher-entering"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": "@keyframes studio-switch-out {\n  to {\n    opacity: var(--studio-switch-o, 0);\n    transform: translate(var(--studio-switch-x, 0), var(--studio-switch-y, 0)) scale(var(--studio-switch-s, 1));\n  }\n}",
+    "wrap": "",
+    "selectors": [],
+    "keyframes": "studio-switch-out"
+   },
+   {
+    "code": "@keyframes studio-switch-in {\n  from {\n    opacity: var(--studio-switch-o, 0);\n    transform: translate(var(--studio-switch-x, 0), var(--studio-switch-y, 0)) scale(var(--studio-switch-s, 1));\n  }\n}",
+    "wrap": "",
+    "selectors": [],
+    "keyframes": "studio-switch-in"
+   },
+   {
+    "code": ".studio-switcher-leaving {\n    display: none;\n  }",
+    "wrap": "@media (prefers-reduced-motion: reduce)",
+    "selectors": [
+     [
+      "studio-switcher-leaving"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-switcher-entering {\n    animation: none;\n  }",
+    "wrap": "@media (prefers-reduced-motion: reduce)",
+    "selectors": [
+     [
+      "studio-switcher-entering"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-pull {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  overflow: hidden;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-pull"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-fitted {\n  display: flex;\n  width: 100%;\n  height: 100%;\n  min-width: 0;\n  overflow: hidden;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-fitted"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-fitted-child {\n  flex: none;\n  width: max-content;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-fitted-child"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-dismissible {\n  position: relative;\n  overflow: hidden;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-dismissible"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-dismissible-background {\n  position: absolute;\n  inset: 0;\n  display: flex;\n  flex-direction: column;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-dismissible-background"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-dismissible-background > * {\n  flex: 1;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-dismissible-background"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-dismissible-child {\n  position: relative;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-dismissible-child"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-span-tap {\n  cursor: pointer;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-span-tap"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-span-tap:focus-visible {\n  outline: 2px solid var(--studio-primary);\n  outline-offset: 2px;\n  border-radius: 2px;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-span-tap"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-input-affix.is-button {\n  pointer-events: auto;\n  border: 0;\n  padding: 0;\n  background: none;\n  font: inherit;\n  cursor: pointer;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-input-affix"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-input-affix.is-button:disabled {\n  cursor: default;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-input-affix"
      ]
     ],
     "keyframes": ""
@@ -7410,6 +8271,36 @@
     "selectors": [
      [
       "studio-accordion-body"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-accordion-icon {\n  margin-right: 8px;\n  vertical-align: middle;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-accordion-icon"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-accordion-title {\n  display: inline-flex;\n  flex-direction: column;\n  vertical-align: middle;\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-accordion-title"
+     ]
+    ],
+    "keyframes": ""
+   },
+   {
+    "code": ".studio-accordion-subtitle {\n  font-size: 13px;\n  font-weight: 400;\n  color: var(--studio-textMuted);\n}",
+    "wrap": "",
+    "selectors": [
+     [
+      "studio-accordion-subtitle"
      ]
     ],
     "keyframes": ""

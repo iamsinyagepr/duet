@@ -156,7 +156,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		return "StudioSkeletonBlock(" + strings.Join(named, ", ") + ")"
 
 	case "Text":
-		e.args(node, "child size weight color maxLines align strike role level fontStyle letterSpacing wordSpacing lineHeight background decoration decorationColor decorationStyle decorationThickness fontFamily shadow overflow softWrap textDirection semanticsLabel")
+		e.args(node, "child spans size weight color maxLines align strike role level fontStyle letterSpacing wordSpacing lineHeight background decoration decorationColor decorationStyle decorationThickness fontFamily shadow overflow softWrap textDirection semanticsLabel")
 		if role := a.Get("role"); role != nil && role.Kind != cdsl.Ref {
 			e.fail(role, "Text role must be a literal TextRole token.")
 		}
@@ -199,8 +199,14 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			when(has("fontFamily"), func() string { return "fontFamily: studioText(" + ex("fontFamily") + ")" }),
 			when(has("shadow"), func() string { return "shadows: studioTextShadows(" + ex("shadow") + ")" }),
 		)
-		code := "Text(" + join(", ",
-			text,
+		// spans: runs of their own inline, after any child text.
+		constructor, content := "Text(", text
+		if has("spans") {
+			constructor = "Text.rich("
+			content = "TextSpan(" + when(has("child"), func() string { return "text: " + text + ", " }) + "children: studioSpans(" + ex("spans") + "))"
+		}
+		code := constructor + join(", ",
+			content,
 			when(has("maxLines"), func() string { return "maxLines: studioInt(" + ex("maxLines") + ")" }),
 			when(align != "", func() string { return "textAlign: TextAlign." + align }),
 			when(style != "", func() string { return "style: TextStyle(" + style + ")" }),
@@ -301,14 +307,20 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		return pad("Wrap(" + named + separator + "\n          " + spacing + runSpacing + " children: " + e.children(a.Get("children"), s, true) + ")")
 
 	case "Grid":
-		e.args(node, "children cols minItemWidth gap padding")
+		e.args(node, "children cols minItemWidth maxItemWidth gap rowGap padding")
 		gap := "0.0"
 		if has("gap") {
 			gap = number("gap")
 		}
+		rowGap := "gap"
+		if has("rowGap") {
+			rowGap = number("rowGap")
+		}
 		var columns string
 		if has("cols") {
 			columns = "studioInt(" + ex("cols") + ").clamp(1, 100)"
+		} else if has("maxItemWidth") {
+			columns = "(width / (" + number("maxItemWidth") + " + gap)).ceil().clamp(1, 100)"
 		} else {
 			columns = "((width + gap) / (" + number("minItemWidth") + " + gap)).floor().clamp(1, 100)"
 		}
@@ -316,7 +328,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			"          final width = constraints.hasBoundedWidth ? constraints.maxWidth : MediaQuery.sizeOf(context).width;\n" +
 			"          final gap = " + gap + ";\n" +
 			"          final columns = " + columns + ";\n" +
-			"          return Wrap(spacing: gap, runSpacing: gap, children: [for (final child in " + e.children(a.Get("children"), s, true) + ")\n" +
+			"          return Wrap(spacing: gap, runSpacing: " + rowGap + ", children: [for (final child in " + e.children(a.Get("children"), s, true) + ")\n" +
 			"            SizedBox(width: (width - gap * (columns - 1)).clamp(0, double.infinity) / columns, child: child)]);\n" +
 			"        })")
 
@@ -445,7 +457,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			"child: "+child(),
 		) + ")"
 	case "Menu":
-		e.args(node, "label items")
+		e.args(node, "label items icon")
 		items := a.Get("items")
 		if items == nil || items.Kind != cdsl.List {
 			e.fail(node, "A Menu's items are a list of MenuItem(label:, onTap:).")
@@ -462,16 +474,29 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			}
 			entries[i] = entry + ")"
 		}
-		return "StudioMenu(label: studioText(" + ex("label") + "), items: [" + strings.Join(entries, ", ") + "])"
+		icon := ""
+		if has("icon") {
+			icon = "icon: " + ex("icon") + ", "
+		}
+		return "StudioMenu(label: studioText(" + ex("label") + "), " + icon + "items: [" + strings.Join(entries, ", ") + "])"
 	case "MenuItem":
 		e.fail(node, "A MenuItem goes in a Menu's items.")
+	case "CollapsingBar":
+		e.fail(node, "A CollapsingBar goes in a ScrollView's header.")
 	case "Accordion":
-		e.args(node, "title child open")
+		e.args(node, "title child open subtitle icon")
 		open := "false"
 		if has("open") {
 			open = "studioTruthy(" + ex("open") + ")"
 		}
-		return "ExpansionTile(title: Text(studioText(" + ex("title") + ")), initiallyExpanded: " + open + ", shape: const Border(), collapsedShape: const Border(), tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 12), expandedCrossAxisAlignment: CrossAxisAlignment.start, children: [" + child() + "])"
+		extra := ""
+		if has("subtitle") {
+			extra += "subtitle: Text(studioText(" + ex("subtitle") + ")), "
+		}
+		if has("icon") {
+			extra += "leading: Icon(" + ex("icon") + "), "
+		}
+		return "ExpansionTile(title: Text(studioText(" + ex("title") + ")), " + extra + "initiallyExpanded: " + open + ", shape: const Border(), collapsedShape: const Border(), tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 12), expandedCrossAxisAlignment: CrossAxisAlignment.start, children: [" + child() + "])"
 	case "Table":
 		e.args(node, "headers rows striped")
 		return "StudioTable(" + join(", ",
@@ -527,6 +552,30 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 	case "Every":
 		e.args(node, "seconds onTick")
 		return "StudioEvery(seconds: studioNumber(" + ex("seconds") + "), onTick: " + e.callback(a.Get("onTick"), s) + ")"
+	case "Switcher":
+		e.args(node, "child value duration effect")
+		duration := "300"
+		if has("duration") {
+			duration = "studioInt(" + ex("duration") + ")"
+		}
+		transition := ""
+		if has("effect") {
+			transition = "transitionBuilder: studioSwitchTransition(" + ex("effect") + "), "
+		}
+		return "AnimatedSwitcher(duration: Duration(milliseconds: " + duration + "), " + transition + "child: KeyedSubtree(key: ValueKey<String>(studioText(" + ex("value") + ")), child: " + child() + "))"
+	case "FittedBox":
+		e.args(node, "child fit alignment")
+		return "FittedBox(" +
+			when(has("fit"), func() string { return "fit: " + ex("fit") + ", " }) +
+			when(has("alignment"), func() string { return "alignment: " + ex("alignment") + ", " }) +
+			"child: " + child() + ")"
+	case "Dismissible":
+		e.args(node, "child onDismiss background endBackground direction")
+		return "StudioDismissible(onDismiss: " + e.callback(a.Get("onDismiss"), s) +
+			when(has("background"), func() string { return ", background: " + e.widget(a.Get("background"), s) }) +
+			when(has("endBackground"), func() string { return ", endBackground: " + e.widget(a.Get("endBackground"), s) }) +
+			when(has("direction"), func() string { return ", direction: " + ex("direction") }) +
+			", child: " + child() + ")"
 	case "Shortcut":
 		e.args(node, "key onPress child")
 		shortcut := "StudioShortcut(keys: studioText(" + ex("key") + "), onPress: " + e.callback(a.Get("onPress"), s)
@@ -535,7 +584,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		}
 		return shortcut + ")"
 	case "Box":
-		e.args(node, "child padding margin alignment background gradient radius border shadow shape width height minWidth minHeight maxWidth maxHeight aspectRatio rotate scale opacity clip onTap onLongPress onHover onAppear transition ariaLabel id")
+		e.args(node, "child padding margin alignment background gradient radius border shadow shape width height minWidth minHeight maxWidth maxHeight widthFactor heightFactor aspectRatio rotate scale translateX translateY blur opacity clip ignoreTaps quarterTurns onTap onLongPress onHover onAppear transition ariaLabel id")
 		code := child()
 		// Its id marks it for ScrollTo. Inside the box, so the box keeps the
 		// type its Row or Column lays out by (StudioFill).
@@ -553,9 +602,19 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		padding := when(has("padding"), func() string { return "padding: studioInsets(" + ex("padding") + ")," })
 		margin := when(has("margin"), func() string { return "margin: studioInsets(" + ex("margin") + ")," })
 		alignment := when(has("alignment"), func() string { return "alignment: " + ex("alignment") + "," })
-		// Rotation in degrees and a uniform scale, about the centre.
-		transform := when(has("rotate") || has("scale"), func() string {
+		// Moved by translateX/Y (pixels, not laid out again), rotated in
+		// degrees and scaled, about the centre.
+		transform := when(has("rotate") || has("scale") || has("translateX") || has("translateY"), func() string {
+			moved := func(name string) string {
+				if has(name) {
+					return number(name)
+				}
+				return "0.0"
+			}
 			return "transform: Matrix4.identity()" +
+				when(has("translateX") || has("translateY"), func() string {
+					return "..translateByDouble(" + moved("translateX") + ", " + moved("translateY") + ", 0.0, 1.0)"
+				}) +
 				when(has("rotate"), func() string { return "..rotateZ(" + number("rotate") + " * 0.017453292519943295)" }) +
 				when(has("scale"), func() string { return "..scaleByDouble(" + number("scale") + ", " + number("scale") + ", 1.0, 1.0)" }) +
 				", transformAlignment: Alignment.center,"
@@ -568,11 +627,16 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		gradient := when(has("gradient"), func() string { return "gradient: " + ex("gradient") + "," })
 		shape := when(has("shape"), func() string { return "shape: " + ex("shape") + "," })
 		// A circle has no corner radius (Flutter asserts on both).
+		// Corners(...) is a BorderRadius already; a Radius is all four.
+		corners := "BorderRadius.circular(" + number("radius") + ")"
+		if r := a.Get("radius"); r != nil && r.Kind == cdsl.Call && r.Name == "Corners" {
+			corners = ex("radius")
+		}
 		radius := when(has("radius"), func() string {
 			if has("shape") {
-				return "borderRadius: " + ex("shape") + " == BoxShape.circle ? null : BorderRadius.circular(" + number("radius") + "),"
+				return "borderRadius: " + ex("shape") + " == BoxShape.circle ? null : " + corners + ","
 			}
-			return "borderRadius: BorderRadius.circular(" + number("radius") + "),"
+			return "borderRadius: " + corners + ","
 		})
 		border := when(has("border"), func() string { return "border: " + ex("border") + "," })
 		shadow := when(has("shadow"), func() string { return "boxShadow: studioBoxShadow(" + ex("shadow") + ")," })
@@ -588,6 +652,13 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			"\n          " + margin + "\n          " + alignment + "\n          " + transform +
 			"\n          clipBehavior: " + clip + ",\n          decoration: BoxDecoration(" + background +
 			"\n            " + gradient + shape + radius + border + shadow + "), child: " + code + ")"
+		// blur: what's behind it blurred, inside its own corners.
+		if has("blur") {
+			code = "StudioBlur(sigma: " + number("blur") + ", " +
+				when(has("shape"), func() string { return "circle: " + ex("shape") + " == BoxShape.circle, " }) +
+				when(has("radius"), func() string { return "radius: " + corners + ", " }) +
+				"child: " + code + ")"
+		}
 		if has("opacity") {
 			opacity := "Opacity("
 			if animated != "" {
@@ -614,6 +685,21 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			) + ")"
 		} else if has("ariaLabel") {
 			code = "Semantics(label: studioText(" + ex("ariaLabel") + "), child: " + code + ")"
+		}
+		// Turned a quarter at a time, its size turned with it.
+		if has("quarterTurns") {
+			code = "RotatedBox(quarterTurns: studioInt(" + ex("quarterTurns") + "), child: " + code + ")"
+		}
+		// Taps pass by it and all it holds.
+		if has("ignoreTaps") {
+			code = "IgnorePointer(ignoring: studioTruthy(" + ex("ignoreTaps") + "), child: " + code + ")"
+		}
+		// A share of the space it's offered, centred as Flutter centres it.
+		if has("widthFactor") || has("heightFactor") {
+			code = "FractionallySizedBox(" +
+				when(has("widthFactor"), func() string { return "widthFactor: " + number("widthFactor") + ", " }) +
+				when(has("heightFactor"), func() string { return "heightFactor: " + number("heightFactor") + ", " }) +
+				"child: " + code + ")"
 		}
 		if has("width") || has("height") {
 			return "StudioSized(" + join(", ",
@@ -716,10 +802,21 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		return "StudioGoogleMap(" + strings.Join(named, ", ") + ")"
 
 	case "ScrollView":
-		e.args(node, "child direction padding label onScrollEnd")
+		e.args(node, "child direction padding label onScrollEnd onRefresh header")
 		direction := when(has("direction"), func() string { return "scrollDirection: " + ex("direction") + "," })
 		padding := when(has("padding"), func() string { return "padding: studioInsets(" + ex("padding") + ")," })
-		code := "SingleChildScrollView(" + direction + padding + " child: " + child() + ")"
+		physics := when(has("onRefresh"), func() string { return " physics: const AlwaysScrollableScrollPhysics()," })
+		var code string
+		if has("header") {
+			// A CollapsingBar over it: Flutter's own SliverAppBar, and what scrolls under it.
+			code = e.collapsing(a, s)
+		} else {
+			code = "SingleChildScrollView(" + direction + padding + physics + " child: " + child() + ")"
+		}
+		// Pulled down from the top: onRefresh.
+		if has("onRefresh") {
+			code = "StudioRefresh(onRefresh: " + e.callback(a.Get("onRefresh"), s) + ", child: " + code + ")"
+		}
 		if has("onScrollEnd") {
 			code = "StudioScrollEnd(onEnd: " + e.callback(a.Get("onScrollEnd"), s) + ", child: " + code + ")"
 		}
@@ -791,8 +888,8 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		return code
 
 	case "TextField", "SearchField", "Slider":
-		e.args(node, "state name label ariaLabel placeholder helperText type value rows required disabled minLength maxLength min max step clearable onChanged onSubmitted onFocus onBlur "+
-			"background color border radius padding fontSize labelColor helperColor placeholderColor focusColor")
+		e.args(node, "state name label ariaLabel placeholder helperText type value rows required disabled error minLength maxLength min max step clearable prefixIcon suffixIcon prefixText suffixText onSuffixTap suffixLabel onChanged onSubmitted onFocus onBlur "+
+			"background color border radius padding fontSize labelColor helperColor placeholderColor focusColor underline")
 		state := cdsl.LiteralValue(a.Get("state"))
 		set := ""
 		if state.Truthy() {
@@ -835,10 +932,17 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			when(has("disabled"), func() string { return "enabled: !studioTruthy(" + ex("disabled") + ")" }),
 			when(has("clearable"), func() string { return "clearable: studioTruthy(" + ex("clearable") + ")" }),
 			when(has("rows"), func() string { return "rows: studioInt(" + ex("rows") + ")" }),
+			when(has("prefixIcon"), func() string { return "prefixIcon: " + ex("prefixIcon") }),
+			when(has("suffixIcon"), func() string { return "suffixIcon: " + ex("suffixIcon") }),
+			when(has("prefixText"), func() string { return "prefixText: studioText(" + ex("prefixText") + ")" }),
+			when(has("suffixText"), func() string { return "suffixText: studioText(" + ex("suffixText") + ")" }),
+			when(has("onSuffixTap"), func() string { return "onSuffixTap: " + e.callback(a.Get("onSuffixTap"), s) }),
+			when(has("suffixLabel"), func() string { return "suffixLabel: studioText(" + ex("suffixLabel") + ")" }),
 			when(has("maxLength"), func() string { return "maxLength: studioInt(" + ex("maxLength") + ")" }),
 			// Checked when its form is submitted, with the preview's rules.
 			when(has("required"), func() string { return "required: studioTruthy(" + ex("required") + ")" }),
 			when(has("minLength"), func() string { return "minLength: studioInt(" + ex("minLength") + ")" }),
+			when(has("error"), func() string { return "check: studioText(" + ex("error") + ")" }),
 			when(has("min"), func() string { return "min: studioNumber(" + ex("min") + ")" }),
 			when(has("max"), func() string { return "max: studioNumber(" + ex("max") + ")" }),
 			paint("background"),
@@ -849,6 +953,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			paint("focusColor"),
 			when(has("border"), func() string { return "border: " + ex("border") }),
 			when(has("radius"), func() string { return "radius: " + number("radius") }),
+			when(has("underline"), func() string { return "underline: studioTruthy(" + ex("underline") + ")" }),
 			when(has("padding"), func() string { return "padding: studioInsets(" + ex("padding") + ")" }),
 			when(has("fontSize"), func() string { return "fontSize: " + number("fontSize") }),
 			when(set != "" || action != "", func() string { return "onChanged: (event) { " + set + " " + action + " }" }),
@@ -900,7 +1005,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		) + ")"
 
 	case "Checkbox", "Switch":
-		e.args(node, "state name label value required disabled helperText onChanged")
+		e.args(node, "state name label ariaLabel value required disabled helperText onChanged")
 		state := cdsl.LiteralValue(a.Get("state"))
 		set := ""
 		if state.Truthy() {
@@ -926,6 +1031,7 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 				return "name: studioText(" + ex("state") + ")"
 			}),
 			when(has("label"), func() string { return "label: studioText(" + ex("label") + ")" }),
+			when(has("ariaLabel"), func() string { return "semanticLabel: studioText(" + ex("ariaLabel") + ")" }),
 			when(has("helperText"), func() string { return "helper: studioText(" + ex("helperText") + ")" }),
 			when(has("disabled"), func() string { return "enabled: !studioTruthy(" + ex("disabled") + ")" }),
 			when(has("required"), func() string { return "required: studioTruthy(" + ex("required") + ")" }),
@@ -974,4 +1080,62 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 	}
 	e.fail(node, node.Name+" is not supported by the Dart widget compiler yet.")
 	return ""
+}
+
+// collapsing is ScrollView(header: CollapsingBar(...)): a CustomScrollView,
+// the bar a SliverAppBar over the child.
+func (e *emitter) collapsing(a *cdsl.Args, s scope) string {
+	bar := a.Get("header")
+	if !bar.IsCall("CollapsingBar") {
+		e.fail(bar, "A ScrollView's header is a CollapsingBar(...).")
+	}
+	if a.Get("direction") != nil {
+		e.fail(bar, "A ScrollView with a header scrolls up and down.")
+	}
+	e.args(bar, "height collapsedHeight pinned floating color title background leading barTitle actions")
+	b := bar.Arg
+	v := func(x *cdsl.Expr) string { return e.expr(x, s) }
+	toolbar := "kToolbarHeight"
+	if b("collapsedHeight") != nil {
+		toolbar = "studioNumber(" + v(b("collapsedHeight")) + ").toDouble()"
+	}
+	pinned := "true"
+	if b("pinned") != nil {
+		pinned = "studioTruthy(" + v(b("pinned")) + ")"
+	}
+	parts := []string{"pinned: " + pinned, "automaticallyImplyLeading: false", "toolbarHeight: " + toolbar, "expandedHeight: studioNumber(" + v(b("height")) + ").toDouble()"}
+	if b("floating") != nil {
+		parts = append(parts, "floating: studioTruthy("+v(b("floating"))+")")
+	}
+	if b("color") != nil {
+		parts = append(parts, "backgroundColor: studioPaint("+v(b("color"))+")")
+	}
+	if b("leading") != nil {
+		parts = append(parts, "leading: "+e.widget(b("leading"), s))
+	}
+	if b("barTitle") != nil {
+		parts = append(parts, "title: "+e.widget(b("barTitle"), s))
+	}
+	if b("actions") != nil {
+		parts = append(parts, "actions: "+e.children(b("actions"), s))
+	}
+	if b("title") != nil || b("background") != nil {
+		var space []string
+		if b("title") != nil {
+			space = append(space, "title: "+e.widget(b("title"), s))
+		}
+		if b("background") != nil {
+			space = append(space, "background: "+e.widget(b("background"), s))
+		}
+		parts = append(parts, "flexibleSpace: FlexibleSpaceBar("+strings.Join(space, ", ")+")")
+	}
+	body := "SliverToBoxAdapter(child: " + e.widget(a.Get("child"), s) + ")"
+	if a.Get("padding") != nil {
+		body = "SliverPadding(padding: studioInsets(" + v(a.Get("padding")) + "), sliver: " + body + ")"
+	}
+	physics := ""
+	if a.Get("onRefresh") != nil {
+		physics = "physics: const AlwaysScrollableScrollPhysics(), "
+	}
+	return "CustomScrollView(" + physics + "slivers: [SliverAppBar(" + strings.Join(parts, ", ") + "), " + body + "])"
 }

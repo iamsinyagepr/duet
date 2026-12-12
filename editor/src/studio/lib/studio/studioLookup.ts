@@ -9,6 +9,7 @@
  * from what the editor accepts.
  */
 import { bindingFields, rootBindingTypes } from "./dataBindings";
+import { CLIENT_RESOURCES } from "./pageData";
 import { STUDIO_EXAMPLES } from "./exampleSources";
 import { toBlockSource } from "./blockSource";
 import { constructors, functions, tokenFamilies, type ReferenceEntry } from "./registry";
@@ -40,6 +41,8 @@ export function dataTypes(): Map<string, string[]> {
   };
   for (const type of Object.keys(sdkSchemas)) visit(type, 0);
   for (const type of Object.values(rootBindingTypes)) visit(type, 0);
+  // The app's own (Client.cart(), Client.checkout()…): what the store's actions change.
+  for (const { type } of Object.values(CLIENT_RESOURCES)) visit(type, 0);
   return seen;
 }
 

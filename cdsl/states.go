@@ -27,6 +27,8 @@ var StyleProperties = []struct {
 	{"opacity", js.NumberValue(1)},
 	{"scale", js.NumberValue(1)},
 	{"rotate", js.NumberValue(0)},
+	{"translateX", js.NumberValue(0)},
+	{"translateY", js.NumberValue(0)},
 }
 
 // StatesName is the name the wrapper's states go by inside it: no source

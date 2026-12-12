@@ -2,10 +2,15 @@ import { getExample } from "../../../../lib/studio/exampleSources";
 import { analyzeSource } from "../../../../lib/studio/languageService";
 
 export const weights: Record<string, number> = {
+  thin: 100,
+  extralight: 200,
+  light: 300,
   regular: 400,
   medium: 500,
   semibold: 600,
   bold: 700,
+  extrabold: 800,
+  black: 900,
 };
 export const colors: Record<string, string> = {
   primary: "var(--studio-color-primary, var(--color-accent))",

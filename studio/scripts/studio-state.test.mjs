@@ -233,7 +233,7 @@ test("local parser reports syntax, unknown constructors, parameters, scopes and 
     ["Text(children: [])", "Unknown parameter"],
     ["Text(child: customer.email)", "Unknown data scope"],
     ["Text(color: Color.unlisted)", "Unknown token"],
-    ["Grid(children: [])", "either cols"],
+    ["Grid(children: [])", "one of cols, minItemWidth or maxItemWidth"],
     ['ForEach(child: Text(child: "Missing fields"))', "requires items"],
   ]) {
     const result = analyzeSource(sample(build));
@@ -1640,7 +1640,8 @@ test("icon libraries share valid token names and explicit libraries override the
     "bootstrap",
   );
   assert.equal(
-    analyzeSource(source("FeatherIcons.notAnIcon")).diagnostics.length,
+    // Any name shaped like one of the library's is an icon (iconNames.ts); one that can't be is an error.
+    analyzeSource(source("FeatherIcons.not_an_icon")).diagnostics.length,
     1,
   );
 });

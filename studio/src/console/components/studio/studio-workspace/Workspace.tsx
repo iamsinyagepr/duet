@@ -688,10 +688,23 @@ export function Workspace({ project }: { project: StudioProject }) {
           id: Date.now(),
         });
       }
+      // Remembered for GoBack: where the preview was before.
+      if (shownPage.current && pageId !== shownPage.current)
+        previewTrail.current = [...previewTrail.current.slice(-49), { pageId: shownPage.current, params: previewParamsRef.current }];
       selectPage(pageId, params);
     },
     [selectPage],
   );
+  // GoBack in the preview: the page it showed before, as the app goes back.
+  const previewTrail = useRef<{ pageId: string; params: Record<string, string> }[]>([]);
+  const previewParamsRef = useRef<Record<string, string>>({});
+  previewParamsRef.current = previewParams;
+  const backPreview = useCallback(() => {
+    const last = previewTrail.current.at(-1);
+    if (!last) return;
+    previewTrail.current = previewTrail.current.slice(0, -1);
+    selectPage(last.pageId, last.params);
+  }, [selectPage]);
   function selectSourceNode(
     node: SourceSelection & { focusTo?: number },
     showTree = false,
@@ -1364,6 +1377,7 @@ export function Workspace({ project }: { project: StudioProject }) {
           <StudioLiveConnection />
           <StorefrontPreviewProvider
             navigate={navigatePreview}
+            back={backPreview}
             currentPage={previewPage}
             pages={state.draft.pages}
             routeParams={previewParams}

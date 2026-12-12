@@ -16,7 +16,7 @@ import {
   type BindingScope,
 } from "./dataBindings";
 import { componentReferences } from "./projectComponents";
-import { importScope } from "./pageData";
+import { importScope, routeParams } from "./pageData";
 import { readComponentData, readPageFields } from "./pageSource";
 import { dataOptionType, pageVariant } from "./pageModel";
 import { activeCustomTokens } from "./projectConfig";
@@ -120,8 +120,11 @@ export function analyzeSource(
   // one build is presented as a variant, so everything that reads variants
   // (the preview, the compilers) reads a page the same way.
   const isPage = root.name === "Page";
+  // A page's own $params, read as route.storeId wherever it is.
+  let ownParams: string[] = [];
   if (isPage) {
     const page = readPageFields(source, root);
+    ownParams = page.path ? routeParams(page.path) : [];
     if (page.has.data) data = importScope(page.data);
     for (const problem of page.problems)
       result.diagnostics.push({ code: "page-data", severity: "error", ...problem });
@@ -371,7 +374,7 @@ export function analyzeSource(
     ...rootBindingTypes,
     ...data,
     viewport: ["width", "height"],
-    route: ["path", "pattern", "pageId"],
+    route: ["path", "pattern", "pageId", "params", ...ownParams],
     options: Object.fromEntries(
       result.options.map((option) => [text(option.args.name), dataOptionType(option) ?? "unknown"]),
     ),
@@ -647,9 +650,9 @@ export function analyzeSource(
       issue(node, "Unknown state: " + text(node.args.state));
     if (
       node.name === "Grid" &&
-      Boolean(node.args.cols) === Boolean(node.args.minItemWidth)
+      [node.args.cols, node.args.minItemWidth, node.args.maxItemWidth].filter(Boolean).length !== 1
     )
-      issue(node, "Grid requires either cols or minItemWidth.");
+      issue(node, "Grid requires one of cols, minItemWidth or maxItemWidth.");
     if (node.name === "Box" && node.args.onTap && !node.args.ariaLabel)
       issue(node, "A clickable Box requires ariaLabel.");
     if (
