@@ -4,7 +4,7 @@ import { Icon } from "../components/Icon";
 import { GITHUB } from "../pages";
 
 /** The desktop app's installer: its releases repo's latest (Velopack's Setup.exe). */
-const WINDOWS = "https://github.com/iamsinyagepr/studio-desktop/releases/latest/download/UpskaleStudio-win-Setup.exe";
+const WINDOWS = "https://github.com/iamsinyagepr/studio-desktop/releases/latest/download/DuetStudio-win-Setup.exe";
 /** The web app, built into this site (pages.yml). */
 const WEB = url("/studio/app/index.html");
 /** A real capture of Studio: the hero's picture. */
