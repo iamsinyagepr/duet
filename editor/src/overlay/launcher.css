@@ -456,7 +456,8 @@
 .duet-drawer-layer {
   position: fixed;
   inset: 0 0 var(--duet-chrome-bottom, 0px) 0;
-  z-index: 2;
+  /* Modal, as the other windows (.duet-pages-layer): over the code and Claude panels. */
+  z-index: 2147483002;
   background: color-mix(in srgb, var(--color-ink) 22%, transparent);
   animation: duet-drawer-shade 160ms ease-out both;
 }

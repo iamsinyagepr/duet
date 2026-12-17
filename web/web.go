@@ -13,6 +13,7 @@ package web
 import (
 	"embed"
 	"encoding/json"
+	"html"
 	"regexp"
 	"sort"
 	"strings"
@@ -60,8 +61,10 @@ type Input struct {
 	Messages json.RawMessage
 	Language string
 	// APIURL is the tenant API; StoreID pins a single-store site to its store.
-	APIURL  string
-	StoreID string
+	APIURL string
+	// PackageSettings are its packages' settings, by package: what their code reads.
+	PackageSettings map[string]map[string]string
+	StoreID         string
 	// Site is the business's website settings (repository.WebMeta, as JSON):
 	// its head, canonical address and structured data.
 	Site json.RawMessage
@@ -338,6 +341,12 @@ func Compile(in Input) Result {
 		root = strings.Replace(root, "        <Scripts />\n", "        <Scripts />\n        <script type=\"module\" src={"+q(in.OverlayURL)+"} />\n", 1)
 	}
 	add("src/routes/__root.tsx", root)
+	if in.OverlayURL != "" {
+		// duet code's start: the editor alone, opening the page on a device.
+		// The page loads once, in the device's frame, not first in a window
+		// behind it as well (the site's own address works as before).
+		add("public/__duet/devices.html", devicesHostHTML(in.OverlayURL))
+	}
 	// The pages' data, fetched on the server: only for a site that has any;
 	// /studio-data only for one with data the apps can't fetch themselves.
 	if data {
@@ -422,16 +431,16 @@ func hasIcon(site json.RawMessage) bool {
 
 func manifest(name string, cfg *js.JSON, icons bool) string {
 	value := map[string]any{
-		"name": name, "short_name": name, "start_url": "/", "display": "standalone",
+		"name": name, "short_name": name, "start_url": ".", "display": "standalone",
 		"background_color": palette(cfg, false)["background"], "theme_color": palette(cfg, false)["primary"],
 		"icons": []map[string]string{},
 	}
 	if icons {
 		value["icons"] = []map[string]string{
-			{"src": "/icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
-			{"src": "/icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
-			{"src": "/icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-			{"src": "/icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+			{"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
+			{"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
+			{"src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+			{"src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
 		}
 	}
 	raw, _ := json.MarshalIndent(value, "", "  ")
@@ -585,4 +594,14 @@ func scaffolded(node *cdsl.Expr, components map[string]*definition, seen map[str
 		}
 	}
 	return false
+}
+
+// devicesHostHTML is the page duet code opens: no site of its own, only duet
+// dev's editor, which opens Devices on the page its ?at= names.
+func devicesHostHTML(overlayURL string) string {
+	return "<!DOCTYPE html>\n<html lang=\"en\" data-duet-host>\n<head>\n" +
+		"<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
+		"<title>Duet</title>\n<style>html, body { margin: 0; height: 100%; }</style>\n" +
+		"<script type=\"module\" src=\"" + html.EscapeString(overlayURL) + "\"></script>\n" +
+		"</head>\n<body></body>\n</html>\n"
 }

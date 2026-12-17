@@ -5,11 +5,14 @@ import { createRoot } from "react-dom/client";
 import { setChrome, setPortalRoot } from "../host/portal";
 import { App } from "./App";
 import { DEVICE_FRAME } from "./Devices";
+import { devicesClosed, devicesPageFor } from "./devicesStart";
+import { oneTab } from "./oneTab";
 // Text, from the build: Studio's tokens on :host, studio.css, ours.
 import styles from "virtual:overlay-styles";
 
 function mount() {
   if (document.querySelector("duet-editor")) return;
+  oneTab();
   const host = document.createElement("duet-editor");
   document.documentElement.appendChild(host);
   const shadow = host.attachShadow({ mode: "open" });
@@ -69,16 +72,25 @@ function mountChrome(): boolean {
 // After the page has hydrated: nothing of ours is in the DOM React hydrates,
 // and no edit can land between the server's render and the browser's (the
 // browser would hydrate the edited page against the unedited HTML).
-// TanStack Start removes self.$_TSR once hydrated; route code keeps loading
-// after window's load, so that's the signal waited for (at most 15 seconds).
+// TanStack Start removes self.$_TSR once hydrated: that's the signal, looked
+// for from when the document is parsed. Not window's load: that waits for
+// every image, and one slow to come (or never coming) kept the editor away.
+// A page that never hydrates (an error in it) gets the editor after 8 seconds.
 function whenHydrated(then: () => void) {
   const started = Date.now();
   const check = () => {
-    if (!("$_TSR" in self) || Date.now() - started > 15000) then();
+    if (!("$_TSR" in self) || Date.now() - started > 8000) then();
     else setTimeout(check, 50);
   };
   check();
 }
-const later = () => whenHydrated(mount);
-if (document.readyState === "complete") later();
-else window.addEventListener("load", later, { once: true });
+const hostPage = document.documentElement.hasAttribute("data-duet-host");
+// duet code's own page (web.devicesHostHTML): no site to wait for.
+if (hostPage) mount();
+// A page of the site, not in a device, with Devices not closed in this tab:
+// it opens in Devices, at once. Waiting for it to load and hydrate here,
+// behind Devices, and then loading it again in the device took seconds.
+else if (window.name !== DEVICE_FRAME && window.top === window && !devicesClosed())
+  location.replace(devicesPageFor(location.pathname + location.search + location.hash));
+else if (document.readyState !== "loading") whenHydrated(mount);
+else document.addEventListener("DOMContentLoaded", () => whenHydrated(mount), { once: true });

@@ -32,6 +32,8 @@ export interface ComponentProps {
   actions?: Record<string, Action>;
   /** What it's given, drawn where its Outlet is. */
   child?: ReactNode;
+  /** Drawn in a children list: a component that builds a Fragment gives the list its widgets. */
+  spread?: boolean;
 }
 
 // ------------------------------------------------------------ configuration
@@ -52,6 +54,8 @@ interface Settings {
   auth?: boolean;
   /** The typeface everything is set in (Config's font), a Google Fonts family. */
   font?: string;
+  /** Its packages' settings (duet.json's packageSettings), by package. */
+  packageSettings?: Record<string, Record<string, string>>;
 }
 
 let settings: Settings = { apiBaseUrl: "", storeId: "", entryPath: "/", routePaths: {} };
@@ -600,20 +604,37 @@ function routePath(value: unknown): string {
 
 // ------------------------------------------------------------- dark mode
 
-/** The mode ToggleDarkMode switched to (data-theme on <html>); null: Config's. */
+/**
+ * The mode ToggleDarkMode switched to (data-theme on <html>); null: Config's.
+ * Kept between visits (duet.theme), and put back before the page draws by
+ * the root's script (themeScript), so a reload doesn't flash the other mode.
+ */
 let themeOver: "light" | "dark" | null = null;
+const THEME_KEY = "duet.theme";
+/** Until the first render has matched the server's, the kept mode isn't read: AppRoot draws it after. */
+let themeHydrated = false;
 
 /** Whether the page is dark: switched to, or Config's (its color-scheme). */
 export function isDarkMode(): boolean {
   if (themeOver) return themeOver === "dark";
   if (typeof document === "undefined") return false;
+  const kept = document.documentElement.dataset.theme;
+  if (themeHydrated && (kept === "light" || kept === "dark")) return kept === "dark";
   return getComputedStyle(document.documentElement).colorScheme === "dark";
 }
 
 function toggleDarkMode() {
   themeOver = isDarkMode() ? "light" : "dark";
   document.documentElement.dataset.theme = themeOver;
+  try {
+    window.localStorage.setItem(THEME_KEY, themeOver);
+  } catch {
+    // Not kept: this visit only.
+  }
 }
+
+/** The root's first script: the mode switched to on an earlier visit, on <html> before anything draws. */
+export const themeScript = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export function fn(bindings: Json, name: string, args: unknown[]): unknown {
   if (isLibraryCall(name, args)) return libraryFunction(name, args);
@@ -1311,6 +1332,9 @@ export function AppRoot({ children }: { children: ReactNode }) {
   // The visitor's language, once the page matches the server's render.
   useEffect(() => {
     if (settings.messages) adoptLanguage();
+    // The mode kept from an earlier visit (on <html> already): what reads isDarkMode() draws it now.
+    themeHydrated = true;
+    if (document.documentElement.dataset.theme) storefront.notify();
   }, []);
   useEffect(() => {
     if (started) return;
@@ -1626,12 +1650,13 @@ export function siteHead(value: Site, stylesheets: string[]) {
     });
   const links = [
     ...stylesheets.map((href) => ({ rel: "stylesheet", href })),
-    { rel: "manifest", href: "/manifest.json" },
+    // Under the site's base path: "/", or "/<repo>/" on GitHub Pages.
+    { rel: "manifest", href: import.meta.env.BASE_URL + "manifest.json" },
     // Only the business's own icon: linking ones that aren't there is a 404.
     ...(value.has_icon
       ? [
-          { rel: "icon", href: "/favicon.png" },
-          { rel: "apple-touch-icon", href: "/icons/Icon-192.png" },
+          { rel: "icon", href: import.meta.env.BASE_URL + "favicon.png" },
+          { rel: "apple-touch-icon", href: import.meta.env.BASE_URL + "icons/Icon-192.png" },
         ]
       : []),
     { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -1818,6 +1843,46 @@ export function client(bindings: Json, resource: string): unknown {
   return null;
 }
 
+/**
+ * The tenant resources with an event stream (live: true): the API's path to
+ * it, its {params} the import's. As pagedata.LiveStreams says.
+ */
+const LIVE_STREAMS: Record<string, string> = {
+  order: "/orders/{id}/events",
+  menu: "/stores/{store}/menu/events",
+};
+
+/**
+ * live: an import's event stream followed while it's shown, and the import
+ * asked for again (quietly: what's shown stays until the answer replaces it)
+ * as it changes. Without what its stream needs (no order id yet), nothing.
+ */
+export function useLive(resource: string, params: Record<string, unknown>, query: { refetch(): unknown }) {
+  const refetch = useRef(query.refetch);
+  refetch.current = query.refetch;
+  const template = LIVE_STREAMS[resource];
+  let path: string | null = template ?? null;
+  if (template)
+    for (const [, name] of template.matchAll(/\{([A-Za-z_][A-Za-z0-9_-]*)\}/g)) {
+      const value = params[name] ?? (name === "store" ? storefront?.store?.id ?? settings.storeId : undefined);
+      if (value == null || String(value) === "") path = null;
+      else path = path?.replace(`{${name}}`, encodeURIComponent(String(value))) ?? null;
+    }
+  useEffect(() => {
+    if (!path || typeof window === "undefined" || !storefront?.connected) return;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    // Events come in bursts (an order's items, its status): one ask for them.
+    const stop = storefront.watch(path, () => {
+      clearTimeout(soon);
+      soon = setTimeout(() => void refetch.current(), 250);
+    });
+    return () => {
+      clearTimeout(soon);
+      stop();
+    };
+  }, [path]);
+}
+
 /** A client import in a page's route, for the Data after it: followed as it changes. */
 export function useClient(resource: string): unknown {
   const version = useSyncExternalStore(storefront.subscribe, storefront.getVersion, storefront.getVersion);
@@ -1831,4 +1896,78 @@ export function useClient(resource: string): unknown {
     if (resource === "stores" && sf.connected && sf.storesStatus === "idle") sf.searchStores().catch(() => {});
   }, [resource]);
   return client({ ...storefront.bindings(null), ...(settings.auth && accountBindings()) }, resource);
+}
+
+// ------------------------------------------------- packages' triggers and actions
+
+/**
+ * What a package's trigger or action is given beside its params: the tenant
+ * API as the customer (their session, a guest one if they haven't signed
+ * in), and a way to say something.
+ */
+export interface PackageContext {
+  /** The package's settings, as the project set it up (the editor's Packages). */
+  settings: Record<string, string>;
+  /** The tenant API's address: "" when the site isn't connected to one. */
+  apiUrl: string;
+  /** Whether the customer has signed in (not a guest). */
+  signedIn: boolean;
+  /** Calls the tenant API (/api/v1 + path) as the customer. */
+  request<T = any>(method: string, path: string, body?: unknown): Promise<T>;
+  /** Shows a short message. */
+  notice(message: string): void;
+}
+
+/** A package's trigger: starts listening, calls fire with each event, and returns how to stop. */
+export type PackageTrigger = (
+  fire: (event?: Event) => void,
+  params: Record<string, unknown>,
+  context: PackageContext,
+) => void | (() => void) | Promise<void | (() => void)>;
+
+/** A package's action: does it, and returns what onDone gets as event. */
+export type PackageAction = (params: Record<string, unknown>, context: PackageContext) => unknown;
+
+export function packageContext(pkg: string): PackageContext {
+  const sf = storefront;
+  return {
+    settings: settings.packageSettings?.[pkg] ?? {},
+    apiUrl: sf?.api?.baseUrl ?? "",
+    signedIn: !!sf?.signedIn,
+    async request(method, path, body) {
+      if (!sf?.api) throw new Error("This site isn't connected to a store.");
+      await sf.ensure();
+      return sf.api.request(method, path, { body, auth: true });
+    },
+    notice,
+  };
+}
+
+/**
+ * Runs a package's action: onDone with what it returns (a record, as event),
+ * onError with { error } when it fails, else the failure is said.
+ */
+export function runPackageAction(
+  pkg: string,
+  action: PackageAction | undefined,
+  params: Record<string, unknown>,
+  onDone?: (event: Event) => void,
+  onError?: (event: Event) => void,
+) {
+  if (typeof action !== "function") {
+    console.warn("Duet: a package's action isn't there: is its package installed, with its custom/ file?");
+    return;
+  }
+  const failed = (failure: unknown) => {
+    const error = failure instanceof Error ? failure.message : errorText(failure);
+    if (onError) onError({ error });
+    else notice(error);
+  };
+  try {
+    Promise.resolve(action(params, packageContext(pkg))).then((result) => {
+      onDone?.(result && typeof result === "object" && !Array.isArray(result) ? (result as Event) : { value: result });
+    }, failed);
+  } catch (failure) {
+    failed(failure);
+  }
 }

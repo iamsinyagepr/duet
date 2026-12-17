@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,16 +19,21 @@ import (
 	"github.com/iamsinyagepr/duet/project"
 )
 
-// duet code opens the project in the Upskale terminal (upskale-agents):
-// Claude Code agents in tabs and panes beside a text editor with Duet's
-// highlighting, completion and errors (from duet lsp). No VS Code needed.
+// duet code opens the project in the browser with Duet Studio's code editor
+// and Claude panel open beside the page (duet dev, with ?duet=code): the
+// editor with Duet's highlighting, completion and errors, and Claude Code
+// working in the project's folder. --terminal opens it in the Upskale
+// terminal (foreman) instead.
 //
 //	duet code              the project around the current folder
 //	duet code pages/x.duet that file, in its project
-//	duet code --here       in this terminal rather than a new window
+//	duet code --port 5180  the dev server's port (duet dev's)
+//	duet code --terminal   in the Upskale terminal (--here: in this terminal)
 func runCode(args []string) error {
 	flags := flag.NewFlagSet("code", flag.ExitOnError)
-	here := flags.Bool("here", false, "run in this terminal instead of opening a new window")
+	terminal := flags.Bool("terminal", false, "open the project in the Upskale terminal (foreman) instead of the browser")
+	here := flags.Bool("here", false, "with --terminal: run in this terminal instead of opening a new window")
+	port := flags.Int("port", 5173, "the dev server's port")
 	flags.Parse(args)
 
 	cwd, err := os.Getwd()
@@ -47,6 +53,21 @@ func runCode(args []string) error {
 		file, dir = target, filepath.Dir(target)
 	}
 	root, err := project.Find(dir)
+	if !*terminal {
+		if err != nil {
+			return err
+		}
+		at := "/?duet=code"
+		if file != "" {
+			if rel, err := filepath.Rel(root, file); err == nil && !strings.HasPrefix(rel, "..") {
+				at += "&file=" + url.QueryEscape(filepath.ToSlash(rel))
+			}
+		}
+		// The editor's own page, opening the site on a device: the page loads
+		// once, in the device's frame (web.devicesHostHTML).
+		at = "/__duet/devices.html?at=" + url.QueryEscape(at)
+		return runDev([]string{"--port", strconv.Itoa(*port), "--open-at", at, root})
+	}
 	if err != nil {
 		root = dir // not in a project: open the folder itself
 	}

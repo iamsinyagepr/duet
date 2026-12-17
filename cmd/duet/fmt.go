@@ -36,6 +36,10 @@ func runFmt(args []string) error {
 				switch d.Name() {
 				case ".duet", ".flux", "dist", "node_modules", ".git": // .flux: a Flux project's, before duet migrate
 					return filepath.SkipDir
+				case project.PackagesDir: // its packages': formatted where they're made
+					if filepath.Dir(path) == root {
+						return filepath.SkipDir
+					}
 				}
 				return nil
 			}

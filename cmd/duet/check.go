@@ -37,7 +37,7 @@ func diagnose(loaded *project.Loaded) []diagnostic {
 		found.compiler(d.DocumentID, d.Severity, d.Code, d.Message, d.From, d.To)
 	}
 	if len(loaded.Project.Pages) > 0 {
-		if web, ok := duet.CompileWeb(loaded.Project, loaded.Config.API(), loaded.Config.Site); ok {
+		if web, ok := duet.CompileWeb(loaded.Project, loaded.Config.API(), siteSettings(loaded)); ok {
 			for _, d := range web.Diagnostics {
 				found.compiler(d.DocumentID, d.Severity, d.Code, d.Message, d.From, d.To)
 			}
@@ -73,13 +73,31 @@ func newFindings(loaded *project.Loaded) *findings {
 	}
 	for documentID, problems := range loaded.Problems {
 		for _, p := range problems {
-			f.add(diagnostic{File: f.fileOf(documentID), Severity: "error", Code: "page", Message: p.Message, From: p.From, To: p.To})
+			code := "page"
+			if f.loaded.IsClash(documentID, p.Message) {
+				code = "package" // a name a package gives too (onlyClashes)
+			}
+			f.add(diagnostic{File: f.fileOf(documentID), Severity: "error", Code: code, Message: p.Message, From: p.From, To: p.To})
 		}
 	}
 	f.messages()
 	f.provider()
 	f.account()
+	f.hints()
 	return f
+}
+
+// hints are the best-practice hints (cdsl/hints.go) in the project's own
+// sources, not its packages': warnings, each with the guide that explains it.
+func (f *findings) hints() {
+	for _, file := range f.loaded.Files {
+		if strings.HasPrefix(file.Path, project.PackagesDir+"/") {
+			continue
+		}
+		for _, d := range cdsl.BestPracticeHints(parsedRoot(file.Source)) {
+			f.add(diagnostic{File: file.Path, Severity: d.Severity, Code: d.Code, Message: d.Message, From: d.From, To: d.To})
+		}
+	}
 }
 
 // shopNames are what the upskale provider brings: a business's stores,
@@ -246,6 +264,9 @@ func (f *findings) fileOf(documentID string) string {
 	if file := f.loaded.FileFor(documentID); file != nil {
 		return file.Path
 	}
+	if path, _, ok := f.loaded.PackageSource(documentID); ok {
+		return path
+	}
 	return ""
 }
 
@@ -275,9 +296,18 @@ func report(w io.Writer, loaded *project.Loaded, diagnostics []diagnostic) int {
 					line, col = project.Position(f.Source, d.From)
 				}
 			}
+			if strings.HasPrefix(d.File, project.PackagesDir+"/") {
+				name := strings.TrimSuffix(d.File[strings.LastIndex(d.File, "/")+1:], project.Ext)
+				if _, source, ok := loaded.PackageSource("component:" + name); ok {
+					line, col = project.Position(source, d.From)
+				}
+			}
 			where = fmt.Sprintf("%s:%d:%d", d.File, line, col)
 		}
 		fmt.Fprintf(w, "%s: %s: %s\n", where, d.Severity, d.Message)
+		if page, ok := cdsl.HintDocs[d.Code]; ok {
+			fmt.Fprintf(w, "    see %s%s\n", docsSite, page)
+		}
 	}
 	return errors
 }
@@ -384,6 +414,9 @@ var parsed = struct {
 	sync.Mutex
 	bySource map[string]*cdsl.Expr
 }{bySource: map[string]*cdsl.Expr{}}
+
+// docsSite is where the guides are published (studio's docsMarkdown.ts, DOCS_SITE).
+const docsSite = "https://iamsinyagepr.github.io/duet"
 
 // parsedRoot is a source's tree, parsed once per text. Read it, never change it.
 func parsedRoot(source string) *cdsl.Expr {

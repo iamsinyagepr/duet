@@ -57,6 +57,8 @@ type Project struct {
 	// Auth is the project's own sign-in (duet.json's providers.auth), in
 	// place of the shop's.
 	Auth *flutter.Account `json:"auth,omitempty"`
+	// PackageSettings are its packages' settings (duet.json's), by package.
+	PackageSettings map[string]map[string]string `json:"packageSettings,omitempty"`
 }
 
 // File is one file of the generated project.
@@ -104,19 +106,20 @@ func Compile(project Project, apiURL string) Result {
 		LibSource:        project.LibSource,
 	})
 	files := flutter.Files(compilation, flutter.Input{
-		Name:        project.Name,
-		Description: project.Description,
-		Pages:       project.Pages,
-		EntryPageID: project.EntryPageID,
-		Config:      project.Config,
-		APIURL:      apiURL,
-		StoreID:     project.StoreID,
-		SiteURL:     project.SiteURL,
-		Custom:      project.CustomDart,
-		Packages:    project.PubPackages,
-		Messages:    project.Messages,
-		Language:    project.DefaultLanguage,
-		Auth:        project.Auth,
+		Name:            project.Name,
+		Description:     project.Description,
+		Pages:           project.Pages,
+		EntryPageID:     project.EntryPageID,
+		Config:          project.Config,
+		APIURL:          apiURL,
+		StoreID:         project.StoreID,
+		SiteURL:         project.SiteURL,
+		Custom:          project.CustomDart,
+		Packages:        project.PubPackages,
+		Messages:        project.Messages,
+		Language:        project.DefaultLanguage,
+		Auth:            project.Auth,
+		PackageSettings: project.PackageSettings,
 	})
 	result := Result{
 		Version:     compilation.Version,
@@ -187,6 +190,7 @@ func CompileWebWith(project Project, apiURL string, site json.RawMessage, option
 		StoreID:          project.StoreID,
 		Site:             site,
 		Auth:             (*web.Account)(project.Auth),
+		PackageSettings:  project.PackageSettings,
 	}), true
 }
 

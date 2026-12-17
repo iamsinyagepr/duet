@@ -41,7 +41,11 @@ func BindingFields(t string) []registry.Field {
 		}
 		return fields
 	}
-	return registry.Schemas[t]
+	if fields := registry.Schemas[t]; fields != nil {
+		return fields
+	}
+	// The project's own (types.duet).
+	return projectSchema(t)
 }
 
 func bindingField(t, name string) (registry.Field, bool) {

@@ -1,4 +1,5 @@
 import { PreviewMessagesContext } from "../../../constants/studio/preview-messages/index";
+import { OPEN_DOCS, type DocsPlace } from "../../../../lib/studio/docsMarkdown";
 import { MdKeyboardDoubleArrowRight, MdAccountTree } from "react-icons/md";
 import { ClaudeFloat } from "../claude-float/ClaudeFloat";
 import { previewAddress } from "../../../../lib/studio/previewRoute";
@@ -25,14 +26,17 @@ import { DartView } from "../dart-view/DartView";
 const CONVERT_ID = "\u0000convert-to-dart";
 import { dartProjectFrom } from "../../../../lib/studio/dartMode";
 import { documentSource, COMPONENT_PREFIX, SHELL_ID, validAppFiles } from "../../../../lib/studio/appFiles";
+import { builtProject, conflictAt } from "../../../../lib/studio/packages";
 import { editableWidgets, componentSource } from "../../../../lib/studio/componentSources";
 import { componentStarters, libraryComponentTemplates, type ComponentTemplate, suggestedTemplateName, instantiateComponentTemplate } from "../../../../lib/studio/componentTemplates";
 import { getExample } from "../../../../lib/studio/exampleSources";
-import { analyzeComponents } from "../../../../lib/studio/languageService";
+import { analyzeComponents, analyzeLib } from "../../../../lib/studio/languageService";
 import { newPageSource, upsertProjectPage } from "../../../../lib/studio/pages";
 import { sourcePreviewAdapter } from "../../../../lib/studio/previewAdapter";
 import { componentReferences, placeComponent } from "../../../../lib/studio/projectComponents";
 import { setActiveProjectConfig, defaultStudioConfig } from "../../../../lib/studio/projectConfig";
+import { applyProjectTypes } from "../../../../lib/studio/projectTypes";
+import { setPreviewDataFiles } from "../../../../lib/studio/previewImports";
 import { enterTransition, type PageTransition } from "../../../../lib/studio/pageTransitions";
 import type { SourceEditRequest } from "../../../../lib/studio/sourceMoves";
 import { sourceTree, sourceTreeAt, treePath, type SourceSelection, type SourceTreeNode } from "../../../../lib/studio/sourceTree";
@@ -133,6 +137,19 @@ export function Workspace({ project }: { project: StudioProject }) {
     setPanel("config");
   }, [state.file]);
   const [docsSearch, setDocsSearch] = useState("");
+  // A guide Docs opens at (a hint's "Why?"), with the search above.
+  const [docsGuide, setDocsGuide] = useState("");
+  // Docs asked for from inside the editors (a hover card's Docs, a hint's Why?).
+  useEffect(() => {
+    const open = (event: Event) => {
+      const place = (event as CustomEvent<DocsPlace>).detail ?? {};
+      setDocsSearch(place.search ?? "");
+      setDocsGuide(place.guide ?? "");
+      setPanel("docs");
+    };
+    window.addEventListener(OPEN_DOCS, open);
+    return () => window.removeEventListener(OPEN_DOCS, open);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A guide from Ctrl+K, played over the editor.
   const [playingTour, setPlayingTour] = useState<StudioTour | null>(null);
   const [pageDialog, setPageDialog] = useState<{ id?: string }>();
@@ -220,6 +237,17 @@ export function Workspace({ project }: { project: StudioProject }) {
   }
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [reveal, setReveal] = useState<SourceRange>();
+  // The wide window's sidebar (the files, the Duet editor, Claude): each
+  // tab's width as dragged by its edge, kept from one visit to the next.
+  const [sideWidths, setSideWidths] = useState<Record<string, number>>(() => {
+    try {
+      const saved = JSON.parse(storage.get("upskale.studio.side-widths") ?? "{}");
+      return saved && typeof saved === "object" ? saved : {};
+    } catch {
+      return {};
+    }
+  });
+  const sideDrag = useRef(false);
   const [previewWidth, setPreviewWidth] = useState(() => {
     try {
       return Math.min(
@@ -337,16 +365,56 @@ export function Workspace({ project }: { project: StudioProject }) {
     setEditorCollapsed(false);
     dispatch({ type: "panel", panel: "editor" });
   }
+  // The project with the Duet packages it uses (packages/): their
+  // components and types beside its own, for everything that reads the
+  // project as it builds. The draft keeps them apart, so no edit lands in one.
+  const packaged = useMemo(
+    () =>
+      builtProject({
+        componentSources: state.draft.componentSources,
+        typesSource: state.draft.typesSource,
+        libSource: state.draft.libSource,
+        packages: state.draft.packages,
+      }),
+    [state.draft.componentSources, state.draft.typesSource, state.draft.libSource, state.draft.packages],
+  );
+  const allComponents = packaged.project.componentSources;
+  const packageComponent = (name: string) => state.draft.packages?.find((pkg) => Object.hasOwn(pkg.componentSources, name));
+  // A name the project and a package both give: said, and its file opened
+  // in the code at the name, to be renamed there. Once for each new one.
+  const shownConflict = useRef("");
+  useEffect(() => {
+    const first = packaged.conflicts[0];
+    const key = first ? first.documentId + ":" + first.message : "";
+    if (key === shownConflict.current) return;
+    shownConflict.current = key;
+    if (!first) return;
+    setError(first.message + (packaged.conflicts.length > 1 ? ` (and ${packaged.conflicts.length - 1} more)` : ""));
+    if (!first.documentId.startsWith(COMPONENT_PREFIX) || !Object.hasOwn(state.draft.componentSources ?? {}, first.documentId.slice(COMPONENT_PREFIX.length))) return;
+    const source = documentSource(state.draft, first.documentId);
+    const at = conflictAt(source, first.find);
+    setEditorMode("code");
+    selectSourceNode({ documentId: first.documentId, from: at.from, to: at.to, focusTo: at.to });
+  }, [packaged.conflicts]); // eslint-disable-line react-hooks/exhaustive-deps
   const componentRegistry = useMemo(() => {
     // The language service reads this project's custom tokens (Config) from
     // here. Set before any analysis below runs, and keyed on config so a new
     // registry identity re-lints the editor when a token is added or removed.
     setActiveProjectConfig(state.draft.config);
-    return componentReferences(state.draft.componentSources);
-  }, [state.draft.componentSources, state.draft.config]);
+    // And its own types (types.duet, then its packages'), read wherever the API's are.
+    applyProjectTypes(packaged.project.typesSource);
+    setPreviewDataFiles(state.draft.dataFiles);
+    return componentReferences(allComponents);
+  }, [allComponents, state.draft.config, packaged.project.typesSource, state.draft.dataFiles]);
   // A Navigate's info card shows the search params of the page it opens.
   useEffect(() => setHoverPages(state.draft.pages), [state.draft.pages]);
-  useEffect(() => () => setActiveProjectConfig(undefined), []);
+  useEffect(
+    () => () => {
+      setActiveProjectConfig(undefined);
+      applyProjectTypes(undefined);
+    },
+    [],
+  );
   const [previewPageId, setPreviewPageId] = useState(() =>
     initialPreviewPage(project),
   );
@@ -361,15 +429,15 @@ export function Workspace({ project }: { project: StudioProject }) {
   /** The page the preview shows, for the transition a Navigate plays. */
   const shownPage = useRef<string | undefined>(undefined);
   shownPage.current = previewPage?.id;
+  // lib.duet, with its packages' lets: in scope in every page and component,
+  // in the preview as in a build.
+  const sharedLib = useMemo(() => analyzeLib(packaged.project.libSource), [packaged.project.libSource]);
   const shellAnalysis = useMemo(
     () =>
       state.draft.shellSource && !state.draft.componentSources?.SharedHeader
-        ? sourcePreviewAdapter.analyze(
-            state.draft.shellSource,
-            componentRegistry,
-          )
+        ? sourcePreviewAdapter.analyze(state.draft.shellSource, componentRegistry, undefined, {}, sharedLib)
         : undefined,
-    [state.draft.shellSource, componentRegistry],
+    [state.draft.shellSource, componentRegistry, sharedLib],
   );
   // A page's imports (its Data settings) are names its Duet may read.
   const previewDataScope = useMemo(() => importScope(previewPage?.data), [previewPage?.data]);
@@ -382,24 +450,22 @@ export function Workspace({ project }: { project: StudioProject }) {
         componentRegistry,
         undefined,
         previewDataScope,
+        sharedLib,
       ),
-    [previewPage?.source, state.draft.source, componentRegistry, previewDataScope],
+    [previewPage?.source, state.draft.source, componentRegistry, previewDataScope, sharedLib],
   );
   const pageSources = useMemo(
     () => Object.fromEntries((state.draft.pages ?? []).map((page) => [page.id, page.source])),
     [state.draft.pages],
   );
-  const componentAnalysis = useMemo(
-    () => analyzeComponents(state.draft.componentSources),
-    [state.draft.componentSources],
-  );
+  const componentAnalysis = useMemo(() => analyzeComponents(allComponents, sharedLib), [allComponents, sharedLib]);
   const deferredSource = useDeferredValue(source);
   const analysis = useMemo(
     () =>
       activeComponent
         ? componentAnalysis[activeComponent]
-        : sourcePreviewAdapter.analyze(deferredSource, componentRegistry, undefined, editingDataScope),
-    [deferredSource, componentRegistry, activeComponent, componentAnalysis, editingDataScope],
+        : sourcePreviewAdapter.analyze(deferredSource, componentRegistry, undefined, editingDataScope, sharedLib),
+    [deferredSource, componentRegistry, activeComponent, componentAnalysis, editingDataScope, sharedLib],
   );
   function previewEditedVariant(
     document: string,
@@ -459,9 +525,9 @@ export function Workspace({ project }: { project: StudioProject }) {
       sourceTree(
         source,
         state.activePageId ?? "",
-        Object.keys(state.draft.componentSources ?? {}),
+        Object.keys(allComponents ?? {}),
       ),
-    [source, state.activePageId, state.draft.componentSources],
+    [source, state.activePageId, allComponents],
   );
   const selectedNode =
     state.file === "source"
@@ -469,12 +535,17 @@ export function Workspace({ project }: { project: StudioProject }) {
       : undefined;
   // Ctrl+right-click in the preview (here or detached): the shared component it came from.
   function openComponentFromPreview(origins: SourceSelection[]) {
-    const names = Object.keys(state.draft.componentSources ?? {});
+    const names = Object.keys(allComponents ?? {});
+    const open = (name: string) => {
+      const pkg = packageComponent(name);
+      if (pkg) return setError(`${name} is the package ${pkg.name}'s: change it in its own project, then run duet install here.`);
+      openComponent(name);
+    };
     for (const origin of origins) {
       if (origin.documentId.startsWith(COMPONENT_PREFIX))
-        return openComponent(origin.documentId.slice(COMPONENT_PREFIX.length));
+        return open(origin.documentId.slice(COMPONENT_PREFIX.length));
       const call = locateCall(documentSource(state.draft, origin.documentId || undefined), origin)?.node;
-      if (call && names.includes(call.name)) return openComponent(call.name);
+      if (call && names.includes(call.name)) return open(call.name);
     }
     setError("That isn't part of a shared component.");
   }
@@ -483,7 +554,7 @@ export function Workspace({ project }: { project: StudioProject }) {
     setInspected(true);
     setInspectedNotice(false);
     const document = documentSource(state.draft, selection.documentId || undefined);
-    const nodes = sourceTree(document, selection.documentId, Object.keys(state.draft.componentSources ?? {}));
+    const nodes = sourceTree(document, selection.documentId, Object.keys(allComponents ?? {}));
     selectSourceNode(sourceTreeAt(nodes, selection.from) ?? selection, true);
   }
   // Picked in the preview with Inspect on: its properties as a form in the
@@ -526,7 +597,8 @@ export function Workspace({ project }: { project: StudioProject }) {
       previewSource: previewPage?.source ?? state.draft.source,
       shellSource:
         state.draft.shellSource && !state.draft.componentSources?.SharedHeader ? state.draft.shellSource : undefined,
-      componentSources: state.draft.componentSources,
+      componentSources: allComponents,
+      libSource: packaged.project.libSource,
       config: state.draft.config,
       settings: state.draft.preview,
       documentId: previewPage?.id ?? "",
@@ -545,7 +617,8 @@ export function Workspace({ project }: { project: StudioProject }) {
       previewPage,
       state.draft.source,
       state.draft.shellSource,
-      state.draft.componentSources,
+      allComponents,
+      packaged.project.libSource,
       state.draft.config,
       state.draft.preview,
       state.draft.pages,
@@ -609,6 +682,21 @@ export function Workspace({ project }: { project: StudioProject }) {
       onOpenComponentAt={openComponentFromPreview}
       onSelectSource={selectFromPreview}
       onSourceMenu={phone ? undefined : openPreviewMenu}
+      gestures={
+        phone
+          ? undefined
+          : {
+              // The open document's widgets: Inspect edits the open file.
+              sourceOf: (documentId) =>
+                documentId === (latest.current.activePageId ?? "")
+                  ? documentSource(latest.current.draft, documentId || undefined)
+                  : undefined,
+              components: componentRegistry,
+              currentComponent: () => activeComponent,
+              onEdit: (_documentId, edit) => applyVisualEdit(edit),
+              onNotice: setError,
+            }
+      }
       onSelectNotice={() => {
         setInspectedNotice(true);
         showSide("files");
@@ -859,7 +947,7 @@ export function Workspace({ project }: { project: StudioProject }) {
   const codeErrorCount = () =>
     (activeComponent
       ? componentAnalysis[activeComponent]
-      : sourcePreviewAdapter.analyze(source, componentRegistry)
+      : sourcePreviewAdapter.analyze(source, componentRegistry, undefined, editingDataScope, sharedLib)
     ).diagnostics.filter((issue) => issue.severity === "error").length;
   function setEditorMode(mode: "visual" | "code") {
     if (mode === "visual" && editorMode === "code" && codeErrorCount() > 0) {
@@ -1473,10 +1561,48 @@ export function Workspace({ project }: { project: StudioProject }) {
                 style={
                   {
                     "--studio-preview-width": `${previewWidth}%`,
+                    ...(stage && sideWidths[sideTab] ? { "--studio-side-width": sideWidths[sideTab] + "px" } : {}),
                   } as CSSProperties
                 }
               >
                 {stage && <div className="studio-stage-preview">{previewStage}</div>}
+                {stage && !treeCollapsed && (
+                  <div
+                    className="studio-side-resizer"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="Resize the sidebar"
+                    title="Drag to resize · double-click for its usual width"
+                    onPointerDown={(event) => {
+                      if (event.button !== 0) return;
+                      event.preventDefault();
+                      sideDrag.current = true;
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                    }}
+                    onPointerMove={(event) => {
+                      if (!sideDrag.current || !body.current) return;
+                      const rect = body.current.getBoundingClientRect();
+                      const width = Math.round(Math.max(260, Math.min(rect.width - 320, rect.right - event.clientX)));
+                      setSideWidths((widths) => ({ ...widths, [sideTab]: width }));
+                    }}
+                    onPointerUp={() => {
+                      if (!sideDrag.current) return;
+                      sideDrag.current = false;
+                      setSideWidths((widths) => {
+                        storage.set("upskale.studio.side-widths", JSON.stringify(widths));
+                        return widths;
+                      });
+                    }}
+                    onDoubleClick={() =>
+                      setSideWidths((widths) => {
+                        const next = { ...widths };
+                        delete next[sideTab];
+                        storage.set("upskale.studio.side-widths", JSON.stringify(next));
+                        return next;
+                      })
+                    }
+                  />
+                )}
                 {stage && !treeCollapsed && (
                   // The sidebar's tabs: the files, the Duet editor (wider), Claude.
                   <div className="studio-side-tabs" role="tablist" aria-label="Sidebar">
@@ -1626,7 +1752,7 @@ export function Workspace({ project }: { project: StudioProject }) {
                           run={inTitleBar ? undefined : stage ? appSearch : <>{appSearch}{claudeButton}{runControls}</>}
                           viewInTitleBar={inTitleBar}
                           page={state.draft.pages?.find((item) => item.id === state.activePageId)}
-                          componentSources={state.draft.componentSources}
+                          componentSources={allComponents}
                           pageSources={pageSources}
                           onPromptAt={promptAtFor(state.activePageId ?? "", source)}
                           onOpenComponentAt={(name, range) =>
@@ -1836,7 +1962,7 @@ export function Workspace({ project }: { project: StudioProject }) {
                           documentId={state.activePageId ?? ""}
                           components={componentRegistry}
                           currentComponent={activeComponent}
-                          componentSources={state.draft.componentSources}
+                          componentSources={allComponents}
                           pageSources={pageSources}
                           templates={pickerTemplates}
                           onImportTemplate={importTemplate}
@@ -1846,6 +1972,10 @@ export function Workspace({ project }: { project: StudioProject }) {
                           config={state.draft.config}
                           onClose={() => setCodeMenu(undefined)}
                           onPromptAt={promptAtFor(state.activePageId ?? "", source)}
+                          onOpenDocs={(name) => {
+                            setDocsSearch(name);
+                            setPanel("docs");
+                          }}
                         />
                       )}
                     </>
@@ -2120,7 +2250,7 @@ export function Workspace({ project }: { project: StudioProject }) {
                   documentId={previewMenu.documentId}
                   components={componentRegistry}
                   currentComponent={previewMenu.documentId.startsWith(COMPONENT_PREFIX) ? previewMenu.documentId.slice(COMPONENT_PREFIX.length) : undefined}
-                  componentSources={state.draft.componentSources}
+                  componentSources={allComponents}
                   pageSources={pageSources}
                   templates={pickerTemplates}
                   onImportTemplate={importTemplate}
@@ -2131,6 +2261,10 @@ export function Workspace({ project }: { project: StudioProject }) {
                   onClose={() => setPreviewMenu(undefined)}
                   only={previewMenu.only}
                   onPromptAt={promptAtFor(previewMenu.documentId, documentSource(state.draft, previewMenu.documentId || undefined))}
+                  onOpenDocs={(name) => {
+                    setDocsSearch(name);
+                    setPanel("docs");
+                  }}
                 />
               )}
               {createComponent && (
@@ -2303,8 +2437,11 @@ export function Workspace({ project }: { project: StudioProject }) {
             )}
             {panel === "docs" && (
               <StudioDocsPopup
+                key={docsSearch + "|" + docsGuide}
                 initialSearch={docsSearch}
+                initialGuide={docsGuide}
                 onClose={() => {
+                  setDocsGuide("");
                   closePanel();
                   setDocsSearch("");
                 }}

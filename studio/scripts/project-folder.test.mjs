@@ -101,3 +101,65 @@ test("a folder without duet.json, or with a bad page name, says what to fix", ()
   );
   assert.throws(() => folder.readProjectFolder([{ path: "duet.json", content: "{}" }], "x"), /Nothing to open/);
 });
+
+// Duet packages (packages/<name>/, duet.json's use): read as the CLI reads
+// them, joined to the project as `duet build` joins them, and never written.
+test("a project's packages join it as the CLI joins them, and are never written", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { outputFiles: built } = await build({
+    entryPoints: [join(studio, "src/lib/studio/packages.ts")],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "node",
+    logLevel: "silent",
+  });
+  const packages = await import("data:text/javascript;base64," + Buffer.from(built[0].text).toString("base64"));
+  const dir = mkdtempSync(join(tmpdir(), "duet-packages-"));
+  try {
+    const files = {
+      "duet.json": JSON.stringify({ name: "Shop", use: { ui: "../ui" } }),
+      "lib.duet": "Let(\n  vat: 0.15\n)",
+      "pages/home.duet": 'Page(name: "Home")\nBuild(Column(children: [MenuCard(title: "Pizza"), Text(child: shout("hi"))]))',
+      "packages/ui/duet.json": JSON.stringify({ name: "UI", package: { name: "ui", version: "0.1.0" } }),
+      "packages/ui/components/MenuCard.duet":
+        'Component(dsl: 1, id: "ui/menu-card", name: "MenuCard", kind: Kind.section, description: "A dish",\n  options: [StringOption(name: "title", label: "Title", default: "Dish", maxLength: 60)],\n  variants: [Variant(id: "default", label: "Default", build: Text(child: shout(options.title)))])',
+      "packages/ui/lib.duet": "Let(\n  shout: text => upper(text),\n)",
+      "packages/ui/types.duet": 'Type(name: "Dish", fields: { name: "string" })',
+    };
+    for (const [rel, content] of Object.entries(files)) {
+      mkdirSync(join(dir, rel, ".."), { recursive: true });
+      writeFileSync(join(dir, rel), content);
+    }
+    const go = JSON.parse(execFileSync("go", ["run", "./studio/scripts/project-json", dir], { cwd: duet, encoding: "utf8" }))[dir];
+    const before = filesOf(dir);
+    const read = folder.readProjectFolder(before, "shop");
+    assert.deepEqual(Object.keys(read.componentSources ?? {}), [], "a package's component isn't one of the project's own");
+    assert.equal(read.packages[0].name, "ui");
+    const { project: joined, conflicts } = packages.withPackages(read);
+    assert.deepEqual(conflicts, []);
+    assert.deepEqual(joined.componentSources, go.componentSources);
+    assert.equal(joined.libSource, go.libSource);
+
+    const changes = folder.folderChanges(before, folder.projectFolderFiles(read, folder.folderSettings(before)));
+    assert.ok(!changes.write.some((file) => file.path.startsWith("packages/")), "a package's file was written");
+    assert.ok(!changes.remove.some((path) => path.startsWith("packages/")), "a package's file was removed");
+    assert.ok(JSON.parse(folder.projectFolderFiles(read, folder.folderSettings(before))[0].content).use, "duet.json keeps use");
+
+    // A name the project gives too: the project's own is used, and the clash
+    // is a conflict of its file, at the name, as the CLI reports it.
+    const clashing = folder.readProjectFolder(
+      [...before.filter((f) => f.path !== "lib.duet"), { path: "lib.duet", content: "Let(\n  shout: 1,\n)" }, { path: "components/MenuCard.duet", content: files["packages/ui/components/MenuCard.duet"].replace("ui/menu-card", "shop/menu-card") }],
+      "shop",
+    );
+    const result = packages.withPackages(clashing);
+    assert.deepEqual(result.conflicts.map((c) => c.documentId).sort(), ["component:MenuCard", "lib"]);
+    assert.ok(result.project.componentSources.MenuCard.includes("shop/menu-card"), "the project's own component is used");
+    const lib = result.conflicts.find((c) => c.documentId === "lib");
+    const at = packages.conflictAt("Let(\n  shout: 1,\n)", lib.find);
+    assert.equal("Let(\n  shout: 1,\n)".slice(at.from, at.to), "shout");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

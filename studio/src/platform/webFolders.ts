@@ -66,12 +66,21 @@ async function entries(dir: Handle): Promise<FileSystemHandle[]> {
   return out;
 }
 
+/** Whether readAll goes into a folder: one a project's files are in. */
+export function folderToRead(path: string): boolean {
+  const parts = path.split("/");
+  if (parts.length === 1) return ["pages", "components", "messages", "data", "packages"].includes(parts[0]);
+  if (parts[0] === "data") return parts.length <= 4;
+  return parts[0] === "packages" && (parts.length === 2 || (parts.length === 3 && parts[2] === "components"));
+}
+
 async function readAll(dir: Handle, prefix: string, out: FolderFile[]) {
   for (const entry of await entries(dir)) {
     const path = prefix + entry.name;
     if (entry.kind === "directory") {
       // Only the folders a project's files are in: never node_modules, .git, dist…
-      if (!prefix && ["pages", "components", "messages"].includes(entry.name)) await readAll(entry as Handle, path + "/", out);
+      // data/ and packages/ go deeper (data/menus/…, packages/<name>/components/).
+      if (folderToRead(path)) await readAll(entry as Handle, path + "/", out);
       continue;
     }
     if (!isFolderProjectFile(path)) continue;

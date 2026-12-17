@@ -28,7 +28,14 @@ export function PropertyField({
   handle,
   onLink,
   onUnlink,
+  visual,
 }: {
+  /**
+   * A control that draws the value (duet code's padding box, alignment grid,
+   * number scrub…): shown instead of the plain input, never beside it. An
+   * expression, a binding or an action still gets its own editor.
+   */
+  visual?: ReactNode;
   row: PropertyRow;
   expr: Expr | undefined;
   context: FieldContext;
@@ -110,6 +117,8 @@ export function PropertyField({
         <CodeField id={id} label={row.name} value={currentText} context={context} onCommit={onSet} />
       ) : row.spec.kind === "action" ? (
         <ActionField id={id} expr={expr} context={context} onSet={onSet} onRemove={onRemove} />
+      ) : visual ? (
+        visual
       ) : card && (row.spec.kind === "token" || row.spec.kind === "color") && row.spec.family ? (
         <TokenPicker id={id} row={row} context={context} onSet={onSet} />
       ) : (

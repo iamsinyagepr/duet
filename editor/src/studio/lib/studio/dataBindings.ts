@@ -639,6 +639,27 @@ export function notImportedMessage(name: string, component: boolean): string | u
 function nonNull(type: string): string {
   return type.replace(/\s*\|\s*(?:null|undefined)/g, "").trim();
 }
+/**
+ * The project's own types (types.duet, projectTypes.ts), beside the API's:
+ * set as the project opens, and read wherever the API's are.
+ */
+let projectSchemas: Record<string, { fields: Record<string, BindingField> }> = {};
+export function setProjectTypes(types: Record<string, { name: string; type: string }[]> | undefined): void {
+  projectSchemas = Object.fromEntries(
+    Object.entries(types ?? {}).map(([name, fields]) => [
+      name,
+      {
+        fields: Object.fromEntries(
+          fields.map((field) => [field.name, { type: field.type, optional: /\|\s*(?:null|undefined)/.test(field.type), description: "" }]),
+        ),
+      },
+    ]),
+  );
+}
+/** Whether a type is one of the API's (not the project's own). */
+export function isApiType(type: string): boolean {
+  return Object.hasOwn(schemas, type);
+}
 export function bindingFields(type: string): Record<string, BindingField> {
   type = nonNull(type);
   const page = /^Page<(.+)>$/.exec(type);
@@ -649,7 +670,7 @@ export function bindingFields(type: string): Record<string, BindingField> {
         { ...field, type: field.type.replace(/\bT\b/g, page[1]) },
       ]),
     );
-  return schemas[type]?.fields ?? {};
+  return schemas[type]?.fields ?? projectSchemas[type]?.fields ?? {};
 }
 export function elementType(type?: string | string[]): string | undefined {
   if (typeof type !== "string") return undefined;

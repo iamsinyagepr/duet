@@ -212,7 +212,7 @@ export function getRouter() {
       breakpoints: { tablet: ` + js.NumberString(tablet) + `, desktop: ` + js.NumberString(desktop) + ` },
       // What the pages fetch themselves (their Data settings), so the site
       // doesn't load it for every page: a chosen store loads only the store.
-      pageResources: [` + strings.Join(own, ", ") + `],` + messagesSetting(in) + accountSetting(in) + fontSettingJS(in) + `
+      pageResources: [` + strings.Join(own, ", ") + `],` + packageSettingsJS(in) + messagesSetting(in) + accountSetting(in) + fontSettingJS(in) + `
     },
     queryClient,
   );
@@ -264,8 +264,10 @@ function Root() {
 
 function Document({ children }: { children: ReactNode }) {
   return (
-    <html lang={rt.siteLanguage(site)}>
+    // suppressHydrationWarning: themeScript may have set data-theme on it.
+    <html lang={rt.siteLanguage(site)} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: rt.themeScript }} />
         <HeadContent />
       </head>
       <body>
@@ -629,6 +631,9 @@ func (e *emitter) pageRoute(page dart.Page, padded bool) string {
 			if imp.Pages != nil {
 				// A page at a time: its pages so far as one list, LoadMore the next.
 				b.WriteString("  const " + v + "Query = useInfiniteQuery(" + options + ");\n")
+				if imp.Live {
+					b.WriteString("  rt.useLive(" + q(imp.Resource) + ", " + p + ", " + v + "Query);\n")
+				}
 				b.WriteString("  rt.usePager(" + q(page.ID) + ", " + q(imp.Name) + ", " + v + "Query);\n")
 				b.WriteString("  const " + v + " = useMemo(() => rt.pagedItems(" + v + "Query.data), [" + v + "Query.data]);\n")
 				fields = append(fields, q(imp.Name)+": "+v)
@@ -638,6 +643,10 @@ func (e *emitter) pageRoute(page dart.Page, padded bool) string {
 			}
 			// Its query too, for where it is (imports.dish: fetching, failed).
 			b.WriteString("  const " + v + "Query = useQuery(" + options + ");\n")
+			if imp.Live {
+				// live: its event stream followed, asked for again as it changes.
+				b.WriteString("  rt.useLive(" + q(imp.Resource) + ", " + p + ", " + v + "Query);\n")
+			}
 			b.WriteString("  const " + v + " = " + v + "Query.data ?? null;\n")
 			fields = append(fields, q(imp.Name)+": "+v)
 			deps = append(deps, v, v+"Query.isFetching", v+"Query.error")
@@ -742,6 +751,8 @@ func dataServerTS(in Input, fields map[string]map[string]any) string {
 		Fields       any      `json:"fields,omitempty"`
 		Pages        any      `json:"pages,omitempty"`
 		Auth         bool     `json:"auth,omitempty"`
+		// A data file's JSON, built in.
+		Value json.RawMessage `json:"value,omitempty"`
 	}
 	table := map[string]map[string]spec{}
 	for _, page := range in.Pages {
@@ -756,7 +767,12 @@ func dataServerTS(in Input, fields map[string]map[string]any) string {
 				continue
 			}
 			s := spec{Source: imp.Source, Select: imp.Select}
-			if imp.Source == "tenant" {
+			if imp.Source == "file" {
+				s.Value = imp.Value
+				if len(s.Value) == 0 {
+					s.Value = json.RawMessage("null")
+				}
+			} else if imp.Source == "tenant" {
 				resource := pagedata.Resources[imp.Resource]
 				s.Path = resource.Path
 				for _, p := range resource.Params {
@@ -996,4 +1012,14 @@ func messagesSetting(in Input) string {
 		language = "en"
 	}
 	return "\n      // What t(\"key\") says in each language, and the project's own.\n      messages: " + compact.String() + ",\n      language: " + q(language) + ","
+}
+
+// packageSettingsJS is the site's packages' settings (duet.json's
+// packageSettings), for their code's context.settings.
+func packageSettingsJS(in Input) string {
+	if len(in.PackageSettings) == 0 {
+		return ""
+	}
+	raw, _ := json.Marshal(in.PackageSettings)
+	return "\n      // Its packages' settings (the editor's Packages), for their code.\n      packageSettings: " + string(raw) + ","
 }

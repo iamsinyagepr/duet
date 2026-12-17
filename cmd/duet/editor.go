@@ -2,10 +2,12 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -18,6 +20,7 @@ import (
 	"sync"
 
 	"github.com/iamsinyagepr/duet/config"
+	"github.com/iamsinyagepr/duet/docs"
 	"github.com/iamsinyagepr/duet/js"
 	"github.com/iamsinyagepr/duet/project"
 )
@@ -28,6 +31,14 @@ import (
 //
 //go:embed overlay/overlay.js
 var overlayScript []byte
+
+// overlayVersion names this build's overlay in its address, so the browser
+// keeps it (and the code it compiled from it) until duet itself changes: it
+// isn't parsed again for every page and every device's frame.
+var overlayVersion = func() string {
+	sum := sha256.Sum256(overlayScript)
+	return hex.EncodeToString(sum[:6])
+}()
 
 // editor is duet dev's editing server: on 127.0.0.1 only, and every request
 // carries the session's token (in the overlay's own address), so no other
@@ -61,6 +72,13 @@ type editor struct {
 	// carries these, rather than checking everything again on each read.
 	diagnostics []diagnostic
 	diagnosed   bool
+	// sitePort is the dev server's, and lan the proxy that shares it on the network (lan.go).
+	sitePort int
+	lan      lanShare
+	// mobile is the app running on a phone, if it is (mobile.go).
+	mobile mobileRun
+	// deploy is what Deploy is doing: installing a host's CLI, signing in, or deploying (deploy.go).
+	deploy deployJob
 }
 
 // setDiagnostics keeps the dev loop's latest diagnostics for the overlay.
@@ -84,6 +102,11 @@ type editorProblem struct {
 	Line    int    `json:"line"`
 	Column  int    `json:"column"`
 	Message string `json:"message"`
+	// From and To are where it is in the file (UTF-16), for the code
+	// panel to open at; DocumentID is the file's, when it's a source.
+	From       int    `json:"from"`
+	To         int    `json:"to"`
+	DocumentID string `json:"documentId,omitempty"`
 }
 
 // builtFrom records a build that succeeded: the sources the page now shows.
@@ -95,10 +118,20 @@ func (e *editor) builtFrom(loaded *project.Loaded) {
 		paths[f.DocumentID] = f.Path
 	}
 	e.mu.Lock()
+	first := e.loaded == nil
 	e.built, e.failing = built, nil
 	e.paths = paths
 	e.loaded = loaded
 	e.mu.Unlock()
+	// What changed since the last deploy, worked out now (the deployed
+	// commit read from git, once): the bar asks as soon as the page is up.
+	if first {
+		go func() {
+			if base := baseFor(e.root, ""); base != nil {
+				deployChanges(e.root, base)
+			}
+		}()
+	}
 }
 
 // patch is a save made here: the project with it (project.Patched), and
@@ -147,7 +180,7 @@ func (e *editor) buildFailed(loaded *project.Loaded, diagnostics []diagnostic, e
 		if d.Severity != "error" {
 			continue
 		}
-		p := editorProblem{Path: d.File, Message: d.Message}
+		p := editorProblem{Path: d.File, Message: d.Message, From: d.From, To: d.To}
 		if p.Path == "" {
 			p.Path = filepath.Base(project.ConfigIn(e.root))
 		}
@@ -155,6 +188,7 @@ func (e *editor) buildFailed(loaded *project.Loaded, diagnostics []diagnostic, e
 			for _, f := range loaded.Files {
 				if f.Path == d.File {
 					p.Line, p.Column = project.Position(f.Source, d.From)
+					p.DocumentID = f.DocumentID
 				}
 			}
 		}
@@ -167,8 +201,9 @@ func (e *editor) buildFailed(loaded *project.Loaded, diagnostics []diagnostic, e
 
 func newEditor(root string, sitePort int) *editor {
 	return &editor{
-		root:  root,
-		token: sessionToken(root),
+		root:     root,
+		token:    sessionToken(root),
+		sitePort: sitePort,
 		origins: map[string]bool{
 			fmt.Sprintf("http://localhost:%d", sitePort): true,
 			fmt.Sprintf("http://127.0.0.1:%d", sitePort): true,
@@ -214,7 +249,7 @@ func (e *editor) listen(port int) (string, error) {
 		return "", err
 	}
 	go http.Serve(listener, e)
-	return fmt.Sprintf("http://127.0.0.1:%d/__duet/overlay.js?t=%s", listener.Addr().(*net.TCPAddr).Port, e.token), nil
+	return fmt.Sprintf("http://127.0.0.1:%d/__duet/overlay.js?t=%s&v=%s", listener.Addr().(*net.TCPAddr).Port, e.token, overlayVersion), nil
 }
 
 // changed tells every open overlay to read the project again.
@@ -255,10 +290,23 @@ func (e *editor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/__duet/overlay.js":
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
+		// Its address carries its version (overlayVersion): kept until that changes.
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 		w.Write(overlayScript)
 	case r.Method == http.MethodGet && r.URL.Path == "/__duet/project":
 		e.project(w)
+	case r.Method == http.MethodGet && r.URL.Path == "/__duet/elsewhere":
+		e.elsewhere(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == "/__duet/docs":
+		// The guides (docs/), for the editor's Docs panel: asked for when it opens.
+		pages, err := docs.Pages()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		json.NewEncoder(w).Encode(pages)
 	case r.Method == http.MethodPut && r.URL.Path == "/__duet/source":
 		e.save(w, r)
 	case r.Method == http.MethodPut && r.URL.Path == "/__duet/config":
@@ -269,6 +317,22 @@ func (e *editor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		e.events(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/__duet/terminal":
 		e.serveTerminal(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/__duet/file":
+		e.createFile(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/__duet/lan":
+		e.serveLAN(w)
+	case r.URL.Path == "/__duet/assets" || strings.HasPrefix(r.URL.Path, "/__duet/assets/"):
+		e.serveAssets(w, r)
+	case r.URL.Path == "/__duet/packages" || strings.HasPrefix(r.URL.Path, "/__duet/packages/"):
+		e.servePackages(w, r)
+	case r.URL.Path == "/__duet/env":
+		e.serveEnv(w, r)
+	case r.URL.Path == "/__duet/git":
+		e.serveGit(w, r)
+	case r.URL.Path == "/__duet/deploy" || strings.HasPrefix(r.URL.Path, "/__duet/deploy/"):
+		e.serveDeploy(w, r)
+	case r.URL.Path == "/__duet/mobile" || strings.HasPrefix(r.URL.Path, "/__duet/mobile/"):
+		e.serveMobile(w, r)
 	case strings.HasPrefix(r.URL.Path, "/__duet/claude/"):
 		e.serveClaude(w, r)
 	default:
@@ -290,6 +354,35 @@ type editorFile struct {
 	Path       string `json:"path"`
 	DocumentID string `json:"documentId"`
 	Source     string `json:"source"`
+	// Language: tsx or dart for a custom widget's code (custom:<file>), "" for Duet.
+	Language string `json:"language,omitempty"`
+}
+
+// customPrefix starts a custom widget's file's documentId: custom:Confetti.tsx.
+const customPrefix = "custom:"
+
+// customName is a custom/ file's name the editor opens: a capitalised name, .tsx or .dart.
+var customName = regexp.MustCompile(`^[A-Z][A-Za-z0-9_]{0,63}\.(tsx|dart)$`)
+
+// customFiles are the project's custom widgets' code (custom/*.tsx, *.dart), as the editor edits them.
+func customFiles(root string) []editorFile {
+	entries, err := os.ReadDir(filepath.Join(root, "custom"))
+	if err != nil {
+		return nil
+	}
+	var files []editorFile
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !customName.MatchString(name) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(root, "custom", name))
+		if err != nil || len(raw) > 256<<10 {
+			continue
+		}
+		files = append(files, editorFile{"custom/" + name, customPrefix + name, strings.ReplaceAll(string(raw), "\r\n", "\n"), strings.TrimPrefix(filepath.Ext(name), ".")})
+	}
+	return files
 }
 
 type editorPage struct {
@@ -317,8 +410,25 @@ func (e *editor) project(w http.ResponseWriter) {
 	files := make([]editorFile, len(loaded.Files))
 	byPath := map[string]string{}
 	for i, f := range loaded.Files {
-		files[i] = editorFile{f.Path, f.DocumentID, f.Source}
+		files[i] = editorFile{Path: f.Path, DocumentID: f.DocumentID, Source: f.Source}
 		byPath[f.Path] = f.DocumentID
+	}
+	files = append(files, customFiles(e.root)...)
+	// The packages it uses: their components and types, for the editor's
+	// completions (their files are theirs, never edited here).
+	packages := make([]map[string]any, 0, len(loaded.Packages))
+	for _, pkg := range loaded.Packages {
+		version := ""
+		if pkg.Config.Package != nil {
+			version = pkg.Config.Package.Version
+		}
+		item := map[string]any{"name": pkg.Name, "version": version, "components": pkg.Components, "types": pkg.Types}
+		for _, hooks := range loaded.Hooks {
+			if hooks.Package == pkg.Name {
+				item["module"], item["triggers"], item["actions"] = hooks.Module, hooks.Triggers, hooks.Actions
+			}
+		}
+		packages = append(packages, item)
 	}
 	pages := make([]editorPage, len(loaded.Project.Pages))
 	for i, p := range loaded.Project.Pages {
@@ -347,6 +457,8 @@ func (e *editor) project(w http.ResponseWriter) {
 		"description": loaded.Config.Description,
 		"files":       files,
 		"pages":       pages,
+		"dataFiles":   dataFiles(e.root),
+		"packages":    packages,
 		"config":      loaded.Project.Config,
 		"diagnostics": diagnostics,
 		// What the page on screen was built from, and what stops a new build.
@@ -369,6 +481,13 @@ func (e *editor) save(w http.ResponseWriter, r *http.Request) {
 	}
 	// The document's file: as the last build found it, else from the project.
 	rel := e.pathOf(body.DocumentID)
+	if name, custom := strings.CutPrefix(body.DocumentID, customPrefix); custom {
+		if !customName.MatchString(name) {
+			problem(w, http.StatusBadRequest, "there's no custom file "+name)
+			return
+		}
+		rel = "custom/" + name
+	}
 	if rel == "" {
 		loaded, err := project.Load(e.root)
 		if err != nil {
@@ -602,4 +721,33 @@ func (e *editor) saveConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	e.nudge()
 	reply(w, http.StatusOK, map[string]string{"path": filepath.Base(project.ConfigIn(e.root))})
+}
+
+// elsewhere is where a tab goes when the editor opens in a newer one
+// (oneTab.ts): a page that holds nothing open (no rebuilds, no saves), with
+// a button back to the page it was on.
+func (e *editor) elsewhere(w http.ResponseWriter, r *http.Request) {
+	back := "/"
+	if u, err := url.Parse(r.URL.Query().Get("back")); err == nil && e.origins[u.Scheme+"://"+u.Host] {
+		back = u.String()
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	fmt.Fprintf(w, `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet: open in another tab</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d10; color: #e8eaed; font: 15px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; }
+main { max-width: 420px; padding: 32px; text-align: center; }
+h1 { font-size: 18px; margin: 0 0 8px; }
+p { color: #9aa0a6; margin: 0 0 20px; }
+a { display: inline-block; padding: 9px 16px; border-radius: 8px; background: #00d4aa; color: #04110d; font-weight: 600; text-decoration: none; }
+</style></head>
+<body><main>
+<h1>Duet is open in another tab</h1>
+<p>One tab edits a project at a time, so the two don't save over each other. You can close this one.</p>
+<a href="%s">Use this tab instead</a>
+</main></body></html>
+`, html.EscapeString(back))
 }

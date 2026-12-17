@@ -8,11 +8,11 @@
  * adds them in place and leaves these files alone.
  */
 import { drawsGoogleMap, GOOGLE_MAPS_README, nativeSettings, usedDartLibrary } from "./dartLibrary";
-import { type PageDataImport } from "./pageData";
+import { type PageDataImport, withDataFiles } from "./pageData";
 import type { DartCompilation } from "./dartCompiler";
 import { zipArchive } from "./dartArchive";
 import { studioImport } from "./dartImports";
-import { dartHexColor, validHexColor, paletteColors, usesDarkTheme, type StudioConfig, type NoticeStyle } from "./projectConfig";
+import { dartHexColor, validHexColor, paletteColors, usesDarkTheme, type StudioConfig, type NoticeStyle, type SystemBarsStyle } from "./projectConfig";
 import { pageBars, type PageTransition } from "./pageTransitions";
 
 export interface FlutterProjectInput {
@@ -20,6 +20,8 @@ export interface FlutterProjectInput {
   description?: string;
   /** source: the page's Duet, read for its app bar and bottom navigation. */
   pages?: { id: string; name: string; path: string; source?: string; transition?: PageTransition; data?: PageDataImport[] }[];
+  /** data/*.json, by path: the data files pages read, built into the app. */
+  dataFiles?: Record<string, string>;
   entryPageId?: string;
   config?: StudioConfig;
   /** What t("key") says in each language, and the project's own language. */
@@ -80,6 +82,17 @@ const reserved = new Set(
 );
 
 /** A valid Dart package name (lowercase_with_underscores) from a project name. */
+/** The app's scopes inside StudioSystemBars, as Config's systemBars sets the phone's bars (flutter/project.go's systemBars). */
+function withSystemBars(bars: SystemBarsStyle | undefined, inner: string): string {
+  const parts: string[] = [];
+  for (const side of ["status", "navigation"] as const)
+    for (const key of ["color", "icons"] as const) {
+      const value = bars?.[side]?.[key];
+      if (value !== undefined) parts.push(`${side}${key[0].toUpperCase()}${key.slice(1)}: ${dart(value)}`);
+    }
+  return parts.length ? `StudioSystemBars(style: const StudioSystemBarsStyle(${parts.join(", ")}), child: ${inner})` : inner;
+}
+
 /** main.dart's line setting Config's notice style ("" when it has none). */
 function noticeStyle(notice: NoticeStyle | undefined): string {
   if (!notice) return "";
@@ -142,6 +155,10 @@ function mainSource(
       : (routes.find((page) => page.id === "location") ??
         routes.find((page) => /^\/(select-)?location$/.test(page.path)) ??
         entry);
+  // Where it opens. A single-store app's entry route names its store
+  // ($storeId): the store's own id there, or the page would ask for a store
+  // called "$storeId" (flutter/project.go's startPath).
+  const startPath = project.storeId ? start.path.replace(/\/\$(?:storeId|store)\b/g, () => "/" + project.storeId) : start.path;
   // Each page's app bar and bottom navigation (the components its Scaffold
   // places): going between pages that share one has no transition, so the
   // bar stays put.
@@ -269,8 +286,8 @@ class StudioApp extends StatelessWidget {
 ${colors.map(([name, value]) => `        ${dart(name)}: Color(${dartHexColor(value)}),`).join("\n")}
       }${theme}),
 ${dark}      // The storefront (location, stores, menu, cart) above every page.
-      builder: (context, child) => ${(project.auth ? (inner: string) => `StudioAccountScope(notifier: studioAccount, child: ${inner})` : (inner: string) => inner)(messages ? "StudioLanguageScope(child: StudioStorefrontScope(child: child!))" : "StudioStorefrontScope(child: child!)")},
-      initialRoute: ${dart(start.path)},
+      builder: (context, child) => ${(project.auth ? (inner: string) => `StudioAccountScope(notifier: studioAccount, child: ${inner})` : (inner: string) => inner)(withSystemBars(project.config?.systemBars, messages ? "StudioLanguageScope(child: StudioStorefrontScope(child: child!))" : "StudioStorefrontScope(child: child!)"))},
+      initialRoute: ${dart(startPath)},
       // Only the first page: not the pages its path is nested under.
       onGenerateInitialRoutes: (initial) => [_route(RouteSettings(name: initial))],
       onGenerateRoute: _route,
@@ -324,7 +341,7 @@ const _ownTransition = <String>{${own.map(dart).join(", ")}};
 /// otherwise.
 Route<dynamic> _route(RouteSettings settings) {
   Widget build(BuildContext context) => _page(
-        settings.name ?? ${dart(start.path)},
+        settings.name ?? ${dart(startPath)},
         settings.arguments is Map<String, dynamic>
             ? settings.arguments as Map<String, dynamic>
             : const {},
@@ -411,7 +428,7 @@ Widget _build(String pageId) {
 ${routes
   .map(
     (page) => `    case ${dart(page.id)}:
-      return const ${pageWidget(page, className)};`,
+      return const ${pageWidget({ ...page, data: withDataFiles([page], project.dataFiles)?.[0]?.data }, className)};`,
   )
   .join("\n")}
     default:

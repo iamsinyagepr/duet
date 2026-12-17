@@ -352,6 +352,9 @@ func themeOf(config []byte) json.RawMessage {
 	return fields["theme"]
 }
 
+// withoutJSONKey is a JSON object without key, as withJSONKey keeps it.
+func withoutJSONKey(raw []byte, key string) ([]byte, error) { return withJSONKey(raw, key, nil) }
+
 // withJSONKey is a JSON object with key set to value, its other keys kept
 // in their order, indented as duet.json is.
 func withJSONKey(raw []byte, key string, value json.RawMessage) ([]byte, error) {
@@ -378,12 +381,19 @@ func withJSONKey(raw []byte, key string, value json.RawMessage) ([]byte, error) 
 		}
 	}
 	found := false
-	for i := range fields {
-		if fields[i].key == key {
-			fields[i].value, found = value, true
+	kept := fields[:0]
+	for _, f := range fields {
+		if f.key == key {
+			found = true
+			if value == nil {
+				continue // withoutJSONKey
+			}
+			f.value = value
 		}
+		kept = append(kept, f)
 	}
-	if !found {
+	fields = kept
+	if !found && value != nil {
 		fields = append(fields, field{key, value})
 	}
 	var out bytes.Buffer

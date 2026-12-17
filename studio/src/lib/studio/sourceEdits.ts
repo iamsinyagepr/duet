@@ -115,7 +115,19 @@ function parseOrThrow(source: string) {
 }
 
 /** Every call in a source with where it sits, in source order. */
+/** Each tree's calls, found once (parseSource shares a source's tree); a copy each time. */
+const locationsOf = new WeakMap<CallExpr, CallLocation[]>();
+
 export function callLocations(root: CallExpr): CallLocation[] {
+  let found = locationsOf.get(root);
+  if (!found) {
+    found = findCallLocations(root);
+    locationsOf.set(root, found);
+  }
+  return found.slice();
+}
+
+function findCallLocations(root: CallExpr): CallLocation[] {
   const locations: CallLocation[] = [];
   function walk(node: Expr, parent?: CallExpr, param?: string, list?: ListExpr) {
     if (node.type === "call") {

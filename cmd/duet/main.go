@@ -9,8 +9,11 @@
 //	duet migrate [dir | project.upskale.json]
 //	duet import flutter [dir] [--replace]
 //	duet lsp
-//	duet code [file] [--here]
+//	duet code [--terminal] [file]
 //	duet studio [dir] [--yes] [--web]
+//	duet add <folder | git address[@version]>
+//	duet install [--update]
+//	duet remove <package>
 //	duet version
 package main
 
@@ -37,8 +40,11 @@ Usage:
   duet migrate [dir | file.upskale.json]        .flx, .cdsl and flux.json → Duet's names, or a Studio project into a folder
   duet import flutter [dir] [--replace]         the Flutter app in flutter/ as the project's pages and components
   duet lsp                                      the language server, over stdio (for editors)
-  duet code [file] [--here]                     open the project in the Upskale terminal: agents and an editor
+  duet code [file] [--terminal]                 the project in the browser: Studio's code editor and Claude beside the page
   duet studio [dir] [--yes] [--web]             open the project in Duet Studio (installs it if asked)
+  duet add <folder | github.com/o/r[@version]>  use a Duet package: its components, lib, types and custom widgets
+  duet install [--update]                       put back the packages duet.lock pins (--update: fetch them again)
+  duet remove <package>                         stop using a package
   duet version                                  the CLI's and the compiler's versions
 
 Docs: https://duet.upskalelabs.dev
@@ -75,6 +81,12 @@ func main() {
 		err = runCode(args)
 	case "studio":
 		err = runStudio(args)
+	case "add":
+		err = runAdd(args)
+	case "install":
+		err = runInstall(args)
+	case "remove":
+		err = runRemove(args)
 	case "version", "--version", "-v":
 		fmt.Printf("duet %s (compiler %s)\n", version, dart.Version)
 	case "help", "--help", "-h":

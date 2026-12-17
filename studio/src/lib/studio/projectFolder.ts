@@ -18,10 +18,12 @@
  * writes or removes Studio's own sources; custom/, public/ and anything else
  * in the folder is never touched.
  */
+import { DATA_FILE_PATH } from "./pageData";
 import { COMPONENT_PREFIX, SHELL_ID } from "./appFiles";
 import { syncPage } from "./pageSource";
 import { literalValue, parseSource } from "./parser";
 import { defaultStudioConfig, type StudioConfig } from "./projectConfig";
+import { isPackageFile, readFolderPackages } from "./packages";
 import type { StudioAppFiles, StudioPage } from "./types";
 import type { DuetMessages } from "./duetMessages";
 
@@ -48,9 +50,11 @@ export function isFolderProjectFile(path: string): boolean {
   return (
     path === CONFIG ||
     path === LEGACY_CONFIG ||
-    /^(main|shell|lib)\.(duet|flx)$/.test(path) ||
+    /^(main|shell|lib|types)\.(duet|flx)$/.test(path) ||
     /^(pages|components)\/[A-Za-z0-9_-]+\.(duet|flx)$/.test(path) ||
-    /^messages\/[A-Za-z0-9_-]+\.json$/.test(path)
+    /^messages\/[A-Za-z0-9_-]+\.json$/.test(path) ||
+    DATA_FILE_PATH.test(path) ||
+    isPackageFile(path)
   );
 }
 
@@ -58,6 +62,7 @@ export function isFolderProjectFile(path: string): boolean {
 function sourcesOf(files: FolderFile[]): Map<string, { path: string; content: string }> {
   const out = new Map<string, { path: string; content: string }>();
   for (const file of files) {
+    if (isPackageFile(file.path)) continue; // a package's: readFolderPackages reads it
     const match = /^(.+)\.(duet|flx)$/.exec(file.path);
     if (!match) continue;
     const base = match[1];
@@ -166,10 +171,20 @@ export function readProjectFolder(files: FolderFile[], folderName: string): Fold
     }
   }
   if (Object.keys(components).length) project.componentSources = components;
+  // packages/<name>/: the Duet packages duet.json uses, read-only.
+  const packages = readFolderPackages(files, settings.use);
+  // A name one of them gives that the project has too is a conflict, shown
+  // where it's fixed (withPackages), not a folder that won't open.
+  if (packages.length) project.packages = packages;
   const shell = sources.get("shell");
   if (shell) project.shellSource = shell.content;
   const lib = sources.get("lib");
   if (lib) project.libSource = lib.content;
+  const types = sources.get("types");
+  if (types) project.typesSource = types.content;
+  // data/*.json: the data files pages read (File(path: …)), as they are.
+  const dataFiles = Object.fromEntries(files.filter((file) => DATA_FILE_PATH.test(file.path)).map((file) => [file.path, file.content]));
+  if (Object.keys(dataFiles).length) project.dataFiles = dataFiles;
 
   const messages: DuetMessages = {};
   for (const file of files) {
@@ -236,6 +251,8 @@ export function projectFolderFiles(project: FolderProject, settings: Record<stri
   for (const [name, source] of Object.entries(project.componentSources ?? {})) files.push({ path: `components/${name}.duet`, content: source });
   if (project.shellSource?.trim()) files.push({ path: "shell.duet", content: project.shellSource });
   if (project.libSource?.trim()) files.push({ path: "lib.duet", content: project.libSource });
+  if (project.typesSource?.trim()) files.push({ path: "types.duet", content: project.typesSource });
+  for (const [path, content] of Object.entries(project.dataFiles ?? {})) if (DATA_FILE_PATH.test(path)) files.push({ path, content });
   for (const [language, table] of Object.entries(project.messages ?? {}))
     files.push({ path: `messages/${language}.json`, content: JSON.stringify(table, null, 2) + "\n" });
   // name first, then the rest as they were.
@@ -263,7 +280,7 @@ export function folderChanges(before: FolderFile[], after: FolderFile[]): { writ
   const was = new Map(before.map((file) => [file.path, file.content.replace(/\r\n/g, "\n")]));
   const write = after.filter((file) => was.get(file.path) !== file.content);
   const keep = new Set(after.map((file) => file.path));
-  const removable = /^(main|shell|lib)\.duet$|^(pages|components)\/[A-Za-z0-9_-]+\.duet$|^messages\/[A-Za-z0-9_-]+\.json$/;
+  const removable = /^(main|shell|lib|types)\.duet$|^(pages|components)\/[A-Za-z0-9_-]+\.duet$|^messages\/[A-Za-z0-9_-]+\.json$/;
   const remove = before.map((file) => file.path).filter((path) => removable.test(path) && !keep.has(path));
   return { write, remove };
 }

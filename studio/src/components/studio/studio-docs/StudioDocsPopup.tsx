@@ -7,9 +7,12 @@ import { StudioDocs } from "./StudioDocs";
 export function StudioDocsPopup({
   onClose,
   initialSearch = "",
+  initialGuide = "",
 }: {
   onClose: () => void;
   initialSearch?: string;
+  /** A guide to open on (a hint's "Why?"): its path, and #heading. */
+  initialGuide?: string;
 }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() =>
@@ -31,7 +34,7 @@ export function StudioDocsPopup({
         </CrossLink>
       }
     >
-      <StudioDocs embedded initialSearch={initialSearch} />
+      <StudioDocs embedded initialSearch={initialSearch} initialGuide={initialGuide} />
     </StudioPanel>
   );
 }

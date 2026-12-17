@@ -4,7 +4,7 @@
 // While editing, Undo and Redo sit beside it.
 import { bothWindows } from "../host/portal";
 import { useEffect, useRef, useState } from "react";
-import { MdAccountTree, MdChevronRight, MdCode, MdDevices, MdExpandMore, MdPalette, MdRedo, MdUndo, MdViewList } from "react-icons/md";
+import { MdAccountTree, MdChevronRight, MdCode, MdDevices, MdExpandMore, MdMenuBook, MdPalette, MdRedo, MdUndo, MdViewList, MdExtension, MdRocketLaunch, MdKey, MdPermMedia } from "react-icons/md";
 import { SiClaude } from "react-icons/si";
 import { LOGO_BACK, LOGO_BODY, LOGO_FOLD, LOGO_HEAD, LOGO_VIEWBOX } from "../studio/constants/ui/index";
 import { DATA_LISTS, type DataList } from "./dataLists";
@@ -34,6 +34,11 @@ export function Launcher({
   onToggleEditing,
   onToggleTree,
   onOpenTheme,
+  onOpenPackages,
+  onOpenDeploy,
+  onOpenAssets,
+  onOpenEnv,
+  onOpenDocs,
   onAddData,
   history,
   onUndo,
@@ -42,7 +47,7 @@ export function Launcher({
   codeOpen: boolean;
   claudeOpen: boolean;
   onToggleCode(): void;
-  onToggleClaude(): void;
+  onToggleClaude(anchor?: { x: number; y: number }): void;
   devicesOpen: boolean;
   /** Absent in a device of the Devices view: no devices inside a device. */
   onToggleDevices?(): void;
@@ -55,6 +60,15 @@ export function Launcher({
   onToggleEditing(): void;
   onToggleTree(): void;
   onOpenTheme(): void;
+  /** Packages: install, uninstall and update them (PackagesModal). */
+  onOpenPackages(): void;
+  /** Deploy: the deploy kit (DeployTerminal). */
+  onOpenDeploy(): void;
+  /** Assets: the website's files and the project's icon (AssetsModal). */
+  onOpenAssets(): void;
+  /** Environment: the project's .env (EnvModal). */
+  onOpenEnv(): void;
+  onOpenDocs(): void;
   onAddData(list: DataList): void;
   /** Whether there's an edit to undo or redo; undefined hides the buttons (not editing). */
   history?: { canUndo: boolean; canRedo: boolean };
@@ -99,7 +113,7 @@ export function Launcher({
         <div className="duet-launcher-menu" role="menu" aria-label="Duet editor">
           <button type="button" role="menuitemcheckbox" aria-checked={editing} className="duet-launcher-item" onClick={run(onToggleEditing)}>
             <span className={"duet-launcher-switch" + (editing ? " is-on" : "")} aria-hidden="true" />
-            <span>Edit the page</span>
+            <span>Inspect</span>
             <kbd>E</kbd>
           </button>
           <button type="button" role="menuitemcheckbox" aria-checked={treeOpen} className="duet-launcher-item" onClick={run(onToggleTree)}>
@@ -112,7 +126,7 @@ export function Launcher({
             <span>Code</span>
             <kbd>C</kbd>
           </button>
-          <button type="button" role="menuitemcheckbox" aria-checked={claudeOpen} className="duet-launcher-item" onClick={run(onToggleClaude)}>
+          <button type="button" role="menuitemcheckbox" aria-checked={claudeOpen} className="duet-launcher-item" onClick={run(() => onToggleClaude())}>
             <SiClaude className="duet-launcher-icon" aria-hidden="true" />
             <span>Claude</span>
             <kbd>K</kbd>
@@ -124,6 +138,27 @@ export function Launcher({
               <kbd>D</kbd>
             </button>
           )}
+          <button type="button" role="menuitem" className="duet-launcher-item" onClick={run(onOpenDocs)}>
+            <MdMenuBook className="duet-launcher-icon" aria-hidden="true" />
+            <span>Docs</span>
+            <kbd>?</kbd>
+          </button>
+          <button type="button" role="menuitem" className="duet-launcher-item" onClick={run(onOpenPackages)}>
+            <MdExtension className="duet-launcher-icon" aria-hidden="true" />
+            <span>Packages…</span>
+          </button>
+          <button type="button" role="menuitem" className="duet-launcher-item" onClick={run(onOpenAssets)}>
+            <MdPermMedia className="duet-launcher-icon" aria-hidden="true" />
+            <span>Assets…</span>
+          </button>
+          <button type="button" role="menuitem" className="duet-launcher-item" onClick={run(onOpenDeploy)}>
+            <MdRocketLaunch className="duet-launcher-icon" aria-hidden="true" />
+            <span>Deploy…</span>
+          </button>
+          <button type="button" role="menuitem" className="duet-launcher-item" onClick={run(onOpenEnv)}>
+            <MdKey className="duet-launcher-icon" aria-hidden="true" />
+            <span>Secrets (.env)…</span>
+          </button>
           <button type="button" role="menuitem" className="duet-launcher-item" onClick={run(onOpenTheme)}>
             <MdPalette className="duet-launcher-icon" aria-hidden="true" />
             <span>Theme and settings…</span>

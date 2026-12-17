@@ -70,7 +70,7 @@ func compileWith(loaded *project.Loaded, target string, options duet.WebOptions)
 	var files []outFile
 	switch target {
 	case "web":
-		result, ok := duet.CompileWebWith(loaded.Project, loaded.Config.API(), loaded.Config.Site, options)
+		result, ok := duet.CompileWebWith(loaded.Project, loaded.Config.API(), siteSettings(loaded), options)
 		if !ok {
 			return nil, diagnostics, errNoPages
 		}
@@ -84,6 +84,11 @@ func compileWith(loaded *project.Loaded, target string, options duet.WebOptions)
 		for _, f := range result.Files {
 			files = append(files, outFile{f.Name, f.Content})
 		}
+		withPictures, err := withPublicPictures(loaded, files)
+		if err != nil {
+			return nil, diagnostics, err
+		}
+		files = withPictures
 	default:
 		return nil, nil, fmt.Errorf("unknown target %q: web or flutter", target)
 	}
@@ -96,14 +101,18 @@ var errNoPages = errors.New("a website needs pages: add pages/<id>" + project.Ex
 // compiled once, its own diagnostics (with the project's) deciding whether
 // it's written. The full check, the Flutter app's compile with it, isn't
 // on the way to the page (duet dev reports it after).
-func compileDev(loaded *project.Loaded, options duet.WebOptions) ([]outFile, []diagnostic, error) {
-	result, ok := duet.CompileWebWith(loaded.Project, loaded.Config.API(), loaded.Config.Site, options)
+//
+// With clashing, a build whose only errors are names a package gives too
+// is made anyway (the project's own are used): duet dev's first build, so
+// the editor opens on the clash to fix it, not on nothing.
+func compileDev(loaded *project.Loaded, options duet.WebOptions, clashing bool) ([]outFile, []diagnostic, error) {
+	result, ok := duet.CompileWebWith(loaded.Project, loaded.Config.API(), siteSettings(loaded), options)
 	if !ok {
 		return nil, newFindings(loaded).sorted(), errNoPages
 	}
 	diagnostics := diagnoseWeb(loaded, result.Diagnostics)
 	for _, d := range diagnostics {
-		if d.Severity == "error" {
+		if d.Severity == "error" && !(clashing && d.Code == "package") {
 			return nil, diagnostics, nil
 		}
 	}
@@ -120,13 +129,28 @@ func siteFiles(loaded *project.Loaded, result web.Result) ([]outFile, error) {
 		files = append(files, outFile{f.Path, f.Content})
 		generated[f.Path] = true
 	}
+	// The project's icon, made into the site's (appicon): over public/'s own.
+	for _, f := range webIcons(loaded) {
+		files = append(files, f)
+		generated[f.Path] = true
+	}
 	public, err := publicFiles(loaded.Dir)
 	if err != nil {
 		return nil, err
 	}
+	// Its packages' public files too (a notifications package's service
+	// worker): the project's own first, so one of the same name wins.
+	for _, pkg := range loaded.Packages {
+		own, err := publicFiles(pkg.Dir)
+		if err != nil {
+			return nil, err
+		}
+		public = append(public, own...)
+	}
 	for _, f := range public {
 		if !generated[f.Path] {
 			files = append(files, f)
+			generated[f.Path] = true
 		}
 	}
 	return files, nil
@@ -245,7 +269,8 @@ func writeOutput(dir string, files []outFile) (int, error) {
 	}
 	// What the generated project makes for itself is its own: its packages,
 	// its build output, Flutter's and Vite's caches.
-	own := map[string]bool{"node_modules": true, "dist": true, ".output": true, ".dart_tool": true, "build": true, ".tanstack": true, ".vinxi": true}
+	// And what a host's CLI keeps there (Deploy): .vercel holds the project it's linked to.
+	own := map[string]bool{"node_modules": true, "dist": true, ".output": true, ".dart_tool": true, "build": true, ".tanstack": true, ".vinxi": true, ".vercel": true, ".wrangler": true}
 	var stale []string
 	filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || path == dir {

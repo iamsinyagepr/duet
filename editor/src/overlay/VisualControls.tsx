@@ -1,4 +1,4 @@
-// Visual controls on a property's card, above Studio's own field for it:
+// Visual controls on a property's card, in place of Studio's plain field for it:
 // what the property does, drawn, to click or drag instead of picking a
 // name from a list.
 //
@@ -595,6 +595,15 @@ function NumberScrub({ node, row, onSet }: Props) {
     (text) => write(Number(text)),
   );
   const shown = value === undefined ? "–" : Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, "");
+  // A value typed into the number, until Enter or leaving it writes it.
+  const [typed, setTyped] = useState<string>();
+  const commitTyped = () => {
+    const text = typed?.trim();
+    setTyped(undefined);
+    if (!text || text === shown) return;
+    const next = Number(text);
+    if (Number.isFinite(next)) write(next);
+  };
   return (
     <div className="duet-number">
       <div className="duet-number-row">
@@ -611,10 +620,13 @@ function NumberScrub({ node, row, onSet }: Props) {
           tabIndex={0}
           title="Drag left or right to change it (Shift: faster)"
           onPointerDown={(event) => {
+            // The number itself is typed into, not dragged.
+            if ((event.target as Element).closest("input")) return;
             startValue.current = value ?? 0;
             scrub(event);
           }}
           onKeyDown={(event) => {
+            if ((event.target as Element).closest("input")) return;
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
             const by = (event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 1) * range.step * (event.shiftKey ? 10 : 1);
@@ -622,7 +634,31 @@ function NumberScrub({ node, row, onSet }: Props) {
           }}
         >
           <span className="duet-number-grip" aria-hidden="true">⟷</span>
-          <strong>{shown}</strong>
+          <input
+            className="duet-number-type"
+            aria-label={row.name + ", typed"}
+            inputMode="decimal"
+            value={typed ?? (value === undefined ? "" : shown)}
+            placeholder="–"
+            size={Math.max(2, (typed ?? shown).length)}
+            onFocus={(event) => {
+              setTyped(value === undefined ? "" : shown);
+              event.currentTarget.select();
+            }}
+            onChange={(event) => setTyped(event.target.value)}
+            onBlur={() => commitTyped()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitTyped();
+                event.currentTarget.blur();
+              } else if (event.key === "Escape") {
+                event.stopPropagation();
+                setTyped(undefined);
+                event.currentTarget.blur();
+              }
+            }}
+          />
           {range.unit && <small>{range.unit}</small>}
         </span>
         <button type="button" className="duet-number-step" title={`More (Shift: ten steps)`} onClick={(event) => write((value ?? 0) + range.step * (event.shiftKey ? 10 : 1))}>

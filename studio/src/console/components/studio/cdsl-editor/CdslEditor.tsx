@@ -13,7 +13,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useRef, useEffect, useCallback, useMemo } from "react";
 import type { ReferenceEntry } from "../../../../lib/studio/registry";
-import { cdslExtensions, projectComponentRegistry, editingComponentName, pageDataScope } from "../../../../lib/studio/editorLanguage";
+import { cdslExtensions, projectComponentRegistry, editingComponentName, editingTypesFile, pageDataScope } from "../../../../lib/studio/editorLanguage";
 import { sourceBytes, MAX_SOURCE_BYTES } from "../../../../lib/studio/types";
 import type { CodeMenuRequest } from "../../../../components/studio/CodeContextMenu";
 import type { SourceRange, CodeCommand } from "../../../../components/studio/CdslEditor";
@@ -43,6 +43,8 @@ export function CdslEditor({
   onHistory,
   onContextMenu,
   zoom = 1,
+  wrap = false,
+  typesFile = false,
   command,
 }: {
   value: string;
@@ -73,6 +75,10 @@ export function CdslEditor({
   onContextMenu?: (request: CodeMenuRequest) => void;
   /** Text size, as a factor of 12px. */
   zoom?: number;
+  /** Long lines wrap at the editor's width instead of scrolling sideways. */
+  wrap?: boolean;
+  /** The file is types.duet: checked as the project's types. */
+  typesFile?: boolean;
   command?: CodeCommand;
 }) {
   const menuHandler = useRef(onContextMenu);
@@ -183,6 +189,7 @@ export function CdslEditor({
       tooltips({ parent: document.body }),
       projectComponentRegistry.of(components ?? new Map()),
       editingComponentName.of(componentName),
+      editingTypesFile.of(typesFile),
       pageDataScope.of(dataScope ?? NO_DATA),
       Prec.highest(
         keymap.of([
@@ -351,8 +358,9 @@ export function CdslEditor({
         },
         { dark: theme === "dark" },
       ),
+      ...(wrap ? [EditorView.lineWrapping] : []),
     ],
-    [onLimit, theme, format, components, componentName, dataScope, onOpenComponent, zoom],
+    [onLimit, theme, format, components, componentName, dataScope, onOpenComponent, zoom, wrap, typesFile],
   );
   function revealSource(editor: EditorView, range: SourceRange) {
     const from = Math.min(range.from, editor.state.doc.length),

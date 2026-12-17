@@ -720,6 +720,13 @@ export const constructors: ReferenceEntry[] = [
     'If(condition: product.is_available, then: Text(child: "Available"), else: Text(child: "Back soon"))',
   ),
   entry(
+    "Fragment",
+    "Composition",
+    "Group widgets without a widget around them: in a children list (a Column's, a Row's) its children are that list's own, laid out and spaced by it. A component whose Build is a Fragment gives a children list its widgets the same way (unless it has state or fetches its own data). Anywhere else (a child:), a full-width vertical stack.",
+    "children!: List<Widget>",
+    'Fragment(children: [Text(child: "Pizza"), Text(child: "From R89")])',
+  ),
+  entry(
     "ForEach",
     "Composition",
     "Draw a widget for each item of a list, the item named by as (and its position by indexAs). limit defaults to 50, at most 1000; past 100, the rest are drawn as the list's end scrolls near.",
@@ -939,6 +946,13 @@ export const constructors: ReferenceEntry[] = [
     "Run onPress when keys are pressed while it's on screen: \"ctrl+k\" (ctrl is the Mac's command key too), \"shift+/\", \"escape\". Typing in a field doesn't count unless ctrl or alt is held. It draws its child, if it has one.",
     "key!: String|onPress!: Action|child: Widget",
     'Shortcut(key: "ctrl+k", onPress: Navigate(to: "/search"))',
+  ),
+  entry(
+    "On",
+    "Behavior",
+    "Run do when a package's trigger fires, while it's on screen (in the layout component every page sits in, on every page): On(trigger: Notifications.message, do: ShowMessage(message: event.title)). event holds what the trigger sends, as its package's duet.json says. Triggers come with packages (Packages, in the editor's bar). It draws its child, if it has one.",
+    "trigger!: Trigger|do!: Action|child: Widget",
+    'On(trigger: Notifications.message, do: ShowMessage(message: event.title))',
   ),
   entry(
     "SetLanguage",
@@ -1162,7 +1176,7 @@ export const constructors: ReferenceEntry[] = [
     "Data",
     "Page",
     "Something a page fetches before it's drawn, written in its usingServer(...) or usingClient(...) block as name<Type>(src: …): dish<Product>(src: Tenant.product(id: route.dish)), read by its name (dish.name). src (from) is Tenant.… (the business's API) or Http(...) (another API); select keeps a part of the answer (\"data\", \"results.0\"). Each parameter says where it comes from: route.x, query.x, site.store, an earlier Data's field, or a value. fetch is where the website fetches it: \"server\" (the default: rendered into the page, and its SEO can read it) or \"client\" (by the browser once the page is showing). The app fetches it when the page opens. poll (in usingClient, seconds) asks for it again that often while the page is open. pages (in usingClient, from Http) fetches a list a page at a time: Pages(...), LoadMore the next.",
-    "name!: String|from!: Tenant or Http|select: String|fetch: String|poll: Number|pages: Pages",
+    "name!: String|from!: Tenant or Http|select: String|fetch: String|poll: Number|live: Bool|pages: Pages",
     'usingServer(dish<Product>(src: Tenant.product(id: route.dish)))',
   ),
   entry(

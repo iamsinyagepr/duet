@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MdClose, MdSend } from "react-icons/md";
+import { MdOpenInFull, MdSend } from "react-icons/md";
 
 /**
- * "Prompt at…": a small box where the menu was, for a request about the
- * widget that was right-clicked. Enter sends (Shift+Enter is a new line),
- * Escape, ✕ or a click elsewhere closes it. What it's about (the file, line
- * and widget) goes with the request: the person only says what they want.
+ * "Prompt at…": a box to type in where the menu was, for a request about
+ * the widget that was right-clicked: only the box (Claude's colour around
+ * it), its placeholder naming the widget, and Send inside it. Enter sends
+ * (Shift+Enter is a new line), Escape or a click elsewhere closes it. What
+ * it's about (the file, line and widget) goes with the request: the person
+ * only says what they want. The same box asks Claude from the editor's bar
+ * (above its button, \`above\`), with a button to the whole conversation.
  */
 export function PromptAtCard({
   x,
@@ -14,11 +17,20 @@ export function PromptAtCard({
   target,
   onSend,
   onClose,
+  placeholder,
+  above = false,
+  onExpand,
 }: {
   x: number;
   y: number;
   /** "pages/menu.duet:24 · Text". */
   target: string;
+  /** What it says while empty, in place of one naming the widget. */
+  placeholder?: string;
+  /** Above (x, y), centred on x: over the button that opened it. */
+  above?: boolean;
+  /** The whole conversation instead (an expand button in its corner). */
+  onExpand?(): void;
   /** Sends it; answers who has it ("foreman" or "claude"). */
   onSend(text: string): Promise<"foreman" | "claude">;
   onClose(): void;
@@ -33,11 +45,13 @@ export function PromptAtCard({
   useLayoutEffect(() => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;
+    const left = above ? x - rect.width / 2 : x;
+    const top = above ? y - rect.height - 10 : y;
     setPosition({
-      left: Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)),
-      top: Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)),
+      left: Math.max(8, Math.min(left, window.innerWidth - rect.width - 8)),
+      top: Math.max(8, Math.min(top, window.innerHeight - rect.height - 8)),
     });
-  }, [x, y]);
+  }, [x, y, above]);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -67,21 +81,18 @@ export function PromptAtCard({
     }
   };
 
+  // "pages/menu.duet:24 · Text" → "Text": what the placeholder names.
+  const widget = target.includes(" · ") ? target.slice(target.lastIndexOf(" · ") + 3) : "";
+  const prompt = placeholder ?? (widget ? `Ask Claude to change ${widget}…` : "What should change here?");
   return createPortal(
-    <div ref={box} role="dialog" aria-label="Prompt at" className="studio-add-property-card studio-prompt-at" style={position}>
-      <div className="studio-add-property-head">
-        <strong title={target}>Prompt at {target}</strong>
-        <button type="button" className="studio-icon-button" aria-label="Cancel" title="Cancel" onClick={onClose}>
-          <MdClose />
-        </button>
-      </div>
+    <div ref={box} role="dialog" aria-label={`Prompt at ${target}`} title={target} className="studio-prompt-at" style={position}>
       <textarea
         autoFocus
         rows={3}
         value={text}
         disabled={sending}
-        placeholder="What should change here?"
-        aria-label="What should change here?"
+        placeholder={prompt}
+        aria-label={prompt}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
@@ -90,17 +101,19 @@ export function PromptAtCard({
           }
         }}
       />
+      {onExpand && (
+        <button type="button" className="studio-prompt-at-expand" aria-label="Show the conversation" title="Show the conversation" onClick={onExpand}>
+          <MdOpenInFull aria-hidden="true" />
+        </button>
+      )}
+      <button type="button" className="studio-prompt-at-send" aria-label="Send" title="Send (Enter)" disabled={!text.trim() || sending} onClick={() => void send()}>
+        <MdSend aria-hidden="true" />
+      </button>
       {problem && (
         <p className="studio-error" role="alert">
           {problem}
         </p>
       )}
-      <div className="studio-prompt-at-actions">
-        <span>Goes to foreman if it's installed, else Claude here.</span>
-        <button type="button" className="studio-icon-button" aria-label="Send" title="Send (Enter)" disabled={!text.trim() || sending} onClick={() => void send()}>
-          <MdSend />
-        </button>
-      </div>
     </div>,
     document.body,
   );

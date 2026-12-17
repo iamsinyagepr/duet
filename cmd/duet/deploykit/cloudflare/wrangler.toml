@@ -1,0 +1,9 @@
+# Duet's Deploy, for Cloudflare: the website as a Worker (worker.mjs), its
+# files served by Workers Assets. Written into the build by duet dev.
+name = "{{name}}"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist/client"

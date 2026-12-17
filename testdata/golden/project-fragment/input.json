@@ -1,0 +1,16 @@
+{
+ "name": "Fragments",
+ "pages": [
+  {
+   "id": "home",
+   "name": "home",
+   "path": "/",
+   "source": "Component(dsl: 1, id: \"test/home\", name: \"home\", kind: Kind.section, description: \"Golden case\",\n  \n  variants: [Variant(id: \"default\", label: \"Default\", build: Column(gap: Space.md, children: [Text(child: \"Before\"), Fragment(children: [Text(child: \"One\"), If(condition: true, then: Text(child: \"Two\"))]), PriceLines(label: \"Pizza\"), Row(children: [PriceLines(), Text(child: \"End\")]), Box(child: PriceLines()), Box(child: Fragment(children: [Text(child: \"Alone\")]))]))])"
+  }
+ ],
+ "entryPageId": "home",
+ "shellSource": "",
+ "componentSources": {
+  "PriceLines": "Component(dsl: 1, id: \"custom/price-lines\", name: \"PriceLines\", kind: Kind.section, description: \"Two lines\",\n      options: [StringOption(name: \"label\", label: \"Label\", maxLength: 40, default: \"Dish\")],\n      variants: [Variant(id: \"default\", label: \"Default\", build: Fragment(children: [Text(child: options.label), Text(child: \"From R89\")]))])"
+ }
+}

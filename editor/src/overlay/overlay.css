@@ -145,6 +145,17 @@
   margin-top: 4px;
   opacity: 0.8;
 }
+.duet-stale-fix {
+  margin-top: 8px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 
 /* One property, on a card beside its widget: Studio's field, then Done. */
 .duet-card {
@@ -159,7 +170,14 @@
   overflow: hidden;
 }
 .duet-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   padding: 12px 14px 6px;
+}
+.duet-card-head > div {
+  flex: 1;
+  min-width: 0;
 }
 .duet-card-head strong {
   display: block;
@@ -232,10 +250,24 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -3px;
-  width: 6px;
+  left: -5px;
+  width: 10px;
   cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
 }
+.duet-code-resize::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 2px;
+  background: var(--color-canvas-deep);
+}
+.duet-code-resize:active,
 .duet-code-resize:hover {
   background: color-mix(in srgb, var(--color-accent) 40%, transparent);
 }
@@ -404,44 +436,28 @@
 .duet-devices-bar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 10px 16px;
   background: var(--color-surface);
   border-top: 1px solid var(--color-canvas-deep, #e3e6e9);
   box-shadow: 0 -4px 16px rgb(0 0 0 / 0.05);
 }
-.duet-devices-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.duet-devices-kind {
-  display: flex;
-  gap: 4px;
-  padding-right: 10px;
-  border-right: 1px solid var(--color-canvas-deep, #e3e6e9);
-}
-.duet-devices-kind:last-child {
-  border-right: 0;
-}
-.duet-devices-chip,
 .duet-devices-button,
-.duet-devices-close,
-.duet-devices-zoom {
+.duet-devices-close {
   font: inherit;
   font-size: 12px;
-  padding: 4px 10px;
+  height: 30px;
+  padding: 0 10px;
+  font-weight: 600;
   border: 1px solid var(--color-canvas-deep, #e3e6e9);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--color-surface);
   color: var(--color-ink);
   cursor: pointer;
-}
-.duet-devices-chip.is-on {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-surface);
 }
 .duet-devices-close {
   font-size: 16px;
@@ -487,6 +503,25 @@
   font-weight: 400;
   opacity: 0.6;
   margin-left: 4px;
+}
+/* Reload, beside the device's name, over its screen. */
+.duet-device-reload {
+  margin-right: auto;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--color-canvas-deep);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+.duet-device-reload:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 .duet-device-room {
   position: relative;
@@ -1165,4 +1200,2936 @@
 .duet-platform-clear:hover {
   background: color-mix(in srgb, var(--color-ink) 10%, transparent);
   color: var(--color-ink);
+}
+
+/* The Devices bar, with the device's editor's controls in it (EditorBar). */
+.duet-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.duet-devices-tools,
+.duet-bar-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+}
+.duet-bar-anchor,
+.duet-bar-select {
+  position: relative;
+  display: inline-flex;
+}
+.duet-bar-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--color-canvas-deep, #e3e6e9);
+}
+.duet-bar-select-button,
+.duet-bar-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.duet-bar-select-button:hover,
+.duet-bar-page:hover {
+  border-color: var(--color-steel);
+}
+.duet-bar-select-button[aria-expanded="true"],
+.duet-bar-page[aria-expanded="true"] {
+  border-color: var(--color-accent);
+}
+.duet-bar-select-button svg,
+.duet-bar-page svg {
+  font-size: 16px;
+  flex: none;
+  color: var(--color-steel);
+}
+.duet-bar-select-button small,
+.duet-bar-page small {
+  font-weight: 400;
+  color: var(--color-steel);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.duet-bar-page-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.duet-bar-select-chevron {
+  transition: transform 0.15s;
+}
+.duet-bar-select-chevron.is-open {
+  transform: rotate(180deg);
+}
+.duet-bar-inspect {
+  height: 30px;
+}
+.duet-bar-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-steel);
+  font-size: 17px;
+  cursor: pointer;
+}
+.duet-bar-icon:hover:not(:disabled) {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+.duet-bar-icon[aria-pressed="true"],
+.duet-bar-icon[aria-expanded="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  color: var(--color-ink);
+}
+.duet-bar-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.duet-bar-status {
+  font-size: 12px;
+  color: var(--color-steel);
+  padding-left: 4px;
+}
+.duet-devices-switch .duet-launcher-switch {
+  margin-right: 2px;
+}
+.duet-bar-mobile {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.duet-bar-mobile svg {
+  font-size: 15px;
+}
+
+/* A popover from the bar (Pop): above it, over the panels beside the device. */
+.duet-bar-pop {
+  position: fixed;
+  z-index: 2147483002;
+  min-width: 220px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.16);
+  font-size: 13px;
+}
+.duet-bar-select-list {
+  max-height: min(420px, 70vh);
+}
+.duet-bar-select-group {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-steel);
+}
+.duet-bar-select-option,
+.duet-bar-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.duet-bar-select-option.is-active,
+.duet-bar-menu-item:hover {
+  background: var(--color-canvas);
+}
+.duet-bar-select-option[aria-selected="true"] {
+  font-weight: 600;
+}
+.duet-bar-select-option svg {
+  flex: none;
+  color: var(--color-accent);
+}
+.duet-bar-select-option svg.is-hidden {
+  visibility: hidden;
+}
+.duet-bar-select-option small,
+.duet-bar-menu-item small {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--color-steel);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Run on mobile: the site's address on the network, as a QR code. */
+.duet-mobile {
+  width: 260px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+.duet-mobile-code {
+  justify-self: center;
+  padding: 6px;
+  border-radius: 10px;
+  background: #fff;
+  line-height: 0;
+}
+.duet-mobile-note,
+.duet-mobile-problem,
+.duet-mobile-fine {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-steel);
+}
+.duet-mobile-problem {
+  color: var(--color-danger, #d32f2f);
+}
+.duet-mobile-fine {
+  font-size: 11px;
+}
+.duet-mobile-urls {
+  display: grid;
+  gap: 4px;
+}
+.duet-mobile-url {
+  display: block;
+  padding: 6px 8px;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 6px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: 12px var(--font-mono, monospace);
+  word-break: break-all;
+  text-align: left;
+}
+button.duet-mobile-url {
+  cursor: pointer;
+}
+button.duet-mobile-url[aria-checked="true"] {
+  border-color: var(--color-accent);
+}
+.duet-mobile-actions {
+  display: flex;
+  gap: 6px;
+}
+.duet-mobile-actions .duet-devices-button {
+  text-decoration: none;
+  text-align: center;
+  flex: 1;
+}
+
+/* Run on mobile: the app on a connected phone. */
+.duet-mobile {
+  width: 300px;
+}
+.duet-mobile-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--color-canvas);
+}
+.duet-mobile-tabs button {
+  flex: 1;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-steel);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.duet-mobile-tabs button[aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.duet-mobile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--color-steel);
+}
+.duet-mobile-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  font-size: 16px;
+}
+.duet-mobile-icon:hover {
+  background: var(--color-canvas);
+}
+.duet-mobile-devices {
+  display: grid;
+  gap: 4px;
+}
+.duet-mobile-device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-hairline, #e3e6e9);
+  border-radius: 8px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.duet-mobile-device:hover {
+  border-color: var(--color-accent);
+}
+.duet-mobile-device span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duet-mobile-device small {
+  color: var(--color-steel);
+}
+.duet-mobile-device b {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.duet-mobile-run {
+  display: grid;
+  gap: 8px;
+}
+.duet-mobile-logtoggle {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-mobile-log {
+  max-height: 180px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 6px;
+  background: #0c0e10;
+  color: #cfd6dc;
+  font: 10.5px/1.45 var(--font-mono, monospace);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.duet-bar-mobile.is-running {
+  color: var(--color-accent);
+}
+
+/* The page switcher: the project's pages, to search and go to. */
+.duet-pages-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483002;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: rgb(0 0 0 / 0.28);
+}
+.duet-pages {
+  width: min(560px, 92vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  overflow: hidden;
+  font-size: 13px;
+}
+.duet-pages-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-canvas-deep, #e3e6e9);
+}
+.duet-pages-head > svg {
+  font-size: 18px;
+  color: var(--color-steel);
+}
+.duet-pages-head input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+.duet-pages-close {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-steel);
+  font-size: 18px;
+  cursor: pointer;
+}
+.duet-pages-close:hover {
+  background: var(--color-canvas);
+}
+.duet-pages-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+}
+.duet-pages-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.duet-pages-item.is-active {
+  background: var(--color-canvas);
+}
+.duet-pages-item > svg {
+  font-size: 17px;
+  color: var(--color-steel);
+  flex: none;
+}
+.duet-pages-item.is-current > svg {
+  color: var(--color-accent);
+}
+.duet-pages-name {
+  font-weight: 600;
+}
+.duet-pages-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+  font-size: 11px;
+  font-weight: 600;
+}
+.duet-pages-item small {
+  margin-left: auto;
+  color: var(--color-steel);
+  font: 12px var(--font-mono, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 55%;
+}
+.duet-pages-empty {
+  padding: 14px;
+  color: var(--color-steel);
+}
+.duet-pages-params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 2px 10px 8px 37px;
+}
+.duet-pages-params label {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--color-steel);
+}
+.duet-pages-params input {
+  padding: 5px 8px;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+.duet-pages-params button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-pages-params button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.duet-pages-foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-canvas-deep, #e3e6e9);
+  font-size: 11px;
+  color: var(--color-steel);
+}
+
+/* The code panel's word wrap switch. */
+.duet-code-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* One line, always: narrower, the bar drops words before it would wrap. */
+.duet-devices-bar > * {
+  flex: none;
+}
+.duet-devices-bar > .duet-devices-spacer {
+  flex: 1;
+  min-width: 8px;
+}
+@media (max-width: 1280px) {
+  .duet-bar-page small,
+  .duet-bar-select-button small {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .duet-bar-inspect span,
+  .duet-bar-mobile-label {
+    display: none;
+  }
+}
+
+/* View: frames, landscape, zoom. */
+.duet-view {
+  min-width: 200px;
+  padding: 6px;
+}
+.duet-view-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.duet-view-row:hover {
+  background: var(--color-canvas);
+}
+.duet-view-zooms {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 0 6px 6px;
+}
+.duet-view-zooms button {
+  padding: 6px 0;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-view-zooms button[aria-checked="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  font-weight: 600;
+}
+/* The editor theme: three icon buttons (system, light, dark). */
+.duet-view-themes {
+  grid-template-columns: repeat(3, 1fr);
+}
+.duet-view-themes button {
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+
+/* Add data: the business's, another API's, a data file (DataModal). */
+.duet-data {
+  width: min(600px, 94vw);
+  max-height: 82vh;
+}
+.duet-data-title {
+  font-size: 15px;
+}
+
+/* A property card's "?": its widget in Docs. */
+.duet-card-docs {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-steel);
+  font-size: 16px;
+  cursor: pointer;
+}
+.duet-card-docs:hover {
+  color: var(--color-accent);
+  background: var(--color-canvas);
+}
+
+/* The code panel's tabs: the files open, the one shown marked. */
+.duet-code-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--color-hairline);
+  background: var(--color-canvas);
+  flex-shrink: 0;
+}
+.duet-code-tab {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-right: 1px solid var(--color-hairline);
+  color: var(--color-steel);
+}
+.duet-code-tab.is-active {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+.duet-code-tab button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-code-tab button[role="tab"] {
+  padding: 7px 4px 7px 12px;
+}
+.duet-code-tab-close {
+  padding: 4px 8px 4px 4px;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.55;
+}
+.duet-code-tab:hover .duet-code-tab-close,
+.duet-code-tab.is-active .duet-code-tab-close {
+  opacity: 1;
+}
+.duet-code-tab-close:hover {
+  color: var(--color-accent);
+}
+/* + after the tabs: opens a file (FileSwitcher). */
+.duet-code-tab-add {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  border: 0;
+  background: none;
+  color: var(--color-steel);
+  font-size: 18px;
+  cursor: pointer;
+}
+.duet-code-tab-add:hover {
+  color: var(--color-accent);
+}
+/* The bottom bar's icon buttons: format, wrap, save. */
+.duet-code-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.duet-code-icon:hover:not(:disabled) {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+.duet-code-icon.is-on,
+.duet-code-icon.is-dirty {
+  color: var(--color-accent);
+}
+.duet-code-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* × on the panel's left edge, just above the resize handle's grip. */
+.duet-code-panel-close {
+  position: absolute;
+  left: -13px;
+  top: calc(50% - 50px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--color-canvas-deep);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 15px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.duet-code-panel-close:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* Docs (DocsModal): Studio's Docs, guides and reference, at the dialog's full size. */
+.duet-docs {
+  width: min(1080px, 96vw);
+  height: 88vh;
+  max-height: 88vh;
+}
+.duet-docs-web {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  font-size: 12px;
+  color: var(--color-steel);
+  text-decoration: none;
+}
+.duet-docs-web:hover {
+  color: var(--color-accent);
+}
+.duet-docs-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 24px;
+  background: var(--color-canvas);
+}
+.duet-docs-body .studio-docs-page {
+  padding: 0;
+}
+.duet-docs-body .studio-docs-layout {
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+}
+.duet-docs-body .studio-docs-nav {
+  top: 0;
+}
+@media (max-width: 720px) {
+  .duet-docs-body .studio-docs-layout {
+    grid-template-columns: 1fr;
+  }
+  .duet-docs-body .studio-docs-nav {
+    position: static;
+  }
+}
+.duet-data-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 14px 0;
+  border-bottom: 1px solid var(--color-canvas-deep, #e3e6e9);
+}
+.duet-data-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-steel);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.duet-data-tabs button[aria-selected="true"] {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-accent);
+}
+.duet-data-tabs svg {
+  font-size: 16px;
+}
+.duet-data-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  overflow: auto;
+}
+.duet-data-note {
+  margin: 0;
+  color: var(--color-steel);
+}
+.duet-data-preset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.duet-data-preset:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+.duet-data-preset small {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--color-steel);
+}
+.duet-data-field {
+  display: grid;
+  gap: 5px;
+}
+.duet-data-field > span {
+  font-size: 12px;
+  font-weight: 700;
+}
+.duet-data-field > small,
+.duet-data-field small {
+  font-size: 11px;
+  color: var(--color-steel);
+}
+.duet-data-field input,
+.duet-data-json {
+  padding: 7px 9px;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+.duet-data-field input:focus,
+.duet-data-json:focus {
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
+  border-color: var(--color-accent);
+}
+.duet-data-json {
+  font: 12px/1.5 var(--font-mono, monospace);
+  resize: vertical;
+}
+.duet-data-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.duet-data-files button {
+  padding: 5px 10px;
+  border: 1px solid var(--color-canvas-deep, #e3e6e9);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 12px var(--font-mono, monospace);
+  cursor: pointer;
+}
+.duet-data-files button[aria-checked="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+}
+.duet-data-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.duet-data-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-data-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.duet-data-problem {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-danger, #d32f2f);
+}
+.duet-data-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.duet-data-add {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.duet-data-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The number of a number control, typed into (VisualControls.tsx). */
+.duet-number-type {
+  min-width: 2ch;
+  max-width: 9ch;
+  padding: 1px 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  cursor: text;
+}
+.duet-number-type:hover {
+  border-color: var(--color-canvas-deep);
+}
+.duet-number-type:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+/* Above the device: its name, and at the top right, the viewport lock. */
+.duet-device-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.duet-viewport-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--color-canvas-deep);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.duet-viewport-lock svg {
+  font-size: 15px;
+}
+.duet-viewport-lock:hover {
+  border-color: var(--color-accent);
+}
+.duet-viewport-lock.is-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.duet-device-room.is-locked {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+/* On a property's card: what the lock does to it. */
+.duet-card-lock {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  font-size: 12px;
+}
+
+/* The resize unit switch (studio.css's .studio-resize-unit), inside the
+   selected widget's box: just above its top right corner, not fixed. */
+.duet-resize-handles .duet-resize-unit {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+}
+.duet-resize-handles.is-active .duet-resize-unit {
+  opacity: 0;
+}
+
+/* Claude building where it can be seen (LiveBuild): its cursor, the glow on
+   what it's changing, a flash on what changed, and the pill saying what. */
+.duet-live-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* Above the pill, which it often passes. */
+  z-index: 2147483640;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 650ms cubic-bezier(0.45, 0, 0.2, 1),
+    opacity 300ms ease;
+}
+.duet-live-cursor.is-shown {
+  opacity: 1;
+}
+.duet-live-cursor svg {
+  display: block;
+  fill: var(--color-claude);
+  stroke: white;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3));
+}
+.duet-live-tag {
+  position: absolute;
+  top: 18px;
+  left: 14px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-claude);
+  color: white;
+  font: 600 11px/1.5 var(--font-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+}
+.duet-live-click {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--color-claude);
+  animation: duet-live-click 500ms ease-out forwards;
+}
+@keyframes duet-live-click {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+.duet-live-glow,
+.duet-live-flash {
+  position: fixed;
+  z-index: 2147483500;
+  pointer-events: none;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+.duet-live-glow {
+  border: 2px solid var(--color-claude);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-claude) 22%, transparent),
+    0 0 24px color-mix(in srgb, var(--color-claude) 45%, transparent);
+  animation: duet-live-glow 1.2s ease-in-out infinite alternate;
+}
+@keyframes duet-live-glow {
+  from {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--color-claude) 18%, transparent),
+      0 0 14px color-mix(in srgb, var(--color-claude) 30%, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--color-claude) 26%, transparent),
+      0 0 30px color-mix(in srgb, var(--color-claude) 55%, transparent);
+  }
+}
+.duet-live-flash {
+  border: 2px solid var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  animation: duet-live-flash 1.4s ease-out forwards;
+}
+@keyframes duet-live-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.duet-live-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  z-index: 2147483600;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(640px, 92vw);
+  padding: 8px 8px 8px 14px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.22),
+    0 0 0 1px color-mix(in srgb, var(--color-claude) 40%, transparent);
+  font-size: 13px;
+  animation: duet-live-in 240ms ease-out;
+}
+@keyframes duet-live-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+.duet-live-mark {
+  flex-shrink: 0;
+  color: var(--color-claude);
+  font-size: 16px;
+  animation: duet-live-spin 2.4s linear infinite;
+}
+.duet-live-pill.is-done .duet-live-mark {
+  animation: none;
+}
+.duet-live-caption {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duet-live-pill small {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-claude) 16%, transparent);
+  color: var(--color-claude);
+  font-weight: 600;
+  text-align: center;
+}
+.duet-live-pill button {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-live-pill button:hover {
+  border-color: var(--color-claude);
+}
+.duet-live-pill button.is-stop {
+  border-color: transparent;
+  background: var(--color-canvas);
+}
+@media (prefers-reduced-motion: reduce) {
+  .duet-live-cursor {
+    transition: opacity 200ms ease;
+  }
+  .duet-live-glow,
+  .duet-live-mark {
+    animation: none;
+  }
+}
+@keyframes duet-live-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The shortcuts: a button at the top right (App), and their list (ShortcutsModal). */
+.duet-corner-buttons {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 2147483000;
+  display: flex;
+  gap: 6px;
+}
+.duet-shortcuts-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  color: var(--color-steel);
+  font-size: 18px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.duet-shortcuts-button:hover,
+.duet-shortcuts-button:focus-visible {
+  color: var(--color-ink);
+  border-color: var(--color-accent);
+}
+.duet-shortcuts {
+  width: min(760px, 94vw);
+  max-height: 86vh;
+}
+.duet-shortcuts:focus {
+  outline: none;
+}
+.duet-shortcuts-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px 28px;
+  padding: 16px 20px 22px;
+  overflow-y: auto;
+}
+.duet-shortcuts-body h3 {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-steel);
+}
+.duet-shortcuts-body dl {
+  margin: 0;
+}
+.duet-shortcuts-body dl > div {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-hairline) 60%, transparent);
+}
+.duet-shortcuts-body dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.duet-shortcuts-body dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+.duet-shortcuts-body kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--color-hairline);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--color-canvas);
+  font: 600 11.5px/1.5 inherit;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+/* Packages (PackagesModal): what the project uses, and the official ones to add. */
+.duet-pkg {
+  width: min(760px, 94vw);
+  max-height: 86vh;
+}
+.duet-pkg:focus {
+  outline: none;
+}
+.duet-pkg-tabs {
+  display: flex;
+  gap: 2px;
+  margin-left: 16px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--color-canvas);
+}
+.duet-pkg-tabs button {
+  position: relative;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-steel);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.duet-pkg-tabs button[aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
+}
+.duet-pkg-dot {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.duet-pkg-problem {
+  margin: 0;
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-ink);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+.duet-pkg-body {
+  overflow-y: auto;
+  padding: 8px 20px 20px;
+}
+.duet-pkg-empty {
+  margin: 24px 0;
+  color: var(--color-steel);
+  font-size: 13px;
+  text-align: center;
+}
+.duet-pkg-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.duet-pkg-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.duet-pkg-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-hairline) 60%, transparent);
+}
+.duet-pkg-icon {
+  margin-top: 2px;
+  font-size: 22px;
+  color: var(--color-accent);
+}
+.duet-pkg-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.duet-pkg-text strong {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-ink);
+}
+.duet-pkg-text strong small {
+  font-weight: 500;
+  font-size: 11.5px;
+  color: var(--color-steel);
+}
+.duet-pkg-text span {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-steel);
+}
+.duet-pkg-text code {
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--color-steel);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duet-pkg-text em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--color-danger);
+}
+.duet-pkg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+}
+.duet-pkg-actions button,
+.duet-pkg-add button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.duet-pkg-actions button:hover:not(:disabled),
+.duet-pkg-add button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+.duet-pkg-actions button.is-primary,
+.duet-pkg-add button.is-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.duet-pkg-actions button.is-danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: white;
+}
+.duet-pkg-actions button:disabled,
+.duet-pkg-add button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.duet-pkg-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-steel);
+  white-space: nowrap;
+}
+.duet-pkg-state.is-done {
+  color: var(--color-accent);
+}
+.duet-pkg-add {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+}
+.duet-pkg-add label {
+  font-size: 12px;
+  color: var(--color-steel);
+}
+.duet-pkg-add div {
+  display: flex;
+  gap: 8px;
+}
+.duet-pkg-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.duet-pkg-add input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.duet-pkg-text .duet-pkg-hooks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.duet-pkg-hooks code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+/* Claude thinking (nothing to show yet): a light running around the pill, and a soft pulse. */
+@property --duet-think-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.duet-live-pill.is-thinking {
+  animation:
+    duet-live-in 240ms ease-out,
+    duet-think-pulse 1.8s ease-in-out infinite;
+}
+.duet-live-pill.is-thinking::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--duet-think-angle),
+    transparent 0deg,
+    var(--color-claude) 70deg,
+    color-mix(in srgb, var(--color-claude) 40%, white) 110deg,
+    transparent 180deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation: duet-think-spin 1.6s linear infinite;
+  pointer-events: none;
+}
+@keyframes duet-think-spin {
+  to {
+    --duet-think-angle: 360deg;
+  }
+}
+@keyframes duet-think-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 30px rgb(0 0 0 / 0.22),
+      0 0 0 1px color-mix(in srgb, var(--color-claude) 40%, transparent),
+      0 0 10px 0 color-mix(in srgb, var(--color-claude) 25%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 10px 30px rgb(0 0 0 / 0.22),
+      0 0 0 1px color-mix(in srgb, var(--color-claude) 60%, transparent),
+      0 0 26px 4px color-mix(in srgb, var(--color-claude) 45%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duet-live-pill.is-thinking,
+  .duet-live-pill.is-thinking::before {
+    animation: none;
+  }
+}
+
+/* Devices beside the code panel: a phone or tablet moves left, out from under it. */
+.duet-devices-stage.is-beside-code {
+  padding-right: calc(28px + var(--duet-code-width, 0px));
+  transition: padding-right 200ms ease;
+}
+.duet-pkg-settings {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background: var(--color-canvas);
+}
+.duet-pkg-settings p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-steel);
+}
+.duet-pkg-settings label {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--color-ink);
+}
+.duet-pkg-settings b {
+  color: var(--color-danger);
+}
+.duet-pkg-settings input {
+  padding: 7px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.duet-pkg-settings input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.duet-pkg-settings small {
+  color: var(--color-steel);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.duet-pkg-settings > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.duet-pkg-settings button {
+  padding: 6px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.duet-pkg-settings button.is-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* Deploy: the deploy kit, a panel docked at the right like the code's. */
+.duet-deploy {
+  width: min(620px, 94vw);
+}
+.duet-deploy-panel {
+  width: min(460px, 100vw);
+  z-index: 4;
+  max-height: none;
+  outline: none;
+}
+.duet-deploy-panel .duet-pages-head {
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-canvas-deep);
+}
+.duet-deploy-panel .duet-deploy-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px 20px;
+  max-height: none;
+  align-content: start;
+}
+.duet-deploy-body {
+  display: grid;
+  gap: 16px;
+  padding-top: 14px;
+}
+.duet-deploy-intro {
+  margin: 0;
+  color: var(--color-steel);
+  font-size: 13px;
+}
+.duet-deploy code {
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+}
+.duet-deploy-step {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 12px;
+}
+.duet-deploy-step > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.duet-deploy-step strong {
+  font-size: 13.5px;
+  color: var(--color-ink);
+}
+.duet-deploy-step p {
+  margin: 0;
+  color: var(--color-steel);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.duet-deploy-step a {
+  color: var(--color-accent);
+}
+.duet-deploy-number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.duet-deploy-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.duet-deploy-row label,
+.duet-deploy-keys label {
+  display: grid;
+  gap: 4px;
+  color: var(--color-ink);
+  font-size: 12px;
+}
+.duet-deploy-keys {
+  display: grid;
+  gap: 10px;
+}
+.duet-deploy-keys small {
+  color: var(--color-steel);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.duet-deploy input {
+  padding: 7px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 12px ui-monospace, monospace;
+}
+.duet-deploy input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.duet-deploy input:disabled {
+  opacity: 0.5;
+}
+.duet-deploy-step button,
+.duet-deploy-job button.duet-deploy-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.duet-deploy-step button.is-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.duet-deploy-step button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.duet-deploy-set {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.duet-deploy-warn {
+  color: var(--color-ink) !important;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--color-warning, #e8a33c) 16%, transparent);
+}
+.duet-deploy-ready {
+  color: var(--color-accent) !important;
+  font-weight: 600;
+}
+.duet-deploy-number.is-done {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 15px;
+}
+.duet-deploy-row a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-accent);
+  font-size: 12.5px;
+}
+.duet-deploy-job {
+  display: grid;
+  gap: 8px;
+}
+.duet-deploy-job p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-steel);
+}
+.duet-deploy-job a {
+  color: var(--color-accent);
+}
+.duet-deploy-saved {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: 12.5px;
+}
+
+/* A dialog that broke and closed (DialogBoundary). */
+.duet-dialog-broke {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  z-index: 2147483600;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, 92vw);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
+  font-size: 12.5px;
+}
+.duet-dialog-broke button {
+  padding: 5px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Deploy's Changes (source control) and History, and Secrets (.env). */
+.duet-deploy-changes {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background: var(--color-canvas);
+}
+.duet-deploy-changes p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-steel);
+}
+.duet-deploy-changes-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.duet-deploy-changes-head span {
+  color: var(--color-steel);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duet-deploy-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 140px;
+  overflow: auto;
+  font: 12px/1.6 var(--font-mono, ui-monospace, monospace);
+}
+.duet-deploy-files span {
+  display: inline-block;
+  width: 14px;
+  font-weight: 700;
+}
+.duet-deploy-files .is-added span {
+  color: var(--color-accent);
+}
+.duet-deploy-files .is-removed span {
+  color: #e5484d;
+}
+.duet-deploy-message {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.duet-deploy-message textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.duet-deploy-message button,
+.duet-deploy-changes .duet-deploy-row button,
+.duet-deploy-envlink,
+.duet-env-list button,
+.duet-env-add button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.duet-deploy-changes .duet-deploy-row button.is-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.duet-deploy-message button:disabled,
+.duet-deploy-changes button:disabled,
+.duet-env-list button:disabled,
+.duet-env-add button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.duet-deploy-envlink {
+  margin-right: 6px;
+}
+.duet-deploy-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.duet-deploy-note {
+  font-size: 12px;
+  color: var(--color-steel);
+}
+.duet-deploy-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.duet-deploy-history li {
+  display: flex;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.duet-deploy-history li > svg {
+  flex: none;
+  font-size: 18px;
+  color: var(--color-accent);
+}
+.duet-deploy-history li.is-failed > svg {
+  color: #e5484d;
+}
+.duet-deploy-history p {
+  margin: 2px 0;
+  color: var(--color-steel);
+}
+.duet-deploy-history a {
+  color: var(--color-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.duet-deploy-history-head {
+  display: flex;
+  gap: 10px;
+}
+.duet-deploy-history-head span {
+  color: var(--color-steel);
+}
+.duet-env-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.duet-env-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duet-env-name {
+  display: grid;
+  width: 230px;
+  flex: none;
+  font-size: 12px;
+}
+.duet-env-name span {
+  color: var(--color-steel);
+  font-size: 11.5px;
+}
+.duet-env-list input,
+.duet-env-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 12.5px var(--font-mono, ui-monospace, monospace);
+}
+.duet-env-add {
+  display: flex;
+  gap: 8px;
+}
+.duet-env-add input:first-child {
+  flex: none;
+  width: 230px;
+}
+
+/* Deploy (DeployTerminal.tsx): a console docked at the right like the code
+   panel, in the editor's theme: what Deploy does prints as it happens, and
+   everything is a button. */
+.duet-term {
+  width: min(560px, 100vw);
+  z-index: 4;
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 13px;
+  color: var(--color-ink);
+}
+.duet-term.is-reviewing {
+  width: min(1180px, 94vw);
+}
+.duet-term-head,
+.duet-term-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.duet-term-tools {
+  border-top: 1px solid var(--color-hairline);
+  border-bottom: 0;
+  background: var(--color-canvas);
+}
+.duet-term-head strong {
+  font-weight: 600;
+  margin-right: 4px;
+}
+.duet-term button:where(:not(.duet-term-file, .duet-review-files button)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.duet-term button:not(:disabled):hover {
+  border-color: var(--color-accent);
+}
+.duet-term button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.duet-term button.is-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.duet-term button.is-stop {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: #fff;
+}
+.duet-term button.duet-term-waiting {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.duet-term button.duet-term-close {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  font-size: 16px;
+}
+.duet-term-tools .duet-term-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.duet-term-menu {
+  position: relative;
+}
+.duet-term-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 260px;
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 9px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.duet-term .duet-term-list button {
+  justify-content: space-between;
+  gap: 16px;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+}
+.duet-term .duet-term-list button:hover:not(:disabled) {
+  background: var(--color-canvas);
+}
+.duet-term-list small {
+  color: var(--color-steel);
+}
+.duet-term-list hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--color-hairline);
+}
+.duet-term-screen {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.duet-term-line {
+  min-height: 1.55em;
+}
+.duet-term-line a {
+  color: var(--color-accent);
+}
+.duet-term-line.is-cmd {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.duet-term-line.is-cmd::before {
+  content: "› ";
+  color: var(--color-accent);
+}
+.duet-term-line.is-out {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-ink) 80%, transparent);
+}
+.duet-term-line.is-ok {
+  color: var(--color-accent);
+}
+.duet-term-line.is-err {
+  color: var(--color-danger);
+}
+.duet-term-line.is-warn {
+  color: var(--color-warning, #b7791f);
+}
+.duet-term-line.is-info {
+  color: var(--color-ink);
+}
+.duet-term-line.is-dim {
+  color: var(--color-steel);
+}
+.duet-term-file {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  white-space: pre;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.duet-term-file:hover {
+  color: var(--color-accent);
+}
+.duet-term-actionsrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.duet-term-message {
+  margin: 4px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--color-accent);
+  border-radius: 4px;
+  background: var(--color-canvas);
+}
+@keyframes duet-term-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+.duet-term-busy {
+  animation: duet-term-blink 1.2s ease-in-out infinite;
+}
+
+/* Review: what changed since the last deploy, before and after. */
+.duet-review {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.duet-review-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.duet-review-since {
+  color: var(--color-steel);
+}
+.duet-review-layout {
+  display: flex;
+}
+.duet-term .duet-review-layout button {
+  border-radius: 0;
+}
+.duet-term .duet-review-layout button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.duet-term .duet-review-layout button:last-child {
+  border-radius: 0 7px 7px 0;
+  border-left: 0;
+}
+.duet-term .duet-review-layout button[aria-checked="true"] {
+  background: var(--color-canvas-deep);
+}
+.duet-review-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.duet-review-files {
+  flex: 0 0 230px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  overflow: auto;
+  border-right: 1px solid var(--color-hairline);
+}
+.duet-review-files button {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  column-gap: 6px;
+  width: 100%;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.duet-review-files button:hover {
+  background: var(--color-canvas);
+}
+.duet-review-files button.is-picked {
+  background: var(--color-canvas-deep);
+}
+.duet-review-files b {
+  grid-row: span 2;
+}
+.duet-review-files .is-added b {
+  color: var(--color-accent);
+}
+.duet-review-files .is-changed b {
+  color: var(--color-warning, #b7791f);
+}
+.duet-review-files .is-removed b {
+  color: var(--color-danger);
+}
+.duet-review-files span,
+.duet-review-files small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duet-review-files small {
+  color: var(--color-steel);
+}
+.duet-review-none {
+  padding: 8px 12px;
+  color: var(--color-steel);
+}
+.duet-review-diff {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.duet-review-filehead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-hairline);
+  background: var(--color-canvas);
+}
+.duet-term .duet-review-filehead button {
+  width: 26px;
+  min-height: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.duet-review-filehead code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.duet-review-tally i {
+  font-style: normal;
+}
+.duet-review-tally .is-added {
+  color: var(--color-accent);
+}
+.duet-review-tally .is-removed {
+  color: var(--color-danger);
+}
+.duet-review-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--color-hairline);
+  color: var(--color-steel);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.duet-review-cols span {
+  padding-left: 52px;
+}
+.duet-review-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.duet-review-note {
+  margin: 16px;
+  color: var(--color-steel);
+}
+.duet-diff {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.duet-diff td {
+  vertical-align: top;
+}
+.duet-diff-no {
+  width: 44px;
+  padding: 0 8px 0 0;
+  color: var(--color-steel);
+  text-align: right;
+  user-select: none;
+}
+.duet-diff-text {
+  padding: 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.duet-diff.is-split .duet-diff-text:nth-child(2) {
+  border-right: 1px solid var(--color-hairline);
+}
+.duet-diff-text.is-old {
+  background: color-mix(in srgb, var(--color-danger) 16%, transparent);
+}
+.duet-diff-text.is-new {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+.duet-diff-text.is-empty {
+  background: repeating-linear-gradient(135deg, var(--color-canvas) 0 6px, transparent 6px 12px);
+}
+.duet-diff-sign {
+  display: inline-block;
+  width: 14px;
+  color: var(--color-steel);
+  user-select: none;
+}
+.duet-diff tr.is-fold td {
+  padding: 2px 0;
+  background: var(--color-canvas);
+  text-align: center;
+}
+.duet-term .duet-diff tr.is-fold button {
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+}
+
+/* The bar's Deploy, shown while something waits to deploy, with how many files. */
+.duet-bar-deploy {
+  position: relative;
+}
+.duet-bar-badge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fff);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* Assets (AssetsModal.tsx): the website's files, and the project's icon. */
+.duet-assets {
+  width: min(1040px, 96vw);
+  height: min(760px, 90vh);
+  display: flex;
+  flex-direction: column;
+}
+.duet-assets-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.duet-assets-tools,
+.duet-assets-kinds {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px 0;
+}
+.duet-assets-kinds {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.duet-assets-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-steel);
+}
+.duet-assets-crumbs span {
+  display: inline-flex;
+  align-items: center;
+}
+.duet-assets-crumbs button {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.duet-assets-crumbs button[aria-current="true"] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.duet-assets-crumbs button:hover {
+  background: var(--color-canvas);
+}
+.duet-assets-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 32px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  color: var(--color-steel);
+}
+.duet-assets-search input {
+  width: 170px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+}
+.duet-assets-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.duet-assets-button:hover {
+  border-color: var(--color-accent);
+}
+.duet-assets-button.is-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.duet-assets-button.is-danger {
+  color: var(--color-danger);
+}
+.duet-assets-button.is-danger:hover {
+  border-color: var(--color-danger);
+}
+.duet-assets-kinds button {
+  padding: 4px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-steel);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-assets-kinds button[aria-checked="true"] {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+.duet-assets-note {
+  margin: 0;
+  color: var(--color-steel);
+  font-size: 12px;
+}
+.duet-assets-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.duet-assets-grid {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.duet-assets-empty {
+  grid-column: 1 / -1;
+  margin: 40px auto;
+  max-width: 340px;
+  text-align: center;
+  color: var(--color-steel);
+}
+.duet-asset-tile {
+  display: grid;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.duet-asset-tile:hover {
+  background: var(--color-canvas);
+}
+.duet-asset-tile.is-picked {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+.duet-asset-thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: repeating-conic-gradient(var(--color-canvas) 0 25%, var(--color-surface) 0 50%) 0 0 / 16px 16px;
+  border: 1px solid var(--color-hairline);
+  color: var(--color-steel);
+  font-size: 34px;
+}
+.duet-asset-tile.is-folder .duet-asset-thumb {
+  background: var(--color-canvas);
+  color: var(--color-accent);
+  font-size: 44px;
+}
+.duet-asset-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.duet-asset-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.duet-asset-tile small {
+  color: var(--color-steel);
+  font-size: 11px;
+}
+.duet-assets-detail {
+  flex: 0 0 300px;
+  overflow: auto;
+  padding: 14px 16px;
+  border-left: 1px solid var(--color-hairline);
+}
+.duet-asset-detail {
+  display: grid;
+  gap: 12px;
+}
+.duet-asset-preview {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  max-height: 240px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--color-hairline);
+  background: repeating-conic-gradient(var(--color-canvas) 0 25%, var(--color-surface) 0 50%) 0 0 / 16px 16px;
+  color: var(--color-steel);
+  font-size: 56px;
+}
+.duet-asset-preview img,
+.duet-asset-preview video {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+.duet-asset-preview audio {
+  width: 90%;
+}
+.duet-asset-title {
+  overflow-wrap: anywhere;
+}
+.duet-asset-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.duet-asset-facts dt {
+  color: var(--color-steel);
+}
+.duet-asset-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  min-width: 0;
+}
+.duet-asset-facts code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+.duet-asset-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 6px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.duet-asset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.duet-asset-rename {
+  display: grid;
+  gap: 8px;
+}
+.duet-asset-rename label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-steel);
+}
+.duet-asset-rename input {
+  padding: 7px 9px;
+  border: 1px solid var(--color-accent);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.duet-asset-rename > div {
+  display: flex;
+  gap: 8px;
+}
+.duet-asset-rename small {
+  color: var(--color-steel);
+}
+.duet-assets-drop {
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--color-accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+  color: var(--color-ink);
+  font-weight: 600;
+  pointer-events: none;
+}
+.duet-icon-tab {
+  overflow: auto;
+  padding: 18px 20px;
+  gap: 18px;
+}
+.duet-icon-source {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+.duet-icon-big {
+  flex: 0 0 160px;
+  height: 160px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 22%;
+  border: 1px solid var(--color-hairline);
+  color: var(--color-steel);
+  font-size: 48px;
+}
+.duet-icon-big img {
+  width: 100%;
+  height: 100%;
+}
+.duet-icon-about {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.duet-icon-about strong {
+  overflow-wrap: anywhere;
+}
+.duet-icon-advice {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-warning, #b7791f) 14%, transparent);
+  font-size: 12px;
+}
+.duet-icon-choose {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+}
+.duet-icon-made {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+}
+.duet-icon-made figure {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background: var(--color-canvas);
+}
+.duet-icon-made figcaption {
+  display: grid;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.duet-icon-made small {
+  color: var(--color-steel);
+  font-weight: 400;
+}
+.duet-icon-shape {
+  width: 72px;
+  height: 72px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+.duet-icon-shape.is-plain {
+  box-shadow: none;
+}
+.duet-icon-shape.is-circle {
+  border-radius: 50%;
+}
+.duet-icon-shape.is-android {
+  box-shadow: none;
+}
+.duet-icon-shape.is-ios {
+  border-radius: 22%;
+}
+.duet-icon-tabmock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 140px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px 8px 0 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-bottom: 0;
+  margin-top: 20px;
+  font-size: 11px;
+}
+.duet-icon-tabmock span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Assets: Claude, for making and using pictures. */
+.duet-assets-helper {
+  display: grid;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--color-hairline);
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
+}
+.duet-assets-helper form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duet-assets-helper-mark {
+  flex: none;
+  color: var(--color-claude);
+  font-size: 18px;
+}
+.duet-assets-helper input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.duet-assets-helper input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.duet-assets-helper-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 26px;
+}
+.duet-assets-helper-chips button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-steel);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.duet-assets-helper-chips button:hover {
+  border-color: var(--color-accent);
+  color: var(--color-ink);
+}
+.duet-assets-helper-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-left: 26px;
+  color: var(--color-steel);
+  font-size: 12px;
+}
+.duet-assets-helper-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: duet-assets-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes duet-assets-pulse {
+  from { opacity: 0.3; }
+  to { opacity: 1; }
+}
+.duet-assets-helper-link {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }

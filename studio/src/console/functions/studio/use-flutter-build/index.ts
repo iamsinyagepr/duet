@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../../../../api/client";
 import type { StudioCompileRequest, StudioCompileResult } from "../../../../api/types";
+import { builtProject } from "../../../../lib/studio/packages";
 import { compileDartProject } from "../../../../lib/studio/dartCompiler";
 import { flutterProjectFiles, packageName } from "../../../../lib/studio/flutterProject";
 import { zipArchive } from "../../../../lib/studio/dartArchive";
@@ -9,7 +10,9 @@ import type { StudioProject } from "../../../../lib/studio/types";
 import type { FlutterBuild } from "../../../../components/studio/useFlutterBuild";
 import { serverCompileEnabled } from "../../../constants/studio/use-flutter-build/index";
 
-export function compileRequest(project: StudioProject): StudioCompileRequest["project"] {
+export function compileRequest(given: StudioProject): StudioCompileRequest["project"] {
+  // With its Duet packages' components beside its own (packages.ts).
+  const project = builtProject(given).project;
   return {
     name: project.name,
     description: project.description,
@@ -18,6 +21,7 @@ export function compileRequest(project: StudioProject): StudioCompileRequest["pr
     shellSource: project.shellSource,
     entryPageId: project.entryPageId,
     componentSources: project.componentSources,
+    libSource: project.libSource,
     language: project.language,
     dartProject: project.dartProject,
     config: project.config,
@@ -35,7 +39,8 @@ export function fromServer(result: StudioCompileResult): FlutterBuild {
 }
 
 /** The in-browser compiler, as before the server one. */
-export function browserBuild(project: StudioProject, apiUrl?: string): FlutterBuild {
+export function browserBuild(given: StudioProject, apiUrl?: string): FlutterBuild {
+  const project = builtProject(given).project;
   const result = compileDartProject(project);
   return {
     success: result.success,
@@ -65,7 +70,7 @@ export function useFlutterBuild(project: StudioProject) {
   const request = useMemo(
     () => JSON.stringify(compileRequest(project)),
     [project.name, project.description, project.source, project.pages,
-      project.shellSource, project.entryPageId, project.componentSources, project.config],
+      project.shellSource, project.entryPageId, project.componentSources, project.packages, project.libSource, project.config],
   );
   const settled = useSettled(request, 400);
   const query = useQuery({

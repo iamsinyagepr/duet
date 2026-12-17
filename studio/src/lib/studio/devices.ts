@@ -11,6 +11,11 @@ export function deviceForWidth(
       ? "tablet"
       : "mobile";
 }
+/**
+ * Each kind's frame, drawn as duet dev's Devices draws it: a phone's thin
+ * black bezel and its status bar (the island in it), a tablet's wider bezel,
+ * a desktop as a browser window (its bar the status, a hairline around).
+ */
 export const previewDevices: Record<
   PreviewDevice,
   {
@@ -25,24 +30,24 @@ export const previewDevices: Record<
   mobile: {
     width: 375,
     height: 812,
-    bezel: 10,
-    status: 40,
-    home: 24,
+    bezel: 12,
+    status: 47,
+    home: 0,
     label: "Phone - 19.5:9",
   },
   tablet: {
     width: 768,
     height: 1024,
     bezel: 18,
-    status: 28,
-    home: 16,
+    status: 24,
+    home: 0,
     label: "Tablet - 4:3",
   },
   desktop: {
     width: 1200,
     height: 750,
-    bezel: 14,
-    status: 34,
+    bezel: 1,
+    status: 38,
     home: 0,
     label: "Desktop - 16:10",
   },

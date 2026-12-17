@@ -26,7 +26,9 @@ execFileSync(process.execPath, [join(here, "node_modules/@tailwindcss/cli/dist/i
   cwd: here,
   stdio: ["ignore", "ignore", "inherit"],
 });
-const hostRoot = (css) => css.replace(/:root(?=\s*[{,])/g, ":host");
+// :root is the shadow host here; :root[data-theme='dark'] (the editor's dark
+// theme, theme.ts) is :host([data-theme='dark']).
+const hostRoot = (css) => css.replace(/:root(\[[^\]]*\])/g, ":host($1)").replace(/:root(?=\s*[{,])/g, ":host");
 
 const styles = [
   hostRoot(readFileSync(tailwind, "utf8")),
@@ -42,7 +44,8 @@ await build({
   format: "esm",
   target: "es2022",
   jsx: "automatic",
-  minify: true,
+  // DUET_OVERLAY_READABLE=1: unminified, to profile it (function names, lines).
+  minify: !process.env.DUET_OVERLAY_READABLE,
   legalComments: "none",
   define: { "process.env.NODE_ENV": '"production"' },
   loader: { ".css": "empty", ".svg": "dataurl", ".png": "dataurl" },

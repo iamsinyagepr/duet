@@ -84,17 +84,64 @@ pub fn is_project_file(path: &str) -> bool {
         [name] => {
             *name == "duet.json"
                 || *name == "flux.json"
-                || ["main", "shell", "lib"].iter().any(|base| *name == format!("{base}.duet") || *name == format!("{base}.flx"))
+                || ["main", "shell", "lib", "types"].iter().any(|base| *name == format!("{base}.duet") || *name == format!("{base}.flx"))
         }
         [dir, name] if *dir == "pages" || *dir == "components" => source(name) && plain(name.rsplit_once('.').map_or("", |(stem, _)| stem)),
         [dir, name] if *dir == "messages" => name.ends_with(".json") && plain(name.trim_end_matches(".json")),
+        // data/*.json, in folders too (pageData.ts's DATA_FILE_PATH).
+        ["data", rest @ ..] if !rest.is_empty() && rest.len() <= 4 => {
+            let (last, dirs) = rest.split_last().unwrap();
+            dirs.iter().all(|dir| plain(dir)) && last.ends_with(".json") && plain(last.trim_end_matches(".json"))
+        }
+        _ => is_package_file(path),
+    }
+}
+
+/// Whether a file is one of a Duet package's that Studio reads (packages.ts's isPackageFile).
+pub fn is_package_file(path: &str) -> bool {
+    let name_ok = |name: &str| {
+        name.len() <= 60
+            && name.bytes().next().is_some_and(|b| b.is_ascii_lowercase())
+            && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    };
+    match path.split('/').collect::<Vec<_>>().as_slice() {
+        ["packages", pkg, file] => name_ok(pkg) && ["duet.json", "lib.duet", "types.duet"].contains(file),
+        ["packages", pkg, "components", file] => {
+            let stem = file.trim_end_matches(".duet");
+            name_ok(pkg) && file.ends_with(".duet") && !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        }
         _ => false,
     }
 }
 
-/// Only Studio's own sources may be removed: never settings, never anything else.
+/// Only Studio's own sources may be removed: never settings, never a package's, never anything else.
 fn removable(path: &str) -> bool {
-    is_project_file(path) && path != "duet.json" && path != "flux.json" && !path.ends_with(".flx")
+    is_project_file(path) && !is_package_file(path) && path != "duet.json" && path != "flux.json" && !path.ends_with(".flx")
+}
+
+/// The files in a folder of the project's (relative: "data/menus"), and in
+/// the folders below it that hold a project's files: data/'s, up to four
+/// deep, and each package's, with its components/.
+fn read_inside(dir: &Path, relative: &str, take: &mut impl FnMut(String, &Path) -> Result<(), String>) -> Result<(), String> {
+    for inner in std::fs::read_dir(dir).map_err(|error| error.to_string())?.flatten() {
+        let inner_name = inner.file_name().to_string_lossy().to_string();
+        let inner_relative = format!("{relative}/{inner_name}");
+        let inner_path = inner.path();
+        if inner_path.is_dir() {
+            let parts: Vec<&str> = inner_relative.split('/').collect();
+            let deeper = match parts.as_slice() {
+                ["data", ..] => parts.len() <= 4,
+                ["packages", _] | ["packages", _, "components"] => true,
+                _ => false,
+            };
+            if deeper {
+                read_inside(&inner_path, &inner_relative, take)?;
+            }
+        } else {
+            take(inner_relative, &inner_path)?;
+        }
+    }
+    Ok(())
 }
 
 /// A project folder's files: the ones Studio reads, nothing else.
@@ -117,11 +164,9 @@ pub fn read_project(root: &Path) -> Result<Vec<FolderFile>, String> {
         let name = entry.file_name().to_string_lossy().to_string();
         let path = entry.path();
         if path.is_dir() {
-            if ["pages", "components", "messages"].contains(&name.as_str()) {
-                for inner in std::fs::read_dir(&path).map_err(|error| error.to_string())?.flatten() {
-                    let inner_name = inner.file_name().to_string_lossy().to_string();
-                    take(format!("{name}/{inner_name}"), &inner.path())?;
-                }
+            // data/ and packages/ go deeper (data/menus/…, packages/<name>/components/).
+            if ["pages", "components", "messages", "data", "packages"].contains(&name.as_str()) {
+                read_inside(&path, &name, &mut take)?;
             }
         } else {
             take(name, &path)?;
@@ -134,7 +179,7 @@ pub fn read_project(root: &Path) -> Result<Vec<FolderFile>, String> {
 /// Writes and removes a project's own files in its folder.
 pub fn write_project(root: &Path, files: &[FolderFile], remove: &[String]) -> Result<(), String> {
     for file in files {
-        if !is_project_file(&file.path) {
+        if !is_project_file(&file.path) || is_package_file(&file.path) {
             return Err(format!("Refusing to write {:?}: not one of a project's files.", file.path));
         }
         if file.content.len() as u64 > MAX_FILE {

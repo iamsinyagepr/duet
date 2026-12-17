@@ -31,6 +31,13 @@ func StudioImport(item pagedata.Import) string {
 		if len(query) > 0 {
 			fields = append(fields, "query: ["+strings.Join(query, ", ")+"]")
 		}
+	case item.Source == "file":
+		// A data file's JSON, built into the app.
+		value := string(item.Value)
+		if value == "" {
+			value = "null"
+		}
+		fields = append(fields, "value: "+dartString(value))
 	case item.Secret != "":
 		fields = append(fields, "viaSite: true")
 	default:
@@ -45,6 +52,9 @@ func StudioImport(item pagedata.Import) string {
 	}
 	if item.Poll > 0 {
 		fields = append(fields, "poll: "+strconv.Itoa(item.Poll))
+	}
+	if item.Live && item.Source == "tenant" {
+		fields = append(fields, "live: "+dartString(pagedata.LiveStreams[item.Resource]))
 	}
 	if p := item.Pages; p != nil {
 		pages := []string{dartString(p.Param)}

@@ -288,6 +288,10 @@ p {
   padding: 0;
   margin: 0;
   width: 100%;
+  /* Fills what its margin leaves (100% would add the margin on and run past the edge). */
+  width: -moz-available;
+  width: -webkit-fill-available;
+  width: stretch;
 }
 
 /* Across a column it fills, as the app's StudioTap does; in a row, a wrap
@@ -419,7 +423,8 @@ h6.studio-text {
   color: var(--studio-textMuted);
   opacity: 0.55;
 }
-.studio-image-frame:not(.is-loaded)::after {
+/* Only one on screen (is-shown) shimmers: a lazy one further down isn't loading yet. */
+.studio-image-frame.is-shown:not(.is-loaded)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -433,7 +438,7 @@ h6.studio-text {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .studio-image-frame:not(.is-loaded)::after {
+  .studio-image-frame.is-shown:not(.is-loaded)::after {
     animation: none;
   }
 }

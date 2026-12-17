@@ -1,4 +1,4 @@
-import { CLIENT_RESOURCES, type ClientResource,
+import { CLIENT_RESOURCES, DATA_FILE_PATH, LIVE_STREAMS, type ClientResource,
   MAX_IMPORTS,
   SCHEMA_TYPE,
   TENANT_RESOURCES,
@@ -156,7 +156,7 @@ function readData(
     const from = item.args.from;
     if (!name) problem(item, "Data needs a name: the name the page reads it by.");
     if (!from || from.type !== "call") {
-      problem(item.args.from ?? item, `Data "${name}" needs from: Tenant.… (the business's API), Client.… (the customer's own) or Http(...) (another API).`);
+      problem(item.args.from ?? item, `Data "${name}" needs from: Tenant.… (the business's API), Client.… (the customer's own), Http(...) (another API) or File(...) (a data file of the project's).`);
       continue;
     }
     const select = item.args.select === undefined ? undefined : String(literalValue(item.args.select) ?? "");
@@ -222,8 +222,19 @@ function readData(
         ...(auth === true && { auth: true }),
         ...(params.length && { params }),
       };
+    } else if (from.name === "File") {
+      const path = String(literalValue(from.args.path) ?? "");
+      if (!DATA_FILE_PATH.test(path)) {
+        problem(from.args.path ?? from, 'File(path: "data/menu.json"): a .json file in the project\'s data/ folder.');
+        continue;
+      }
+      if (component) {
+        problem(from, "A data file is a page's: import it in the page, and give it to the component as an option.");
+        continue;
+      }
+      entry = { name, source: "file", file: path };
     } else {
-      problem(from, `from is Tenant.… (the business's API), Client.… (the customer's own) or Http(...) (another API), not ${from.name}.`);
+      problem(from, `from is Tenant.… (the business's API), Client.… (the customer's own), Http(...) (another API) or File(...) (a data file of the project's), not ${from.name}.`);
       continue;
     }
     if (select) entry.select = select;
@@ -233,6 +244,17 @@ function readData(
       if (typeof poll !== "number" || !Number.isInteger(poll) || poll < 5 || poll > 86400) problem(item.args.poll, "poll is how often, in seconds, the browser asks for it again while the page is open: 5 to 86400.");
       else if (fetch !== "client" || entry.source === "client") problem(item.args.poll, "poll is for usingClient data from an API: the browser asks for it again while the page is open.");
       else entry.poll = poll;
+    }
+    if (item.args.live) {
+      const live = literalValue(item.args.live);
+      if (typeof live !== "boolean") problem(item.args.live, "live is true or false: whether it's asked for again each time it changes.");
+      else if (!live) {
+        // Not live: as without it.
+      } else if (entry.source !== "tenant" || !LIVE_STREAMS[entry.resource ?? ""])
+        problem(item.args.live, "live is for Tenant data the API streams: Tenant.order (its status and driver, for its customer) and Tenant.menu (as it's edited, for the store's staff). Other data can poll.");
+      else if (fetch !== "client") problem(item.args.live, "live is for usingClient data: the page follows it once it's showing.");
+      else if (entry.poll) problem(item.args.live, "live or poll, not both: live data is asked for again as it changes.");
+      else entry.live = true;
     }
     if (item.args.pages) {
       const pages = readPages(item.args.pages, problem);
@@ -414,12 +436,13 @@ function pathString(path: string): string {
 
 export function dataText(item: PageDataImport): string {
   const select =
-    (item.select ? `, select: ${cdslString(item.select)}` : "") + (item.fetch === "client" ? `, fetch: "client"` : "") + (item.poll ? `, poll: ${item.poll}` : "") + (item.pages ? `, pages: ${pagesText(item.pages)}` : "");
+    (item.select ? `, select: ${cdslString(item.select)}` : "") + (item.fetch === "client" ? `, fetch: "client"` : "") + (item.poll ? `, poll: ${item.poll}` : "") + (item.live ? ", live: true" : "") + (item.pages ? `, pages: ${pagesText(item.pages)}` : "");
   if (item.source === "client") return `Data(name: ${cdslString(item.name)}, from: ${CLIENT}${item.resource}()${select})`;
   if (item.source === "tenant") {
     const args = (item.params ?? []).map((param) => `${param.name}: ${paramText(param)}`).join(", ");
     return `Data(name: ${cdslString(item.name)}, from: ${TENANT}${item.resource}(${args})${select})`;
   }
+  if (item.source === "file") return `Data(name: ${cdslString(item.name)}, from: File(path: ${cdslString(item.file ?? "")})${select})`;
   const args = [
     `url: ${cdslString(item.url ?? "")}`,
     ...(item.secret ? [`secret: ${cdslString(item.secret)}`] : []),
@@ -634,4 +657,15 @@ export function withPageSettings<T extends Pick<StudioProject, "pages"> & { sour
 export function pageRouteParams(source: string): string[] {
   const path = readPageFields(source).path;
   return path ? routeParams(path) : [];
+}
+
+/**
+ * Whether a component's Fragment spreads into a parent's children list:
+ * every variant builds a Fragment, it has no state, and it fetches no data
+ * of its own (whose data is a widget around it). cdsl.FragmentBuild, the same.
+ */
+export function spreadsFragment(analysis: { variants: CallExpr[]; states: Map<string, unknown>; root?: CallExpr }): boolean {
+  if (!analysis.variants.length || analysis.states.size > 0) return false;
+  if (!analysis.variants.every((variant) => variant.args.build?.type === "call" && variant.args.build.name === "Fragment")) return false;
+  return !readComponentData(analysis.root).data.some((item) => item.source !== "client");
 }

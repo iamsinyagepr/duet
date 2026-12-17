@@ -14,6 +14,8 @@ import {
 } from "@codemirror/language";
 import { highlightCode, tags } from "@lezer/highlight";
 import { linter } from "@codemirror/lint";
+import { HINT_DOCS } from "./bestPractices";
+import { openDocs } from "./docsMarkdown";
 import {
   autocompletion,
   setSelectedCompletion,
@@ -27,6 +29,7 @@ import {
 } from "./registry";
 import { analyzeSource } from "./languageService";
 import { activeCustomTokens, tokenGroups } from "./projectConfig";
+import { analyzeTypes } from "./projectTypes";
 const language = StreamLanguage.define<{
   blockComment: boolean;
   string: boolean;
@@ -105,6 +108,8 @@ export const projectComponentRegistry = Facet.define<
 export const pageDataScope = Facet.define<Record<string, string>, Record<string, string>>({
   combine: (values) => values[0] ?? {},
 });
+/** The file being edited is types.duet: checked as the project's types, not as a component. */
+export const editingTypesFile = Facet.define<boolean, boolean>({ combine: (values) => values.some(Boolean) });
 export const editingComponentName = Facet.define<
   string | undefined,
   string | undefined
@@ -202,15 +207,20 @@ export const cdslExtensions = [
   ),
   linter(
     (view) =>
-      analyzeSource(
+      (view.state.facet(editingTypesFile)
+        ? analyzeTypes(view.state.doc.toString())
+        : analyzeSource(
         view.state.doc.toString(),
         view.state.facet(projectComponentRegistry),
         view.state.facet(editingComponentName),
         view.state.facet(pageDataScope),
+      )
       ).diagnostics.map((issue) => ({
         ...issue,
         from: Math.min(issue.from, view.state.doc.length),
         to: Math.min(Math.max(issue.from, issue.to), view.state.doc.length),
+        // A best-practice hint: the guide that explains it, a click away.
+        ...(HINT_DOCS[issue.code] ? { actions: [{ name: "Why?", apply: () => openDocs({ guide: HINT_DOCS[issue.code] }) }] } : {}),
       })),
     { delay: 350 },
   ),

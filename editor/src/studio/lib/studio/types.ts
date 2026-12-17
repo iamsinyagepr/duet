@@ -38,12 +38,6 @@ export interface PreviewSettings {
   landscape?: boolean;
   /** The screen picked for each kind of device (devices.ts's previewScreens); absent is its default. */
   screens?: Partial<Record<PreviewDevice, string>>;
-  /**
-   * The laptop's keyboard under the desktop screen: absent shows it while it
-   * costs the screen little room (clipped to its edge otherwise); false
-   * clips it always, so the screen is as big as it can be.
-   */
-  laptopKeyboard?: boolean;
 }
 export interface StudioPage {
   id: string;
@@ -59,12 +53,24 @@ export interface StudioPage {
   /** The search params its route declares (Route(search: Search(...))). */
   search?: PageSearchParam[];
 }
+/** A Duet package the project uses (packages.ts): read from packages/<name>/, never written. */
+export interface StudioPackage {
+  name: string;
+  version?: string;
+  componentSources: Record<string, string>;
+  libSource?: string;
+  typesSource?: string;
+}
 export interface StudioAppFiles {
   config?: StudioConfig;
   pages?: StudioPage[];
   shellSource?: string;
   /** lib.duet: a Let(...) block every page and component can read. */
   libSource?: string;
+  /** types.duet: the project's own types (projectTypes.ts), for its data files and other APIs. */
+  typesSource?: string;
+  /** data/*.json: the data files pages read (File(path: …)), by path. */
+  dataFiles?: Record<string, string>;
   /** messages/<language>.json: what t("key") says in each language. */
   messages?: DuetMessages;
   /** The language the project starts in when the visitor's has no messages ("en" without one). */
@@ -73,6 +79,8 @@ export interface StudioAppFiles {
   auth?: { signIn: string; signUp?: string; me: string; signOut?: string; token?: string; user?: string };
   entryPageId?: string;
   componentSources?: Record<string, string>;
+  /** The Duet packages it uses (duet.json's use), read-only: withPackages puts them beside its own. */
+  packages?: StudioPackage[];
   /**
    * "dart": converted, for good, to the Flutter project its Duet compiled
    * to; dartProject (path → file) is then its source, built as it is

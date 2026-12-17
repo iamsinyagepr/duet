@@ -1,4 +1,6 @@
 import { RENAMED, SUPERSEDED } from "./renames";
+import { errorEvent, eventScope, findAction, findTrigger, hookEntry, isModule, triggerName } from "./hooks";
+import { bestPracticeHints } from "./bestPractices";
 import { isIconName } from "./iconNames";
 import { FLUTTER_PLACEHOLDERS } from "./flutterSupport";
 import { validInputName } from "./formRuntime";
@@ -366,7 +368,9 @@ export function analyzeSource(
       return isAction(node.yes) && isAction(node.no);
     return (
       node.type === "call" &&
-      constructorRegistry.get(node.name)?.group === "Actions"
+      (constructorRegistry.get(node.name)?.group === "Actions" ||
+        // A package's (an unknown one of a package's says so itself).
+        (node.name.includes(".") && isModule(node.name.split(".")[0])))
     );
   }
   const baseScope: BindingScope = {
@@ -456,14 +460,20 @@ export function analyzeSource(
       node.positional.forEach((value) => visit(value, scope, node));
       return;
     }
+    // A package's action: Notifications.enable(…).
+    const packageAction = findAction(node.name);
     const definition =
       (node.name === currentComponent && constructorRegistry.has(node.name)
         ? constructorRegistry.get(node.name)
         : components.get(node.name)) ??
       constructorRegistry.get(node.name) ??
-      functionRegistry.get(node.name);
+      functionRegistry.get(node.name) ??
+      (packageAction ? hookEntry(node.name, packageAction, true) : undefined);
     if (!definition) {
-      issue(node, "Unsupported constructor or function: " + node.name);
+      const [module] = node.name.split(".");
+      if (node.name.includes(".") && isModule(module))
+        issue(node, module + " has no action " + node.name.slice(module.length + 1) + ": its package's duet.json lists what it has.");
+      else issue(node, "Unsupported constructor or function: " + node.name);
       childrenOf(node).forEach((child) => visit(child, scope, node));
       return;
     }
@@ -777,6 +787,21 @@ export function analyzeSource(
         continue;
       }
       if (node === root && (key === "route" || key === "data")) continue;
+      // On's trigger: a package's (Notifications.message), and what it's given.
+      if (node.name === "On" && key === "trigger") {
+        checkTrigger(value, scope);
+        continue;
+      }
+      // What a trigger's or an action's event holds, where it's given.
+      if (node.name === "On" && key === "do") {
+        const trigger = findTrigger(triggerName(node.args.trigger));
+        visit(value, trigger ? { ...scope, event: eventScope(trigger.event) } : scope, node, key);
+        continue;
+      }
+      if (packageAction && (key === "onDone" || key === "onError")) {
+        visit(value, { ...scope, event: key === "onDone" ? eventScope(packageAction.event) : errorEvent }, node, key);
+        continue;
+      }
       if (node === root && key === "seo") {
         // Only the head's expressions read data; the rest is checked above.
         if (value.type === "call")
@@ -792,6 +817,43 @@ export function analyzeSource(
       if (value.type === "lambda" && index === 1 && LAMBDA_FUNCTIONS.has(node.name)) visitLambda(value, scope, node);
       else visit(value, scope, node);
     });
+  }
+  /** On's trigger: a package's, given what it needs. */
+  function checkTrigger(trigger: Expr, scope: BindingScope) {
+    const name = triggerName(trigger);
+    if (!name) {
+      issue(trigger, "trigger is a package's trigger: On(trigger: Notifications.message, do: …).");
+      return;
+    }
+    const hook = findTrigger(name);
+    if (!hook) {
+      const [module] = name.split(".");
+      if (isModule(module)) issue(trigger, module + " has no trigger " + name.slice(module.length + 1) + ": its package's duet.json lists what it has.");
+      else issue(trigger, name + " isn't a trigger: triggers come with packages (Packages, in the editor's bar).");
+      return;
+    }
+    const entry = hookEntry(name, hook, false);
+    const given = new Set<string>();
+    if (trigger.type === "call") {
+      if (trigger.positional.length) issue(trigger, name + "'s values are named: " + name + "(name: value).");
+      for (const [key, value] of Object.entries(trigger.args)) {
+        given.add(key);
+        const expected = entry.parameters[key];
+        if (!expected) {
+          issue(value, "Unknown parameter " + key + " on " + name + ".");
+          continue;
+        }
+        const literal = literalValue(value);
+        if (literal !== undefined && literal !== null) {
+          if (expected === "Bool" && typeof literal !== "boolean") issue(value, key + " must be a boolean.");
+          if (expected === "Number" && typeof literal !== "number") issue(value, key + " must be a number.");
+          if (expected === "String" && typeof literal !== "string") issue(value, key + " must be text.");
+        }
+        visit(value, scope, trigger, key);
+      }
+    }
+    for (const required of entry.required)
+      if (!given.has(required)) issue(trigger, name + " requires " + required + ": " + name + "(" + required + ": …).");
   }
   /** A list function's x => …: x is each item, of the list's item type. */
   function visitLambda(node: Extract<Expr, { type: "lambda" }>, scope: BindingScope, call: CallExpr) {
@@ -886,6 +948,8 @@ export function analyzeSource(
     completedParts.add(name);
   }
   for (const name of result.parts.keys()) checkPart(name, new Set());
+  // Best-practice hints (bestPractices.ts): warnings, after the file's own problems.
+  result.diagnostics.push(...bestPracticeHints(root));
   return result;
 }
 export const languageServiceStatus = {

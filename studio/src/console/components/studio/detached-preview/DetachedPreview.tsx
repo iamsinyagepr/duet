@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useMemo } from "react";
 import { MdDragIndicator, MdRemove, MdClose, MdViewSidebar, MdCropSquare } from "react-icons/md";
 import { previewAddress } from "../../../../lib/studio/previewRoute";
-import { analyzeComponents } from "../../../../lib/studio/languageService";
+import { analyzeComponents, analyzeLib } from "../../../../lib/studio/languageService";
 import { sourcePreviewAdapter } from "../../../../lib/studio/previewAdapter";
 import { previewChannel, type DetachedPreviewState, type PreviewMessage, GONE_AFTER_MS, previewKey, PING_EVERY_MS, type LiveMethod, LIVE_METHODS } from "../../../../lib/studio/previewChannel";
 import { componentReferences } from "../../../../lib/studio/projectComponents";
@@ -97,15 +97,16 @@ export function DetachedPreview({ projectId }: { projectId: string }) {
     setActiveProjectConfig(state?.config);
     return componentReferences(state?.componentSources);
   }, [state?.componentSources, state?.config]);
+  const lib = useMemo(() => analyzeLib(state?.libSource), [state?.libSource]);
   const analysis = useMemo(
-    () => (state ? sourcePreviewAdapter.analyze(state.previewSource, registry) : null),
-    [state?.previewSource, registry],
+    () => (state ? sourcePreviewAdapter.analyze(state.previewSource, registry, undefined, {}, lib) : null),
+    [state?.previewSource, registry, lib],
   );
   const shellAnalysis = useMemo(
-    () => (state?.shellSource ? sourcePreviewAdapter.analyze(state.shellSource, registry) : undefined),
-    [state?.shellSource, registry],
+    () => (state?.shellSource ? sourcePreviewAdapter.analyze(state.shellSource, registry, undefined, {}, lib) : undefined),
+    [state?.shellSource, registry, lib],
   );
-  const components = useMemo(() => analyzeComponents(state?.componentSources), [state?.componentSources]);
+  const components = useMemo(() => analyzeComponents(state?.componentSources, lib), [state?.componentSources, lib]);
 
   if (gone) return <p className="studio-detached-message">The project was closed.</p>;
   if (!state || !analysis) {

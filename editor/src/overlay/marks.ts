@@ -68,6 +68,16 @@ export interface Box {
   height: number;
 }
 
+/** Whether two lists of boxes are drawn the same: a box that hasn't moved isn't set again. */
+export function sameBoxes(a: readonly (Box | undefined)[], b: readonly (Box | undefined)[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((box, i) => {
+    const other = b[i];
+    if (!box || !other) return box === other;
+    return box.top === other.top && box.left === other.left && box.width === other.width && box.height === other.height;
+  });
+}
+
 /** What a mark draws, on screen: the union of its contents' boxes. */
 export function boxOf(element: HTMLElement): Box | undefined {
   const rects: DOMRect[] = [];

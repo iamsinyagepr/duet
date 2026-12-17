@@ -50,6 +50,8 @@ export interface DetachedPreviewState {
   /** The app shell, when the project has one that isn't a shared header. */
   shellSource?: string;
   componentSources?: Record<string, string>;
+  /** lib.duet, with the project's packages' lets. */
+  libSource?: string;
   config?: StudioConfig;
   settings: PreviewSettings;
   documentId: string;

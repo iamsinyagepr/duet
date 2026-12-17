@@ -832,7 +832,32 @@ class Parser {
     };
   }
 }
+/**
+ * The last sources parsed, by their text: the editors ask for the same file
+ * many times a second (a label, a selection, each property row), and a
+ * parse of a page is milliseconds. The tree is shared, read-only, as every
+ * caller already treats it; the diagnostics are each caller's own copy.
+ */
+const parsedSources = new Map<string, { root?: CallExpr; diagnostics: StudioDiagnostic[] }>();
+const PARSED_SOURCES = 48;
+
 export function parseSource(source: string): {
+  root?: CallExpr;
+  diagnostics: StudioDiagnostic[];
+} {
+  let parsed = parsedSources.get(source);
+  if (parsed) {
+    // Used again: kept longest.
+    parsedSources.delete(source);
+  } else {
+    parsed = parseSourceText(source);
+    if (parsedSources.size >= PARSED_SOURCES) parsedSources.delete(parsedSources.keys().next().value!);
+  }
+  parsedSources.set(source, parsed);
+  return { root: parsed.root, diagnostics: parsed.diagnostics.slice() };
+}
+
+function parseSourceText(source: string): {
   root?: CallExpr;
   diagnostics: StudioDiagnostic[];
 } {
@@ -898,4 +923,28 @@ export function literalValue(
   expr: Expr | undefined,
 ): string | number | boolean | null | undefined {
   return expr?.type === "literal" && !expr.segments ? expr.value : undefined;
+}
+
+/**
+ * A file of expressions one after another (commas between them optional):
+ * types.duet's declarations (projectTypes.ts).
+ */
+export function parseExpressions(source: string): { items: Expr[]; diagnostics: StudioDiagnostic[] } {
+  try {
+    if (sourceBytes(source) > MAX_SOURCE_BYTES) throw new SourceError("Source exceeds 64 KB.", 0, source.length);
+    const parser = new Parser(lex(source));
+    const items: Expr[] = [];
+    while (parser.peek().kind !== "end") {
+      items.push(parser.expression(0));
+      parser.accept(",");
+      if (items.length > 500) throw new SourceError("Too many declarations in one file.", parser.peek().from, parser.peek().to);
+    }
+    return { items, diagnostics: [] };
+  } catch (error) {
+    const issue = error instanceof SourceError ? error : new SourceError("Unable to parse this file.", 0, 1);
+    return {
+      items: [],
+      diagnostics: [{ code: "syntax", severity: "error", message: issue.message, from: issue.from, to: Math.min(source.length, issue.to) }],
+    };
+  }
 }

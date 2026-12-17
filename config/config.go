@@ -35,7 +35,7 @@ var (
 	GoogleMapsKey = regexp.MustCompile(`^[A-Za-z0-9_-]{20,100}$`)
 	// FontFamily is a Google Fonts family as Config's font takes it (projectConfig.ts's FONT_FAMILY).
 	FontFamily   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*( [A-Za-z0-9]+){0,5}$`)
-	allowedKeys  = map[string]bool{"colors": true, "darkColors": true, "themeMode": true, "spacing": true, "radii": true, "fontSizes": true, "iconSizes": true, "iconLibrary": true, "pageTransition": true, "googleMapsKey": true, "notice": true, "breakpoints": true, "font": true}
+	allowedKeys  = map[string]bool{"colors": true, "darkColors": true, "themeMode": true, "spacing": true, "radii": true, "fontSizes": true, "iconSizes": true, "iconLibrary": true, "pageTransition": true, "googleMapsKey": true, "notice": true, "breakpoints": true, "font": true, "systemBars": true}
 	themeModes   = map[string]bool{"light": true, "dark": true, "system": true}
 	sizeMaximums = map[string]float64{"spacing": 256, "radii": 9999, "fontSizes": 160, "iconSizes": 128}
 )
@@ -135,6 +135,10 @@ func Valid(config *js.JSON) bool {
 				return false
 			}
 		}
+	}
+	// The phone's status and navigation bars (projectConfig.ts's validSystemBars).
+	if bars := config.Field("systemBars"); bars != nil && !validSystemBars(bars, config.Field("colors")) {
+		return false
 	}
 	if dark := config.Field("darkColors"); dark != nil {
 		light := config.Field("colors")
@@ -259,4 +263,37 @@ func Breakpoints(config *js.JSON) (tablet, desktop float64) {
 		}
 	}
 	return 768, 1024
+}
+
+// validSystemBars is Config's systemBars: for "status" and "navigation", a
+// colour token (or "transparent") and the icons' style (auto, light, dark).
+func validSystemBars(bars, light *js.JSON) bool {
+	if !bars.IsObject() {
+		return false
+	}
+	for _, side := range bars.Object.Keys() {
+		bar := bars.Field(side)
+		if (side != "status" && side != "navigation") || !bar.IsObject() {
+			return false
+		}
+		for _, key := range bar.Object.Keys() {
+			value := bar.Field(key)
+			if value.Kind != js.JSONString {
+				return false
+			}
+			switch key {
+			case "color":
+				if value.String != "transparent" && !BuiltIn("colors", value.String) && !(light.IsObject() && light.Object.Has(value.String)) {
+					return false
+				}
+			case "icons":
+				if value.String != "auto" && value.String != "light" && value.String != "dark" {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+	}
+	return true
 }

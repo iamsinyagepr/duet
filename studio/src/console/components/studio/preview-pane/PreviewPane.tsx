@@ -10,6 +10,18 @@ import type { PreviewSettings } from "../../../../lib/studio/types";
 import type { PageTransition } from "../../../../lib/studio/pageTransitions";
 import { useLivePreview } from "../../../functions/studio/live-preview-context/index";
 import SourceRenderer from "../../../../components/studio/SourceRenderer";
+import { PreviewGestures } from "./PreviewGestures";
+import type { ReferenceEntry } from "../../../../lib/studio/registry";
+import type { SourceEdit } from "../../../../lib/studio/sourceEdits";
+
+/** What the preview's pointer gestures (PreviewGestures.tsx) edit, while inspecting. */
+export interface PreviewGestureHost {
+  sourceOf: (documentId: string) => string | undefined;
+  components?: ReadonlyMap<string, ReferenceEntry>;
+  currentComponent: (documentId: string) => string | undefined;
+  onEdit: (documentId: string, edit: SourceEdit) => void;
+  onNotice: (message: string) => void;
+}
 
 /**
  * Each transition as the generated app plays it (flutterProject.ts):
@@ -49,7 +61,10 @@ export function PreviewPane({
   browser,
   address = "/",
   pageData,
+  gestures,
 }: {
+  /** Inspecting: Ctrl+drag to move, handles to resize, a Positioned dragged, an image dropped. */
+  gestures?: PreviewGestureHost;
   /** Changes the preview's settings: with it, the size label picks the screen. */
   onSettingsChange?: (patch: Partial<PreviewSettings>) => void;
   /** A browser's bar above the app; absent follows the settings (browser mode). */
@@ -142,33 +157,11 @@ export function PreviewPane({
   const width = frameless ? Math.max(1, available.width) : device.width,
     outerWidth = width + device.bezel * 2,
     outerHeight = device.height + device.bezel * 2;
-  // The desktop is a laptop: its screen on a keyboard deck a little wider.
-  const laptop = !frameless && settings.device === "desktop";
   const fitScale = (width: number, height: number) =>
     Math.max(0.05, Math.min(1, (available.width - 24) / width, (available.height - 38) / height));
-  // Its keyboard shows while it shrinks the screen by less than a tenth;
-  // otherwise (or when it's turned off) the base is clipped to its edge.
-  const fullBase = laptopBase(outerWidth);
-  const keyboard =
-    settings.laptopKeyboard !== false &&
-    fitScale(fullBase.width, outerHeight + fullBase.height) >= fitScale(fullBase.width, outerHeight + LAPTOP_HINGE + LAPTOP_LIP) * 0.9;
-  const base = keyboard ? fullBase : { ...fullBase, height: LAPTOP_HINGE + LAPTOP_LIP };
-  // The keyboard folds away or out: the laptop animates while it does (only
-  // then, so resizing the window doesn't lag behind).
-  // The class goes on in the very render that changes it: a transition
-  // takes its timing from the style it changes to.
-  const [stillFolding, setFolding] = useState(false);
-  const shownKeyboard = useRef(keyboard);
-  const folding = stillFolding || shownKeyboard.current !== keyboard;
-  useEffect(() => {
-    if (shownKeyboard.current === keyboard) return;
-    shownKeyboard.current = keyboard;
-    setFolding(true);
-    const timer = window.setTimeout(() => setFolding(false), 480);
-    return () => window.clearTimeout(timer);
-  }, [keyboard]);
-  const totalWidth = laptop ? base.width : outerWidth,
-    totalHeight = laptop ? outerHeight + base.height : outerHeight;
+  // As duet dev's Devices draws it: the frame and nothing under it (a desktop is a browser window).
+  const totalWidth = outerWidth,
+    totalHeight = outerHeight;
   const scale = fitScale(totalWidth, totalHeight);
   const minHeight = frameless
     ? Math.max(1, available.height - (browserBar ? BROWSER_BAR : 0))
@@ -326,6 +319,19 @@ export function PreviewPane({
     >
       {/* The project's typeface (Config's font), loaded for the preview. */}
       {config?.font && FONT_FAMILY.test(config.font) && <link rel="stylesheet" href={googleFontHref(config.font)} />}
+      {gestures && (
+        <PreviewGestures
+          viewport={viewport}
+          enabled={selectElements}
+          selected={selectedSource}
+          sourceOf={gestures.sourceOf}
+          components={gestures.components}
+          currentComponent={gestures.currentComponent}
+          onEdit={gestures.onEdit}
+          onSelect={(selection) => onSelectSource?.(selection)}
+          onNotice={gestures.onNotice}
+        />
+      )}
       {frameless ? (
         <div
           className={`studio-preview-device studio-preview-unframed fixture-content fixture-theme-${settings.theme}${browserBar ? " has-browser" : ""}`}
@@ -337,7 +343,7 @@ export function PreviewPane({
       ) : (
         <>
           <div
-            className={`studio-preview-device studio-device-${settings.device} fixture-content fixture-theme-${settings.theme}${folding ? " is-folding" : ""}`}
+            className={`studio-preview-device studio-device-${settings.device}${turned ? " is-turned" : ""} fixture-content fixture-theme-${settings.theme}`}
             style={{
               ...configVariables(config, settings.theme),
               width: totalWidth * scale,
@@ -345,7 +351,7 @@ export function PreviewPane({
             }}
           >
             <div
-              className={laptop ? "studio-laptop" : "studio-device-scaler"}
+              className="studio-device-scaler"
               style={{ width: totalWidth, height: totalHeight, transform: "scale(" + scale + ")" }}
             >
             <div
@@ -375,7 +381,6 @@ export function PreviewPane({
                       <span className="studio-browser-address">
                         {PREVIEW_HOST + address}
                       </span>
-                      <span>+ </span>
                     </>
                   ) : (
                     <>
@@ -408,7 +413,6 @@ export function PreviewPane({
                 )}
               </div>
             </div>
-            {laptop && <LaptopBase screenWidth={outerWidth} keyboard={keyboard} />}
             </div>
           </div>
           {onSettingsChange ? (
@@ -472,77 +476,6 @@ function BrowserBar({ address, top = 0 }: { address: string; top?: number }) {
       <span className="studio-browser-address" title={PREVIEW_HOST + address}>
         {PREVIEW_HOST + address}
       </span>
-    </div>
-  );
-}
-
-/**
- * A laptop's base, seen from the front as it lies open: a deck as deep as
- * LAPTOP_DEPTH, tilted away (rotateX) under a perspective, so its far edge
- * meets the screen's hinge and its near edge is wider; then its front lip.
- * What it takes on screen, worked out from that projection.
- */
-const LAPTOP_PERSPECTIVE = 2200;
-const LAPTOP_TILT = 62; // degrees from upright
-const LAPTOP_DEPTH = 440;
-const LAPTOP_HINGE = 12;
-const LAPTOP_LIP = 18;
-function laptopBase(screenWidth: number) {
-  const tilt = (LAPTOP_TILT * Math.PI) / 180;
-  const near = LAPTOP_PERSPECTIVE / (LAPTOP_PERSPECTIVE - LAPTOP_DEPTH * Math.sin(tilt));
-  const deck = Math.round(LAPTOP_DEPTH * Math.cos(tilt) * near);
-  const nearWidth = Math.round(screenWidth * near);
-  return { width: nearWidth + 4, height: LAPTOP_HINGE + deck + LAPTOP_LIP, deck, nearWidth };
-}
-
-/** A laptop's keyboard rows: each key's width, in key units. */
-const KEY_ROWS: number[][] = [
-  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5],
-  [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-  [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.75],
-  [2.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25],
-  [1.25, 1.25, 1.25, 6, 1.25, 1.25, 1.25, 1.25],
-];
-
-/**
- * The open laptop's base under the desktop screen: the hinge it opens on,
- * the deck lying back from it (a mechanical keyboard, a trackpad) and the
- * front lip. Drawn only: nothing on it takes a click.
- */
-function LaptopBase({ screenWidth, keyboard = true }: { screenWidth: number; keyboard?: boolean }) {
-  const base = laptopBase(screenWidth);
-  return (
-    <div
-      className={"studio-laptop-base" + (keyboard ? "" : " is-clipped")}
-      style={{ width: base.width, height: keyboard ? base.height : LAPTOP_HINGE + LAPTOP_LIP }}
-      aria-hidden="true"
-    >
-      <div className="studio-laptop-hinge" style={{ width: screenWidth * 0.96, height: LAPTOP_HINGE }} />
-      {/* Clipped: the deck folds flat to nothing, the hinge onto the front lip. */}
-      <div className="studio-laptop-plane" style={{ height: keyboard ? base.deck : 0 }}>
-        <div
-          className="studio-laptop-deck"
-          style={{
-            width: screenWidth,
-            height: LAPTOP_DEPTH,
-            transform: `perspective(${LAPTOP_PERSPECTIVE}px) rotateX(${keyboard ? LAPTOP_TILT : 90}deg)`,
-          }}
-        >
-          <div className="studio-laptop-keyboard">
-            {KEY_ROWS.map((row, index) => (
-              <div key={index} className="studio-laptop-row">
-                {row.map((size, key) => (
-                  <span key={key} className="studio-laptop-key" style={{ flexGrow: size }} />
-                ))}
-              </div>
-            ))}
-          </div>
-          <div className="studio-laptop-trackpad" />
-        </div>
-      </div>
-      <div className="studio-laptop-lip" style={{ width: base.nearWidth, height: LAPTOP_LIP }}>
-        <i />
-      </div>
     </div>
   );
 }

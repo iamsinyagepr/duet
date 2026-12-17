@@ -1,5 +1,5 @@
 import type { ReferenceEntry } from "./registry";
-import { analyzeSource, type SourceAnalysis } from "./languageService";
+import { analyzeSource, type SharedLib, type SourceAnalysis } from "./languageService";
 import { literalValue } from "./parser";
 import { evaluate } from "./evaluator";
 import { resolveVariant } from "./variants";
@@ -12,6 +12,8 @@ export interface StudioPreviewAdapter {
     currentComponent?: string,
     /** A page's imports, as names it may read (pageData's importScope). */
     data?: Record<string, string>,
+    /** The project's lib.duet (with its packages' lets): in scope, and in the preview. */
+    lib?: SharedLib,
   ): SourceAnalysis;
   variant(analysis: SourceAnalysis, settings: PreviewSettings): string;
 }

@@ -576,6 +576,21 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 			when(has("endBackground"), func() string { return ", endBackground: " + e.widget(a.Get("endBackground"), s) }) +
 			when(has("direction"), func() string { return ", direction: " + ex("direction") }) +
 			", child: " + child() + ")"
+	case "On":
+		// A package's trigger: what its custom/<Module>.dart's triggers start, while it's drawn.
+		e.args(node, "trigger do child")
+		trigger := a.Get("trigger")
+		name := cdsl.TriggerName(trigger)
+		pkg, hook := cdsl.FindTrigger(name)
+		if hook == nil {
+			e.fail(node, name+" isn't one of the project's packages' triggers.")
+		}
+		code := "StudioOn(package: " + q(pkg.Package) + ", source: " + e.hookSource(pkg, "triggers") + "[" + q(name[len(pkg.Module)+1:]) + "], params: " +
+			e.hookParams(trigger, s) + ", run: " + e.callback(a.Get("do"), s)
+		if has("child") {
+			code += ", child: " + child()
+		}
+		return code + ")"
 	case "Shortcut":
 		e.args(node, "key onPress child")
 		shortcut := "StudioShortcut(keys: studioText(" + ex("key") + "), onPress: " + e.callback(a.Get("onPress"), s)
@@ -727,6 +742,12 @@ func (e *emitter) widgetCall(node *cdsl.Expr, s scope) string {
 		// full-width vertical stack.
 		synthetic := &cdsl.Expr{Kind: cdsl.List, Items: []*cdsl.Expr{node}, From: node.From, To: node.To}
 		return "StudioFlex(direction: Axis.vertical, crossAxisAlignment: CrossAxisAlignment.stretch, children: " + e.children(synthetic, s, true) + ")"
+
+	case "Fragment":
+		// In a children list its children are the list's (children); on
+		// its own, a full-width vertical stack, as a ForEach is.
+		e.args(node, "children")
+		return "StudioFlex(direction: Axis.vertical, crossAxisAlignment: CrossAxisAlignment.stretch, children: " + e.children(a.Get("children"), s, true) + ")"
 
 	// The Library (library.go): its own widgets, in their own files.
 	case "Lottie":

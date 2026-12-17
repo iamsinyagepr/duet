@@ -142,6 +142,7 @@ function paramOf(param: NonNullable<PageDataImport["params"]>[number]): string {
 }
 
 function declaredOf(item: PageDataImport): string {
+  if (item.source === "file") return `File(${item.file ?? ""})`;
   const params = (item.params ?? []).map((param) => `${param.name}: ${paramOf(param)}`).join(", ");
   if (item.source === "tenant") return `Tenant.${item.resource}(${params})`;
   if (item.source === "client") return `Client.${item.resource}()`;
@@ -246,13 +247,21 @@ export function importedBindings(data: Json | undefined): Json {
  * the live connection (or the preview's samples); an external API is asked
  * from the browser; one sent with a secret can't be, and says so.
  */
+/** The project's data files (data/*.json), by path: what a File(path: …) import reads in the preview. */
+let previewDataFiles: Record<string, string> = {};
+let previewDataKey = "";
+export function setPreviewDataFiles(files: Record<string, string> | undefined): void {
+  previewDataFiles = files ?? {};
+  previewDataKey = JSON.stringify(previewDataFiles);
+}
+
 export function usePreviewImports(imports: PageDataImport[] | undefined, context: PreviewImportContext): PreviewImports {
   const [result, setResult] = useState<PreviewImports>({ data: {}, notes: [], entries: [] });
   // A Refresh runs them again, past the cache.
   const fresh = useGeneration();
   // A component's options, only those its imports read.
   const optionValues = (imports ?? []).flatMap((item) => (item.params ?? []).filter((param) => param.from === "option").map((param) => context.options?.[param.value ?? ""] ?? null));
-  const key = JSON.stringify([imports ?? [], context.base ?? "", context.storeId ?? "", context.params, optionValues, fresh]);
+  const key = JSON.stringify([imports ?? [], context.base ?? "", context.storeId ?? "", context.params, optionValues, fresh, imports?.some((item) => item.source === "file") ? previewDataKey : ""]);
   // The samples change with every render's bindings; read them when asked.
   const bindings = useMemo(() => context.bindings, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -282,6 +291,23 @@ export function usePreviewImports(imports: PageDataImport[] | undefined, context
         const started = performance.now();
         const done = (patch: Partial<PreviewDataEntry>) =>
           Object.assign(entry, { ms: Math.round(performance.now() - started), ...patch });
+        if (item.source === "file") {
+          // A data file of the project's: read as it is, the part it selects.
+          const text = previewDataFiles[item.file ?? ""];
+          if (text === undefined) {
+            notes.push(`${item.name}: ${item.file} isn't in the project.`);
+            done({ state: "failed", detail: `${item.file} isn't in the project: add it to data/.` });
+            continue;
+          }
+          try {
+            const value = JSON.parse(text);
+            data[item.name] = item.select ? read(value, item.select) : value;
+            done({ source: "live", state: "ok", value: data[item.name], detail: `from ${item.file}.` });
+          } catch {
+            done({ state: "failed", detail: `${item.file} isn't valid JSON.` });
+          }
+          continue;
+        }
         const values: Record<string, string> = {};
         for (const param of item.params ?? []) {
           const key = param.value ?? "";

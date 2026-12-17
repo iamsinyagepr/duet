@@ -481,6 +481,8 @@ export interface StudioCompileRequest {
     shellSource?: string;
     entryPageId?: string;
     componentSources?: Record<string, string>;
+    /** lib.duet, with the project's packages' lets. */
+    libSource?: string;
     /** "dart": a project converted to Dart, whose dartProject (path → file) is built as it is. */
     language?: "dart";
     dartProject?: Record<string, string>;

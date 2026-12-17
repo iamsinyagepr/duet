@@ -24,10 +24,13 @@ export function appFiles(project: StudioAppFiles): StudioAppFiles {
     pages: project.pages ? structuredClone(project.pages) : undefined,
     shellSource: project.shellSource,
     ...(project.libSource !== undefined && { libSource: project.libSource }),
+    ...(project.typesSource !== undefined && { typesSource: project.typesSource }),
+    ...(project.dataFiles !== undefined && { dataFiles: { ...project.dataFiles } }),
     entryPageId: project.entryPageId,
     componentSources: project.componentSources
       ? structuredClone(project.componentSources)
       : undefined,
+    ...(project.packages !== undefined && { packages: structuredClone(project.packages) }),
     language: project.language,
     dartProject: project.dartProject ? { ...project.dartProject } : undefined,
   };
@@ -36,6 +39,9 @@ export function validAppFiles(value: StudioAppFiles): boolean {
   if (!validStudioConfig(value.config)) return false;
   // lib.duet: one source, as large as a page's.
   if (value.libSource !== undefined && (typeof value.libSource !== "string" || sourceBytes(value.libSource) > MAX_SOURCE_BYTES)) return false;
+  if (value.typesSource !== undefined && (typeof value.typesSource !== "string" || sourceBytes(value.typesSource) > MAX_SOURCE_BYTES)) return false;
+  // data/*.json: each at most 1 MB, as the compiler takes them.
+  if (value.dataFiles !== undefined && (typeof value.dataFiles !== "object" || Object.values(value.dataFiles).some((content) => typeof content !== "string" || sourceBytes(content) > 1 << 20))) return false;
   if (value.language !== undefined && value.language !== "dart") return false;
   // A Dart project's source is its Flutter files (dartMode.ts): Studio checks their paths and sizes only.
   if (value.language === "dart") return !dartProjectProblem(value.dartProject) && validStudioConfig(value.config);

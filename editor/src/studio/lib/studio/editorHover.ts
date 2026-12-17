@@ -2,6 +2,7 @@
 import { hoverTooltip } from "@codemirror/view";
 import type { ReferenceEntry } from "./registry";
 import { referenceAt } from "./editorReference";
+import { openDocs } from "./docsMarkdown";
 import { currentHoverPages, navigateAt, navigateSearchCard } from "./navigateCard";
 export { setHoverPages } from "./navigateCard";
 export function referenceCard(entry: ReferenceEntry, extra?: HTMLElement): HTMLElement {
@@ -19,6 +20,15 @@ export function referenceCard(entry: ReferenceEntry, extra?: HTMLElement): HTMLE
   heading.className = "cdsl-hover-heading";
   add("h3", entry.name, heading);
   add("small", entry.group, heading);
+  // A built-in's page in Docs (a project's own component has none there).
+  if (!entry.variants) {
+    const docs = add("button", "Docs", heading);
+    docs.className = "cdsl-hover-docs";
+    docs.setAttribute("type", "button");
+    docs.title = `${entry.name} in Docs`;
+    docs.addEventListener("mousedown", (event) => event.preventDefault());
+    docs.addEventListener("click", () => openDocs({ search: entry.name }));
+  }
   add("p", entry.description);
   add("h4", "Parameters");
   if (Object.keys(entry.parameters).length) {

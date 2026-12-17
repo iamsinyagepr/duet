@@ -12,6 +12,9 @@ import { callLocations, definitionOf, editArguments, removeArgument, setArgument
 import { propertyDefault, propertyRows } from "../studio/lib/studio/visualModel";
 import type { Box } from "./marks";
 import { VisualControl } from "./VisualControls";
+import { MdHelpOutline } from "react-icons/md";
+import { openDocs } from "../studio/lib/studio/docsMarkdown";
+import { VIEWPORT_STEP_LABEL, lockEntries, stepExpr, type ViewportStep } from "../studio/lib/studio/viewportLock";
 
 export interface PropertyCardRequest {
   documentId: string;
@@ -49,9 +52,12 @@ export function PropertyCard({
   currentComponent,
   config,
   pagePaths,
+  lock,
   onDone,
   onCancel,
 }: {
+  /** Edits locked to the device's size: a value set changes it there only (Responsive). */
+  lock?: ViewportStep;
   request: PropertyCardRequest;
   /** The widget's source as it is on disk. */
   source: string;
@@ -83,21 +89,49 @@ export function PropertyCard({
   });
   const [problem, setProblem] = useState("");
   const at = useMemo(() => callAt(draft, request.from), [draft, request.from]);
+  // Locked to a size, the card shows (and edits) what that size shows: a
+  // Responsive's value at the step, as if it were the only one.
+  const view = useMemo(() => {
+    if (!at || !lock) return at && { source: draft, ...at };
+    let shown = draft;
+    const args = Object.values(at.node.args)
+      .filter((arg) => arg.type === "call" && arg.name === "Responsive")
+      .sort((a, b) => b.from - a.from);
+    for (const arg of args) {
+      const value = stepExpr(arg, lock);
+      shown = shown.slice(0, arg.from) + (value ? draft.slice(value.from, value.to) : "null") + shown.slice(arg.to);
+    }
+    const found = callAt(shown, request.from);
+    return found ? { source: shown, ...found } : { source: draft, ...at };
+  }, [draft, at, lock, request.from]);
   const row = useMemo(() => {
-    if (!at) return undefined;
-    const rows = propertyRows(draft, at.node, definitionOf(at.node, context)).rows;
+    if (!view) return undefined;
+    const rows = propertyRows(view.source, view.node, definitionOf(view.node, context)).rows;
     // align and justify, written as crossAxisAlignment and mainAxisAlignment by the
     // alignment grid: the card goes on with the property that says it now.
     const written = ALIASES[request.name];
     return rows.find((item) => item.name === request.name) ?? (written ? rows.find((item) => item.name === written) : undefined);
   },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft, at, request.name, components, currentComponent],
+    [view, request.name, components, currentComponent],
   );
   const fieldContext = useMemo(
-    () => at && fieldContextFor({ source: draft, root: at.root, at: at.node.from, config, pagePaths, readOnly: false }),
-    [draft, at, config, pagePaths],
+    () => view && fieldContextFor({ source: view.source, root: view.root, at: view.node.from, config, pagePaths, readOnly: false }),
+    [view, config, pagePaths],
   );
+  /** Values set on the widget: locked to the size, each its Responsive. */
+  const setMany = (entries: [string, string | null][]) =>
+    edit((text0, range) => {
+      if (!lock || !at) return editArguments(text0, range, entries);
+      const fallback = (name: string) => {
+        const found = propertyRows(text0, at.node, definitionOf(at.node, context)).available.find((item) => item.name === name);
+        return found ? propertyDefault(found.name, found.type, config) : "null";
+      };
+      const locked = lockEntries(text0, at.node.args, entries, lock, fallback);
+      if (locked.unlocked.length)
+        setTimeout(() => setProblem(`Set on every size: ${locked.unlocked.join(", ")} is worked out from data, so it can't change on ${VIEWPORT_STEP_LABEL[lock]} alone.`));
+      return editArguments(text0, range, locked.entries);
+    });
   const changed = draft !== source;
   const edit = (make: (text: string, range: { from: number; to: number }) => SourceEdit) => {
     if (!at) return;
@@ -202,29 +236,45 @@ export function PropertyCard({
             {at?.node.name ?? "Widget"} · {file}
           </small>
         </div>
+        {at && !components.get(at.node.name)?.variants && (
+          <button
+            type="button"
+            className="duet-card-docs"
+            aria-label={`${at.node.name} in Docs`}
+            title={`${at.node.name} in Docs: its ${request.name} and every other property`}
+            onClick={() => openDocs({ search: at.node.name })}
+          >
+            <MdHelpOutline aria-hidden="true" />
+          </button>
+        )}
       </header>
       <div className="duet-card-body">
         {!at && <p className="duet-card-note">This widget isn't in its file any more: it was changed elsewhere.</p>}
         {at && !row && <p className="duet-card-note">{at.node.name} has no {request.name} now.</p>}
-        {at && row && fieldContext && (
-          <VisualControl
-            node={at.node}
-            row={row}
-            context={fieldContext}
-            onSet={(text) => edit((text0, range) => setArgument(text0, range, row.name, text))}
-            onSetMany={(entries) => edit((text0, range) => editArguments(text0, range, entries))}
-          />
+        {lock && at && row && (
+          <p className="duet-card-lock">
+            Locked to {VIEWPORT_STEP_LABEL[lock]}: changes here apply on {VIEWPORT_STEP_LABEL[lock].toLowerCase()} screens only.
+          </p>
         )}
-        {at && row && fieldContext && (
+        {at && view && row && fieldContext && (
           <PropertyField
             key={row.name + ":" + at.node.from}
             layout={(row.spec.kind === "color" || row.spec.kind === "token") && row.value.mode !== "expression" ? "card" : "form"}
             row={row}
-            expr={at.node.args[row.name]}
+            expr={view.node.args[row.name]}
             context={fieldContext}
             error={problem || undefined}
-            onSet={(text) => edit((text0, range) => setArgument(text0, range, row.name, text))}
+            onSet={(text) => setMany([[row.name, text]])}
             onRemove={() => edit((text0, range) => removeArgument(text0, range, row.name))}
+            // The drawn control (the padding box, the alignment grid…) in
+            // place of the plain field: one editor for the value, not two.
+            visual={VisualControl({
+              node: view.node,
+              row,
+              context: fieldContext,
+              onSet: (text) => setMany([[row.name, text]]),
+              onSetMany: setMany,
+            })}
           />
         )}
       </div>

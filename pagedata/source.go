@@ -319,7 +319,7 @@ func (r *reader) data(list *cdsl.Expr) []Import {
 			if at == nil {
 				at = item
 			}
-			r.problem(at, `Data "`+name+`" needs from: Tenant.… (the business's API), Client.… (the customer's own) or Http(...) (another API).`)
+			r.problem(at, `Data "`+name+`" needs from: Tenant.… (the business's API), Client.… (the customer's own), Http(...) (another API) or File(...) (a data file of the project's).`)
 			continue
 		}
 		label := name
@@ -403,8 +403,19 @@ func (r *reader) data(list *cdsl.Expr) []Import {
 					entry.Params = append(entry.Params, r.withFallback(p))
 				}
 			}
+		case from.Name == "File":
+			path := cdsl.Text(from.Arg("path"))
+			if !DataFilePath.MatchString(path) {
+				r.problem(orArg(from.Arg("path"), from), `File(path: "data/menu.json"): a .json file in the project's data/ folder.`)
+				continue
+			}
+			if r.component {
+				r.problem(from, "A data file is a page's: import it in the page, and give it to the component as an option.")
+				continue
+			}
+			entry = Import{Name: name, Source: "file", File: path}
 		default:
-			r.problem(from, "from is Tenant.… (the business's API), Client.… (the customer's own) or Http(...) (another API), not "+from.Name+".")
+			r.problem(from, "from is Tenant.… (the business's API), Client.… (the customer's own), Http(...) (another API) or File(...) (a data file of the project's), not "+from.Name+".")
 			continue
 		}
 		if sel, ok := optionalText(item.Arg("select")); ok && sel != "" {
@@ -422,6 +433,22 @@ func (r *reader) data(list *cdsl.Expr) []Import {
 				r.problem(given, "poll is for usingClient data from an API: the browser asks for it again while the page is open.")
 			default:
 				entry.Poll = int(poll.Num())
+			}
+		}
+		if given := item.Arg("live"); given != nil {
+			live := cdsl.LiteralValue(given)
+			switch {
+			case live.Kind() != js.Boolean:
+				r.problem(given, "live is true or false: whether it's asked for again each time it changes.")
+			case !live.Bool():
+			case entry.Source != "tenant" || LiveStreams[entry.Resource] == "":
+				r.problem(given, "live is for Tenant data the API streams: Tenant.order (its status and driver, for its customer) and Tenant.menu (as it's edited, for the store's staff). Other data can poll.")
+			case entry.Fetch != "client":
+				r.problem(given, "live is for usingClient data: the page follows it once it's showing.")
+			case entry.Poll > 0:
+				r.problem(given, "live or poll, not both: live data is asked for again as it changes.")
+			default:
+				entry.Live = true
 			}
 		}
 		if given := item.Arg("pages"); given != nil {
@@ -578,4 +605,11 @@ func DeclaredType(imp Import, declared string) Held {
 		return Held{Problem: "Tenant." + imp.Resource + "() is a list of " + m[1] + ": declare <" + m[1] + "[]> (or <" + said + ">, with next_cursor)."}
 	}
 	return Held{Problem: "Tenant." + imp.Resource + "() is " + said + ": declare <" + said + ">."}
+}
+
+func orArg(e, fallback *cdsl.Expr) *cdsl.Expr {
+	if e != nil {
+		return e
+	}
+	return fallback
 }

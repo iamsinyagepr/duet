@@ -23,6 +23,8 @@ import (
 	"sync"
 
 	"github.com/iamsinyagepr/duet"
+	"github.com/iamsinyagepr/duet/cdsl"
+	"github.com/iamsinyagepr/duet/js"
 	"github.com/iamsinyagepr/duet/pagedata"
 )
 
@@ -100,6 +102,10 @@ type Config struct {
 	Transitions map[string]string `json:"transitions,omitempty"`
 	// Site is the website's settings: its address, head and structured data.
 	Site json.RawMessage `json:"site,omitempty"`
+	// Icon is the project's icon, a PNG or JPEG in public/ ("images/icon.png"):
+	// the website's favicon and manifest icons, and the app's launcher icons,
+	// are made from it (the editor's Assets).
+	Icon string `json:"icon,omitempty"`
 	// Providers are the data sources beyond Http(...) the project uses.
 	Providers Providers `json:"providers,omitempty"`
 	// Language is the language the project starts in when the visitor's has
@@ -108,6 +114,15 @@ type Config struct {
 	// Packages are what the project's own widgets (custom/) need: npm's for
 	// the website, pub's for the apps, by name and version.
 	Packages Packages `json:"packages,omitempty"`
+	// Use is the Duet packages the project uses, by name, and where each
+	// comes from: a git address (with @version) or a folder.
+	Use map[string]string `json:"use,omitempty"`
+	// Package names this project as a package other projects can use.
+	Package *PackageInfo `json:"package,omitempty"`
+	// PackageSettings are what its packages are set up with (the editor's
+	// Packages), by package then setting: a notifications package's Firebase
+	// project. They go into the website and the app as they are: nothing secret.
+	PackageSettings map[string]map[string]string `json:"packageSettings,omitempty"`
 }
 
 // Packages are a project's own dependencies.
@@ -207,6 +222,24 @@ type Loaded struct {
 	Files   []File
 	// Problems are each page's route, data and SEO problems, by document.
 	Problems map[string][]pagedata.Problem
+	// Packages are the Duet packages the project uses (duet.json's use).
+	Packages []*Package
+	// Hooks are their triggers and actions (On, Notifications.enable()).
+	Hooks []cdsl.PackageHooks
+	// packageLets are the packages' lib lets, added to lib.duet's.
+	packageLets []PackageLet
+	// clashed are the documents a clash with a package is a problem of:
+	// an edit to one is read again in full (Patched), to see it's gone.
+	clashed map[string]bool
+	// clashes are those problems, by document and message (IsClash).
+	clashes map[string]bool
+}
+
+// IsClash is whether a document's problem is a name it shares with a
+// package: one with an answer (the project's own is used), so a build
+// that has only these may still be made.
+func (l *Loaded) IsClash(documentID, message string) bool {
+	return l.clashes[documentID+"\x00"+message]
 }
 
 // FileFor is the source a document ID names.
@@ -308,6 +341,21 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 		config.Name = filepath.Base(dir)
 	}
 	loaded := &Loaded{Dir: dir, Config: config, Problems: map[string][]pagedata.Problem{}}
+	if loaded.Packages, err = loadPackages(dir, config); err != nil {
+		return nil, err
+	}
+	var clashes []Clash
+	addClashes := func(found []Clash) { clashes = append(clashes, found...) }
+	// The packages' triggers and actions: what every source is checked and built with.
+	hooks, hookProblems := packageHooks(loaded.Packages)
+	cdsl.SetProjectHooks(hooks)
+	loaded.Hooks = hooks
+	for _, problem := range hookProblems {
+		addClashes([]Clash{{DocumentID: ConfigDocument, Message: problem}})
+	}
+	lets, letClashes := packageLets(loaded.Packages)
+	loaded.packageLets = lets
+	addClashes(letClashes)
 
 	type page struct {
 		ID         string            `json:"id"`
@@ -334,6 +382,29 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	if store := config.Store(); store != "" {
 		stored["storeId"] = store
 	}
+	// Its packages' settings (only the packages it uses): from .env
+	// (NOTIFICATIONS_API_KEY), or duet.json's packageSettings, as they were kept before.
+	env, _ := ReadEnv(dir)
+	settings := map[string]map[string]string{}
+	for _, pkg := range loaded.Packages {
+		if _, used := config.Use[pkg.Name]; !used || pkg.Config.Package == nil {
+			continue
+		}
+		values := map[string]string{}
+		for key := range pkg.Config.Package.Settings {
+			if value := env[PackageEnvName(pkg.Name, key)]; value != "" {
+				values[key] = value
+			} else if value := config.PackageSettings[pkg.Name][key]; value != "" {
+				values[key] = value
+			}
+		}
+		if len(values) > 0 {
+			settings[pkg.Name] = values
+		}
+	}
+	if len(settings) > 0 {
+		stored["packageSettings"] = settings
+	}
 	// duet.json says site.url; the website compiler reads Studio's name for
 	// it, site_url (its sitemap, robots.txt and canonical addresses).
 	if len(config.Site) > 0 {
@@ -349,6 +420,27 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 		}
 		raw, _ := json.Marshal(site)
 		loaded.Config.Site = raw
+	}
+
+	// types.duet: the project's own types, read before the pages whose data
+	// declares them (dish<Dish>), and what every source is checked with.
+	typesFile := SourceIn(dir, cdsl.TypesFile)
+	typesSource, typesErr := read(typesFile)
+	if typesErr != nil {
+		typesSource = ""
+	}
+	allTypes, typeClashes := packageTypes(typesSource, loaded.Packages)
+	addClashes(typeClashes)
+	types, typeProblems := cdsl.AnalyzeTypes(allTypes)
+	cdsl.SetProjectTypes(types)
+	if typesErr == nil {
+		loaded.Files = append(loaded.Files, File{Path: relative(dir, typesFile), DocumentID: "types", Source: typesSource})
+		for _, problem := range typeProblems {
+			if problem.From >= js.Len(typesSource) {
+				continue // a package's: checked where it's made
+			}
+			loaded.Problems["types"] = append(loaded.Problems["types"], pagedata.Problem{Message: problem.Message, From: problem.From, To: problem.To})
+		}
 	}
 
 	pageIDs, err := sources(dir, "pages")
@@ -400,10 +492,6 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 		components[name] = source
 		loaded.Files = append(loaded.Files, File{Path: relative(dir, file), DocumentID: "component:" + name, Source: source})
 	}
-	if len(components) > 0 {
-		stored["componentSources"] = components
-	}
-
 	shellFile := SourceIn(dir, "shell")
 	if source, err := read(shellFile); err == nil {
 		stored["shellSource"] = source
@@ -411,8 +499,9 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	}
 	// custom/: the project's own widgets (Custom(name:)), a React component
 	// (<Name>.tsx) for the website and a Flutter widget (<Name>.dart) for the apps.
+	web, apps := map[string]string{}, map[string]string{}
+	_, hasCustom := os.Stat(filepath.Join(dir, "custom"))
 	if entries, err := os.ReadDir(filepath.Join(dir, "custom")); err == nil {
-		web, apps := map[string]string{}, map[string]string{}
 		for _, entry := range entries {
 			name := entry.Name()
 			ext := filepath.Ext(name)
@@ -429,13 +518,26 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 				apps[strings.TrimSuffix(name, ext)] = source
 			}
 		}
+	}
+	npm, pub := map[string]string{}, map[string]string{}
+	for name, version := range config.Packages.NPM {
+		npm[name] = version
+	}
+	for name, version := range config.Packages.Pub {
+		pub[name] = version
+	}
+	addClashes(mergePackages(loaded.Packages, components, web, apps, npm, pub))
+	if len(components) > 0 {
+		stored["componentSources"] = components
+	}
+	if hasCustom == nil || len(web)+len(apps) > 0 {
 		stored["customWeb"], stored["customDart"] = web, apps
 	}
-	if len(config.Packages.NPM) > 0 {
-		stored["npmPackages"] = config.Packages.NPM
+	if len(npm) > 0 {
+		stored["npmPackages"] = npm
 	}
-	if len(config.Packages.Pub) > 0 {
-		stored["pubPackages"] = config.Packages.Pub
+	if len(pub) > 0 {
+		stored["pubPackages"] = pub
 	}
 	// messages/<language>.json: what t("key") says in each language.
 	if entries, err := os.ReadDir(filepath.Join(dir, "messages")); err == nil {
@@ -468,9 +570,14 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	}
 	// lib.duet: a Let(...) block every page and component can read.
 	libFile := SourceIn(dir, "lib")
-	if source, err := read(libFile); err == nil {
-		stored["libSource"] = source
-		loaded.Files = append(loaded.Files, File{Path: relative(dir, libFile), DocumentID: "lib", Source: source})
+	lib, libErr := read(libFile)
+	if libErr == nil {
+		loaded.Files = append(loaded.Files, File{Path: relative(dir, libFile), DocumentID: "lib", Source: lib})
+	}
+	lib, libClashes := withPackageLib(lib, loaded.packageLets)
+	addClashes(libClashes)
+	if lib != "" {
+		stored["libSource"] = lib
 	}
 	mainFile := SourceIn(dir, "main")
 	main, mainErr := read(mainFile)
@@ -504,7 +611,60 @@ func LoadWith(dir string, overlay Overlay) (*Loaded, error) {
 	if err := json.Unmarshal(raw, &loaded.Project); err != nil {
 		return nil, err
 	}
+	for _, page := range loaded.Project.Pages {
+		loaded.readDataFiles(page.ID)
+	}
+	// A name the project and a package both give: a problem of the
+	// project's file that gives it (or duet.json's), there to be fixed.
+	for _, c := range clashes {
+		from, to := 0, 0
+		if file := loaded.FileFor(c.DocumentID); file != nil {
+			from, to = clashAt(file.Source, c.Find)
+		} else if c.DocumentID == ConfigDocument {
+			if raw, err := os.ReadFile(configPath); err == nil {
+				from, to = clashAt(strings.ReplaceAll(string(raw), "\r\n", "\n"), c.Find)
+			}
+		}
+		if loaded.clashed == nil {
+			loaded.clashed = map[string]bool{}
+		}
+		loaded.clashed[c.DocumentID] = true
+		if loaded.clashes == nil {
+			loaded.clashes = map[string]bool{}
+		}
+		loaded.clashes[c.DocumentID+"\x00"+c.Message] = true
+		loaded.Problems[c.DocumentID] = append(loaded.Problems[c.DocumentID], pagedata.Problem{Message: c.Message, From: from, To: to})
+	}
 	return loaded, nil
+}
+
+// readDataFiles reads the data files a page imports (File(path: …)) into
+// its imports, each one's JSON as it is on disk; one that's missing, too
+// large or not JSON is a problem of the page's.
+func (l *Loaded) readDataFiles(pageID string) {
+	for i := range l.Project.Pages {
+		page := &l.Project.Pages[i]
+		if page.ID != pageID {
+			continue
+		}
+		for j := range page.Data {
+			imp := &page.Data[j]
+			if imp.Source != "file" {
+				continue
+			}
+			raw, err := os.ReadFile(filepath.Join(l.Dir, filepath.FromSlash(imp.File)))
+			switch {
+			case err != nil:
+				l.Problems[pageID] = append(l.Problems[pageID], pagedata.Problem{Message: imp.Name + " reads " + imp.File + ", which isn't there: add it to the project."})
+			case len(raw) > pagedata.MaxDataFileBytes:
+				l.Problems[pageID] = append(l.Problems[pageID], pagedata.Problem{Message: imp.File + " is larger than 1 MB: a data file is built into the site."})
+			case !json.Valid(raw):
+				l.Problems[pageID] = append(l.Problems[pageID], pagedata.Problem{Message: imp.File + " isn't valid JSON."})
+			default:
+				imp.Value = raw
+			}
+		}
+	}
 }
 
 // defaultTheme is Studio's defaultStudioConfig (projectConfig.ts).

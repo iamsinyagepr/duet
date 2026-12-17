@@ -2924,6 +2924,19 @@
    ]
   },
   {
+   "name": "Fragment",
+   "group": "Composition",
+   "parameters": [
+    [
+     "children",
+     "List<Widget>"
+    ]
+   ],
+   "required": [
+    "children"
+   ]
+  },
+  {
    "name": "ForEach",
    "group": "Composition",
    "parameters": [
@@ -3774,6 +3787,28 @@
    ]
   },
   {
+   "name": "On",
+   "group": "Behavior",
+   "parameters": [
+    [
+     "trigger",
+     "Trigger"
+    ],
+    [
+     "do",
+     "Action"
+    ],
+    [
+     "child",
+     "Widget"
+    ]
+   ],
+   "required": [
+    "trigger",
+    "do"
+   ]
+  },
+  {
    "name": "SetLanguage",
    "group": "Actions",
    "parameters": [
@@ -4298,6 +4333,10 @@
     [
      "poll",
      "Number"
+    ],
+    [
+     "live",
+     "Bool"
     ],
     [
      "pages",

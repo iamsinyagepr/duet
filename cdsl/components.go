@@ -177,3 +177,20 @@ func AnalyzeLib(source string) *Lib {
 	}
 	return &Lib{Lets: analysis.Lets, Types: analysis.LetTypes, Diagnostics: diagnostics}
 }
+
+// FragmentBuild reports whether a component's every variant builds a
+// Fragment, and it has no state of its own: in a parent's children list its
+// Fragment's widgets are then the list's own, spread into it (a component
+// with state keeps them together, in a stack, as a Fragment on its own is).
+// The compilers also keep one that fetches its own data in a stack.
+func FragmentBuild(a *Analysis) bool {
+	if a == nil || len(a.Variants) == 0 || a.States.Len() > 0 {
+		return false
+	}
+	for _, variant := range a.Variants {
+		if !variant.Arg("build").IsCall("Fragment") {
+			return false
+		}
+	}
+	return true
+}

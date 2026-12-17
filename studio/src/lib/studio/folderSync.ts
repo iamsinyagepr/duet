@@ -28,11 +28,14 @@ const FOLDER_KEYS = [
   "pages",
   "shellSource",
   "libSource",
+  "typesSource",
+  "dataFiles",
   "messages",
   "defaultLanguage",
   "auth",
   "entryPageId",
   "componentSources",
+  "packages",
 ] as const;
 
 export function withFolder(project: StudioProject, folder: FolderProject): StudioProject {

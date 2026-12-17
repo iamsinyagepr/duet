@@ -4,8 +4,12 @@ import { hasStateStyles, STATES_NAME, withStateStyles } from "../../../../lib/st
 import { breakpointsOf } from "../../../../lib/studio/projectConfig";
 import { markdownBlocks, type MarkdownSpan } from "../../../../lib/studio/duetMarkdown";
 import { importedBindings, importStatuses, loadMorePreview, refreshPreviewData, usePreviewImports, type PreviewImportContext } from "../../../../lib/studio/previewImports";
-import { readComponentData } from "../../../../lib/studio/pageSource";
+import { readComponentData, spreadsFragment } from "../../../../lib/studio/pageSource";
 import type { PageDataImport } from "../../../../lib/studio/pageData";
+
+/** Marks a call drawn in a children list, whose component's Fragment spreads into it. */
+const SPREAD = Symbol("spread");
+type SpreadCall = Expr & { [SPREAD]?: boolean };
 
 /** A component's own data in the preview: fetched where it's drawn, as the website and the apps do. */
 function ComponentData({
@@ -980,7 +984,13 @@ export function SourceContent({
     const children = (node: Expr | undefined): ReactNode[] =>
       node?.type === "list"
         ? node.items.flatMap<ReactNode>((item, index) =>
-            item.type === "call" && item.name === "ForEach"
+            // A Fragment's children are the list's own.
+            item.type === "call" && item.name === "Fragment"
+              ? [<Fragment key={index}>{children(item.args.children)}</Fragment>]
+              : // A component that builds a Fragment: drawn spread, its widgets the list's own.
+                item.type === "call" && components?.[item.name] && spreadsFragment(components[item.name])
+                ? [<Fragment key={index}>{child({ ...item, [SPREAD]: true } as Expr)}</Fragment>]
+              : item.type === "call" && item.name === "ForEach"
               ? [
                   <Fragment key={index}>
                     {each(item, scope, definition, depth + 1)}
@@ -1107,8 +1117,13 @@ export function SourceContent({
               if (name !== "variant")
                 childScope.options[name] = rootOptions[name];
             for (const [name, expr] of custom.lets) (childScope as Scope)[name] = value(expr, childScope);
+            // Drawn in a children list (SPREAD): its Fragment's widgets, not a stack.
+            const build =
+              (expr as SpreadCall)[SPREAD] && variant?.args.build?.type === "call" && variant.args.build.name === "Fragment"
+                ? ({ ...variant.args.build, [SPREAD]: true } as Expr)
+                : variant?.args.build;
             return markSource(
-              renderSubtree(variant?.args.build, childScope, custom, depth + 1),
+              renderSubtree(build, childScope, custom, depth + 1),
               expr,
               definition,
             );
@@ -1324,6 +1339,15 @@ export function SourceContent({
         return child(v("condition") ? a.then : a.else);
       case "ForEach":
         return each(expr, scope, definition, depth);
+      case "Fragment":
+        // A spreading component's, in a children list: its widgets, the list's own.
+        if ((expr as SpreadCall)[SPREAD]) return <>{children(a.children)}</>;
+        // On its own, a full-width vertical stack, as the app and site draw it.
+        return (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", minWidth: 0 }}>
+            {children(a.children)}
+          </div>
+        );
       case "Use":
         return render(
           definition.parts.get(String(v("part"))),

@@ -21,7 +21,9 @@ type emitter struct {
 	diagnostics *[]Diagnostic
 	shapes      map[*definition]shape
 	// customs are the project's own widgets this file draws (Custom), in order.
-	customs      []string
+	customs []string
+	// modules are the packages whose triggers and actions it uses (custom/<Module>.dart), in order.
+	modules      []string
 	dependencies []*definition // insertion-ordered set
 	serial       int
 	steps        int
@@ -283,7 +285,7 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 			stops = append(stops, a.Get("to"))
 			colors := make([]string, len(stops))
 			for i, stop := range stops {
-				colors[i] = "studioPaint(" + ex(stop) + ")"
+				colors[i] = "studioSolid(" + ex(stop) + ")"
 			}
 			list := "[" + strings.Join(colors, ", ") + "]"
 			style := "GradientStyle.linear"
@@ -311,7 +313,7 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 			if a.Has("color") {
 				color = ex(a.Get("color"))
 			}
-			look := "width: studioNumber(" + width + "), color: studioPaint(" + color + ")"
+			look := "width: studioNumber(" + width + "), color: studioSolid(" + color + ")"
 			// Only the sides named true, when any is named; else all four.
 			var sides []string
 			for _, name := range []string{"top", "right", "bottom", "left"} {
@@ -360,7 +362,7 @@ func (e *emitter) expr(node *cdsl.Expr, s scope) string {
 			}
 			color := "const Color(0x33000000)"
 			if a.Has("color") {
-				color = "studioPaint(" + ex(a.Get("color")) + ")"
+				color = "studioSolid(" + ex(a.Get("color")) + ")"
 			}
 			return "BoxShadow(color: " + color + ", offset: Offset(" + num("x") + ", " + num("y") + "), blurRadius: " + num("blur") + ", spreadRadius: " + num("spread") + ")"
 		case "Corners":
@@ -558,6 +560,17 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 	if node.Kind != cdsl.Call {
 		e.fail(node, "This Dart action must be a callback or action constructor.")
 	}
+	// A package's action: what its custom/<Module>.dart's actions do.
+	if pkg, hook := cdsl.FindAction(node.Name); hook != nil {
+		code := "studioRunPackageAction(context, " + q(pkg.Package) + ", " + e.hookSource(pkg, "actions") + "[" + q(node.Name[len(pkg.Module)+1:]) + "], " + e.hookParams(node, s)
+		if node.Args.Has("onDone") {
+			code += ", onDone: " + e.callback(node.Args.Get("onDone"), s)
+		}
+		if node.Args.Has("onError") {
+			code += ", onError: " + e.callback(node.Args.Get("onError"), s)
+		}
+		return code + ");"
+	}
 	a := node.Args
 	switch node.Name {
 	case "Actions":
@@ -733,6 +746,36 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 	return ""
 }
 
+// hookSource is a package's triggers or actions: its custom/<Module>.dart's
+// class <Module>, whose triggers and actions are maps by name.
+func (e *emitter) hookSource(pkg *cdsl.PackageHooks, what string) string {
+	seen := false
+	for _, existing := range e.modules {
+		seen = seen || existing == pkg.Module
+	}
+	if !seen {
+		e.modules = append(e.modules, pkg.Module)
+	}
+	return pkg.Module + "." + what
+}
+
+// hookParams are what a trigger or an action is given, as a map (an
+// action's onDone and onError aside).
+func (e *emitter) hookParams(node *cdsl.Expr, s scope) string {
+	if node == nil || node.Kind != cdsl.Call {
+		return "<String, dynamic>{}"
+	}
+	_, action := cdsl.FindAction(node.Name)
+	var entries []string
+	for _, key := range node.Args.Keys() {
+		if action != nil && (key == "onDone" || key == "onError") {
+			continue
+		}
+		entries = append(entries, q(key)+": "+e.expr(node.Args.Get(key), s))
+	}
+	return "<String, dynamic>{" + strings.Join(entries, ", ") + "}"
+}
+
 func (e *emitter) callback(node *cdsl.Expr, s scope) string {
 	return "(event) { " + e.action(node, s) + " }"
 }
@@ -743,10 +786,34 @@ var eventWord = regexp.MustCompile(`\bevent\b`)
 // event only when the action reads one.
 func (e *emitter) handler(node *cdsl.Expr, s scope) string {
 	body := e.action(node, s)
-	if eventWord.MatchString(body) {
+	if eventWord.MatchString(withoutCallbacks(body)) {
 		return "() { final event = <String, dynamic>{}; " + body + " }"
 	}
 	return "() { " + body + " }"
+}
+
+// withoutCallbacks is code without the callbacks in it ((event) { … }, a
+// package action's onDone): what reads event there reads its own.
+func withoutCallbacks(code string) string {
+	for {
+		start := strings.Index(code, "(event) {")
+		if start < 0 {
+			return code
+		}
+		depth, end := 0, len(code)
+		for i := start + len("(event) "); i < len(code); i++ {
+			if code[i] == '{' {
+				depth++
+			} else if code[i] == '}' {
+				depth--
+				if depth == 0 {
+					end = i + 1
+					break
+				}
+			}
+		}
+		code = code[:start] + code[end:]
+	}
 }
 
 // children is a widget's children. lazy where the parent lays its children
@@ -763,6 +830,17 @@ func (e *emitter) children(node *cdsl.Expr, s scope, lazy ...bool) string {
 	}
 	items := make([]string, 0, len(node.Items))
 	for _, item := range node.Items {
+		// A Fragment's children are the list's own.
+		if item.IsCall("Fragment") {
+			e.args(item, "children")
+			items = append(items, "..."+e.children(item.Arg("children"), s, lazy...))
+			continue
+		}
+		// A component that builds a Fragment: its widgets (items) are the list's own.
+		if custom := e.components[item.Name]; item.Kind == cdsl.Call && custom != nil && custom != e.definition && spreads(custom.analysis) {
+			items = append(items, "..."+strings.TrimPrefix(e.widgetCall(item, s), "const ")+".items(context)")
+			continue
+		}
 		if item.IsCall("ForEach") {
 			e.args(item, "items as indexAs limit child empty")
 			seq := "items" + strconv.Itoa(e.serial)
@@ -925,13 +1003,22 @@ func (e *emitter) emit() string {
 	rootDefaults := e.defaults(analysis.Options, root)
 	type body struct{ id, code string }
 	var bodies []body
+	// A component that builds a Fragment: its widgets are items(), spread into
+	// a parent's children list; on its own, a full-width vertical stack.
+	spreading := spreads(analysis) && strings.HasPrefix(e.definition.documentID, "component:")
 	for _, variant := range analysis.Variants {
 		local := cdsl.CallItems(variant.Arg("options"))
 		options := optionsMark
 		if len(local) > 0 {
 			options = "variantOptions"
 		}
-		code := e.widget(variant.Arg("build"), scope{options: options, aliases: root.aliases})
+		var code string
+		if spreading {
+			e.args(variant.Arg("build"), "children")
+			code = e.children(variant.Arg("build").Arg("children"), scope{options: options, aliases: root.aliases})
+		} else {
+			code = e.widget(variant.Arg("build"), scope{options: options, aliases: root.aliases})
+		}
 		localDefaults := ""
 		if len(local) > 0 {
 			localDefaults = e.defaults(local, root)
@@ -1034,6 +1121,9 @@ func (e *emitter) emit() string {
 	}
 	constructor := "const " + className + "({" + strings.Join(parameters, ", ") + "});"
 	build := "@override\n  Widget build(BuildContext context) {\n" + code + "\n  }"
+	if spreading {
+		build = "@override\n  Widget build(BuildContext context) {\nreturn StudioFlex(direction: Axis.vertical, crossAxisAlignment: CrossAxisAlignment.stretch, children: items(context));\n  }\n  List<Widget> items(BuildContext context) {\n" + code + "\n  }"
+	}
 	fills := len(analysis.Variants) > 0
 	for _, variant := range analysis.Variants {
 		b := variant.Arg("build")
@@ -1123,3 +1213,19 @@ var bundledPlatform = func() map[string]bool {
 }()
 
 var platformCase = regexp.MustCompile(`case '([A-Za-z]+)':`)
+
+// spreads is whether a component's Fragment spreads into a parent's
+// children list (cdsl.FragmentBuild): not one that fetches its own data,
+// whose data is a widget around it.
+func spreads(a *cdsl.Analysis) bool {
+	if !cdsl.FragmentBuild(a) {
+		return false
+	}
+	data, _ := pagedata.ReadComponentData(a.Root)
+	for _, item := range data {
+		if item.Source != "client" {
+			return false
+		}
+	}
+	return true
+}

@@ -1,3 +1,4 @@
+import { builtProject } from "../../../../lib/studio/packages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { IconType } from "react-icons";
@@ -104,7 +105,9 @@ export function StudioRelease({
       pages: project.pages,
       shellSource: project.shellSource,
       entryPageId: project.entryPageId,
-      componentSources: project.componentSources,
+      // With its Duet packages' components beside its own (packages.ts).
+      componentSources: builtProject(project).project.componentSources,
+      libSource: builtProject(project).project.libSource,
       language: project.language,
       dartProject: project.dartProject,
       config: project.config,

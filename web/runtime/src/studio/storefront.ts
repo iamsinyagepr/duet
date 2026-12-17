@@ -1203,39 +1203,85 @@ export class Storefront {
     this.following = controller;
     if (!this.connected) return;
     try {
-      const token = await this.ensure();
-      const api = this._api;
-      const response = await fetch(api.baseUrl.replace(/\/+$/, "") + `/api/v1/orders/${api.segment(orderId)}/events`, {
-        headers: { Accept: "text/event-stream", Authorization: "Bearer " + token },
-        signal: controller.signal,
-      });
-      if (!response.ok || !response.body) return;
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += value;
-        let end: number;
-        while ((end = buffer.indexOf("\n\n")) >= 0) {
-          const block = buffer.slice(0, end);
-          buffer = buffer.slice(end + 2);
-          let type = "message",
-            data = "";
-          for (const line of block.split("\n")) {
-            if (line.startsWith("event:")) type = line.slice(6).trim();
-            else if (line.startsWith("data:")) data += line.slice(5).trim();
-          }
-          try {
-            this.onOrderEvent(orderId, type, data ? JSON.parse(data) : {});
-          } catch {
-            // One unreadable event isn't the end of the stream.
-          }
-        }
-      }
+      await this.readStream(`/orders/${this._api.segment(orderId)}/events`, controller.signal, (type, event) => this.onOrderEvent(orderId, type, event));
     } catch {
       // Live updates stop; the order is still there to reopen.
     }
+  }
+
+  /**
+   * One of the API's event streams, read until it ends or signal aborts
+   * (fetch, not EventSource: it sends the bearer token). "refused" when the
+   * API won't open it (not signed in, not the store's staff, none such).
+   */
+  private async readStream(path: string, signal: AbortSignal, onEvent: (type: string, event: Json) => void, onOpen?: () => void): Promise<"ended" | "refused"> {
+    const token = await this.ensure();
+    const api = this._api;
+    const response = await fetch(api.baseUrl.replace(/\/+$/, "") + "/api/v1" + path, {
+      headers: { Accept: "text/event-stream", Authorization: "Bearer " + token },
+      signal,
+    });
+    if (response.status >= 400 && response.status < 500) return "refused";
+    if (!response.ok || !response.body) return "ended";
+    onOpen?.();
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return "ended";
+      buffer += value;
+      let end: number;
+      while ((end = buffer.indexOf("\n\n")) >= 0) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        let type = "message",
+          data = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) type = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        }
+        // A comment (the heartbeat) is no event.
+        if (!data) continue;
+        try {
+          onEvent(type, JSON.parse(data));
+        } catch {
+          // One unreadable event isn't the end of the stream.
+        }
+      }
+    }
+  }
+
+  /**
+   * Live data: one of the API's event streams followed until the returned
+   * stop is called, onChange on each event. Dropped, it's opened again (2 s,
+   * then longer, at most a minute) and onChange says what changed meanwhile;
+   * refused, it stops: the data is still shown, only not live.
+   */
+  watch(path: string, onChange: () => void): () => void {
+    const controller = new AbortController();
+    if (!this.connected) return () => {};
+    void (async () => {
+      let wait = 2000;
+      let reopened = false;
+      while (!controller.signal.aborted) {
+        try {
+          // A driver's position isn't a change to ask for again: it moves every few seconds.
+          const ended = await this.readStream(path, controller.signal, (type) => type !== "driver_location" && onChange(), () => {
+            // Open again after a drop: what changed while it was away.
+            if (reopened) onChange();
+            reopened = true;
+            wait = 2000;
+          });
+          if (ended === "refused") return;
+        } catch {
+          // Dropped: opened again below.
+        }
+        if (controller.signal.aborted) return;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        wait = Math.min(wait * 2, 60_000);
+      }
+    })();
+    return () => controller.abort();
   }
 
   private onOrderEvent(orderId: string, type: string, event: Json) {

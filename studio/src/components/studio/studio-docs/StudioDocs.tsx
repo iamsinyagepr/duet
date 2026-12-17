@@ -1,6 +1,7 @@
-import { CrossLink } from '../../CrossLink';
-import { useState } from "react";
-import { MdArrowForward, MdSearch } from "react-icons/md";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MdMenuBook, MdSearch } from "react-icons/md";
+import { docsSearchText } from "../../../lib/studio/docsMarkdown";
+import { DocsGuide, useGuides, type GuideLink } from "./DocsGuide";
 import { constructors, functions, tokenFamilies } from "../../../lib/studio/registry";
 import { sdkResponseReferences, bindingFields } from "../../../lib/studio/dataBindings";
 import { CLIENT_RESOURCES } from "../../../lib/studio/pageData";
@@ -12,14 +13,48 @@ export function StudioDocs({
   embedded = false,
   publicDocs = false,
   initialGroup = "All references",
+  initialGuide = "",
+  action,
+  studioIntro = true,
 }: {
   initialSearch?: string;
   embedded?: boolean;
   publicDocs?: boolean;
   initialGroup?: string;
+  /** A guide to open on: its path, "/docs/best-practices", and a heading's id after # if at one. */
+  initialGuide?: string;
+  /** The heading's link, beside the title (not embedded). */
+  action?: ReactNode;
+  /** The Getting started notes on Studio's own screens: not in duet code's editor. */
+  studioIntro?: boolean;
 }) {
   const [search, setSearch] = useState(initialSearch),
-    [group, setGroup] = useState(initialGroup);
+    [group, setGroup] = useState(initialGroup),
+    // The guide open (its path), or "" for the reference.
+    [guide, setGuide] = useState(initialGuide.split("#")[0]);
+  const { guides, failed } = useGuides();
+  const content = useRef<HTMLDivElement>(null);
+  const [heading, setHeading] = useState(initialGuide.split("#")[1] ?? "");
+  const openGuide = guides.find((page) => page.path === guide);
+  const showGuide = (path: string, hash = "") => {
+    setGuide(path);
+    setSearch("");
+    setHeading(hash);
+  };
+  const followLink = (link: GuideLink) => {
+    if ("guide" in link) showGuide(link.guide, link.hash);
+    else if ("reference" in link) {
+      setGuide("");
+      setGroup("All references");
+    }
+  };
+  // A guide opened: at its top, or at the heading its link names.
+  useEffect(() => {
+    if (!openGuide) return;
+    const target = heading ? content.current?.querySelector(`#guide-${CSS.escape(heading)}`) : content.current;
+    target?.scrollIntoView({ block: "start" });
+  }, [openGuide, heading]);
+  const [allGuides, setAllGuides] = useState(false);
   const entries = [...constructors, ...functions, ...sdkResponseReferences],
     groups = [
       "All references",
@@ -42,6 +77,21 @@ export function StudioDocs({
           Object.keys(item.parameters).join(" "),
       ),
   );
+  // The entry named exactly what's searched first (Text before SignIn, which
+  // mentions text), then names that start with it, then the rest as they are.
+  const query = search.trim().toLowerCase();
+  const rank = (name: string) => (name.toLowerCase() === query ? 0 : name.toLowerCase().startsWith(query) ? 1 : 2);
+  if (query) filtered.sort((a, b) => rank(a.name) - rank(b.name));
+  const exact = query ? filtered.find((item) => item.name.toLowerCase() === query) : undefined;
+  // Guides: for a widget's own name, those that show it in code (`Text(`);
+  // otherwise those that say the words. The first few, unless asked for all.
+  const guideMatches = !query
+    ? []
+    : exact
+      ? guides.filter((page) => page.body.includes("`" + exact.name + "(") || page.body.includes(exact.name + "(")).slice(0, 4)
+      : guides.filter((page) => docsSearchText(page).includes(query));
+  const matchingGuides = exact || allGuides ? guideMatches : guideMatches.slice(0, 5);
+  const moreGuides = guideMatches.length - matchingGuides.length;
   const bindings: [string, string[]][] = [
     ["viewport", ["width", "height"]],
     ["route", ["path", "pattern", "pageId"]],
@@ -93,10 +143,7 @@ export function StudioDocs({
               construct.
             </p>
           </div>
-          <CrossLink app="console" to="/new" className="studio-primary">
-            Try in a project
-            <MdArrowForward />
-          </CrossLink>
+          {action}
         </div>
       )}
       <div className="studio-docs-layout">
@@ -116,24 +163,80 @@ export function StudioDocs({
                   setGroup("All references");
                 }
               }}
-              placeholder="Find a constructor, token or binding"
+              placeholder="Search the guides and reference"
             />
           </label>
+          {guides.length > 0 && (
+            <nav aria-label="Guides" className="studio-docs-guides">
+              <h3>Guides</h3>
+              {guides.map((page) => (
+                <button
+                  type="button"
+                  key={page.path}
+                  aria-pressed={!search && guide === page.path}
+                  title={page.description}
+                  onClick={() => showGuide(page.path)}
+                >
+                  {page.nav}
+                </button>
+              ))}
+            </nav>
+          )}
           <nav aria-label="Reference categories">
-            {groups.map((value) => (
+            {guides.length > 0 && <h3>Reference</h3>}
+            {groups
+              .filter((value) => studioIntro || value !== "Getting started")
+              .map((value) => (
               <button
                 type="button"
                 key={value}
-                aria-pressed={group === value}
-                onClick={() => setGroup(value)}
+                aria-pressed={!(openGuide && !search) && group === value}
+                onClick={() => {
+                  setGroup(value);
+                  setGuide("");
+                }}
               >
                 {value}
               </button>
             ))}
           </nav>
         </aside>
-        <div className="studio-docs-content">
-          {intro && !search && (
+        <div className="studio-docs-content" ref={content}>
+          {openGuide && !search ? (
+            <DocsGuide page={openGuide} onLink={followLink} />
+          ) : (
+          <>
+          {failed && guide && <p className="studio-muted">The guides couldn't be loaded: {failed}</p>}
+          {exact && matchingGuides.length > 0 && (
+            <p className="studio-docs-guide-chips">
+              <MdMenuBook aria-hidden="true" />
+              <span>{exact.name} in the guides:</span>
+              {matchingGuides.map((page) => (
+                <button type="button" key={page.path} onClick={() => showGuide(page.path)}>
+                  {page.nav}
+                </button>
+              ))}
+            </p>
+          )}
+          {!exact && matchingGuides.length > 0 && (
+            <section className="studio-docs-guide-results" aria-label="Guides">
+              {matchingGuides.map((page) => (
+                <button type="button" key={page.path} onClick={() => showGuide(page.path)}>
+                  <MdMenuBook aria-hidden="true" />
+                  <span>
+                    <strong>{page.nav}</strong>
+                    <small>{page.description}</small>
+                  </span>
+                </button>
+              ))}
+              {moreGuides > 0 && (
+                <button type="button" className="studio-docs-guide-more" onClick={() => setAllGuides(true)}>
+                  {moreGuides} more {moreGuides === 1 ? "guide" : "guides"} say “{search.trim()}”
+                </button>
+              )}
+            </section>
+          )}
+          {studioIntro && intro && !search && (
             <section className="studio-docs-intro">
               <span className="studio-pill">GETTING STARTED</span>
               <h2>A file is a header and its blocks.</h2>
@@ -817,13 +920,16 @@ Form(id: "contact", onSubmit: ShowMessage(message: "Thanks, \${form.values.name}
           )}
           {search &&
             !filtered.length &&
+            !matchingGuides.length &&
             !(showTokens && filteredTokens.length) &&
             !showBindings && (
               <p className="studio-muted">
-                No references match this search. Try a constructor, parameter,
-                token or binding name.
+                Nothing matches this search. Try a widget, parameter, token
+                or binding name, or a word from a guide.
               </p>
             )}
+          </>
+          )}
         </div>
       </div>
     </div>

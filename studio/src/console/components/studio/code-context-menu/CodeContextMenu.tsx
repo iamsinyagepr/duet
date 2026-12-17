@@ -19,7 +19,7 @@ import type { CodeMenuRequest, PickerRequest } from "../../../../components/stud
 import { imageAlt, pickImageFile, valueMenu, type ValueCardKind } from "../../../functions/studio/value-menu/index";
 import { cdslString } from "../../../../lib/studio/sourceEdits";
 import { BorderCard, GradientCard, IconPickerCard, ImageDataCard } from "../value-cards/ValueCards";
-import { MdChatBubbleOutline } from "react-icons/md";
+import { MdChatBubbleOutline, MdCode, MdMenuBook } from "react-icons/md";
 import PromptAtCard from "../prompt-at-card/PromptAtCard";
 
 /**
@@ -47,6 +47,8 @@ export function CodeContextMenu({
   only,
   onProperty,
   onPromptAt,
+  onOpenCode,
+  onOpenDocs,
 }: {
   request: CodeMenuRequest;
   source: string;
@@ -77,6 +79,10 @@ export function CodeContextMenu({
    * widget there; `label` says where for the box's title.
    */
   onPromptAt?: { label: (at: { offset: number; widget?: string }) => string; send: (text: string, at: { offset: number; widget?: string }) => Promise<"foreman" | "claude"> };
+  /** "Open in code" (a host whose code isn't already where the menu is: duet dev's page): the widget's source, in the code editor. */
+  onOpenCode?: () => void;
+  /** "Docs: Card": the widget's entry in the reference (its name: a built-in's, or a component's). */
+  onOpenDocs?: (name: string) => void;
 }) {
   const [prompting, setPromptingState] = useState(false);
   const setPrompting = () => {
@@ -404,6 +410,15 @@ export function CodeContextMenu({
         onClose={onClose}
       />
     );
+  // Above the edits: where to read more about this widget, and its code.
+  if (!only) {
+    const go: MenuItem[] = [];
+    if (onOpenCode) go.push({ label: "Open in code", icon: <MdCode />, onSelect: onOpenCode });
+    const named = target.widget ? displayName(target.widget.call.name) : undefined;
+    if (onOpenDocs && named && !components.get(named)?.variants)
+      go.push({ label: "Docs: " + named, icon: <MdMenuBook />, onSelect: () => onOpenDocs(named) });
+    if (go.length) items.unshift({ ...go[0], section: "Go to" }, ...go.slice(1));
+  }
   // First, above the edits: a request in words about this place.
   if (onPromptAt && !only)
     items.unshift({ section: "Claude", label: "Prompt at…", icon: <MdChatBubbleOutline />, hint: promptTarget.widget, onSelect: setPrompting });

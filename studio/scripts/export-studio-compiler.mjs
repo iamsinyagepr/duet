@@ -628,6 +628,19 @@ record("project-layout", {
       variants: [Variant(id: "default", label: "Default", build: Column(children: [Text(child: options.title, weight: FontWeight.bold), Outlet(), Text(child: "Footer")]))])`,
   },
 });
+// Fragment: its children spread into a list, a component that builds one too
+// (items()), and either on its own a full-width vertical stack.
+record("project-fragment", {
+  name: "Fragments",
+  pages: [page("home", 'Column(gap: Space.md, children: [Text(child: "Before"), Fragment(children: [Text(child: "One"), If(condition: true, then: Text(child: "Two"))]), PriceLines(label: "Pizza"), Row(children: [PriceLines(), Text(child: "End")]), Box(child: PriceLines()), Box(child: Fragment(children: [Text(child: "Alone")]))])')],
+  entryPageId: "home",
+  shellSource: "",
+  componentSources: {
+    PriceLines: `Component(dsl: 1, id: "custom/price-lines", name: "PriceLines", kind: Kind.section, description: "Two lines",
+      options: [StringOption(name: "label", label: "Label", maxLength: 40, default: "Dish")],
+      variants: [Variant(id: "default", label: "Default", build: Fragment(children: [Text(child: options.label), Text(child: "From R89")]))])`,
+  },
+});
 // A component's own data: fetched where it's drawn, its params from its options.
 record("project-component-data", {
   name: "Component data",

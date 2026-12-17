@@ -39,6 +39,11 @@ const ENTRIES = [
   "lib/studio/sourceTree.ts",
   "lib/studio/sourceMoves.ts",
   "lib/studio/migrateImports.ts",
+  // The screens a preview takes (Devices).
+  "lib/studio/devices.ts",
+  "lib/studio/projectTypes.ts",
+  "lib/studio/viewportLock.ts",
+  "lib/studio/resizeUnit.ts",
   "console/components/studio/config-dialog/ConfigDialog.tsx",
   "constants/ui/index.ts",
   // The code editor, and Claude (its panel, the session core and the language reference it reads).
@@ -47,9 +52,11 @@ const ENTRIES = [
   "console/components/studio/claude-panel/ClaudePanel.tsx",
   "console/functions/studio/claude-core/index.ts",
   "lib/studio/claudeWorkspace.ts",
+  // Docs: the guides (duet/docs, docsGuides.ts is ours: from duet dev) and the reference.
+  "components/studio/studio-docs/StudioDocs.tsx",
 ];
 // Ours, never copied over.
-const OWN = /[\\/](platform([\\/]index)?|api[\\/](client|types)|console[\\/]functions[\\/]shell([\\/]index)?|components[\\/]ui|config-dialog[\\/]AppIdentity)(\.tsx?)?$/;
+const OWN = /[\\/](platform([\\/]index)?|api[\\/](client|types)|console[\\/]functions[\\/]shell([\\/]index)?|components[\\/]ui|config-dialog[\\/]AppIdentity|lib[\\/]studio[\\/]docsGuides)(\.tsx?)?$/;
 
 const result = await build({
   entryPoints: ENTRIES.map((entry) => join(src, entry)),
@@ -169,6 +176,7 @@ for (const own of [
   "components/ui.tsx",
   "console/components/studio/config-dialog/AppIdentity.tsx",
   "api/types.ts",
+  "lib/studio/docsGuides.ts",
 ]) {
   if (!existsSync(join(here, "src/own", own))) throw new Error(`src/own/${own} is missing`);
   mkdirSync(dirname(join(out, own)), { recursive: true });

@@ -12,7 +12,8 @@ import (
 // anything else: Load it). The project it's made from is left as it was.
 func (l *Loaded) Patched(documentID, source string) (patched *Loaded, ok bool) {
 	file := l.FileFor(documentID)
-	if file == nil {
+	// A clash with a package may be what changed: read in full, to see.
+	if file == nil || l.clashed[documentID] || (len(l.Packages) > 0 && (documentID == "lib" || documentID == "types")) {
 		return nil, false
 	}
 	next := *l
@@ -28,7 +29,8 @@ func (l *Loaded) Patched(documentID, source string) (patched *Loaded, ok bool) {
 	}
 	switch {
 	case documentID == "lib":
-		next.Project.LibSource = source
+		lib, _ := withPackageLib(source, l.packageLets)
+		next.Project.LibSource = lib
 	case len(documentID) > len("component:") && documentID[:len("component:")] == "component:":
 		name := documentID[len("component:"):]
 		if l.Project.ComponentSources == nil || !l.Project.ComponentSources.Has(name) {
@@ -70,6 +72,7 @@ func (l *Loaded) Patched(documentID, source string) (patched *Loaded, ok bool) {
 		if len(fields.Problems) > 0 {
 			next.Problems[documentID] = fields.Problems
 		}
+		next.readDataFiles(documentID)
 	}
 	return &next, true
 }

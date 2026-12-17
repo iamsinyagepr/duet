@@ -52,8 +52,11 @@ type emitter struct {
 	imports map[string]map[string]bool
 	deps    []*definition
 	serial  int
-	steps   int
-	parts   map[string]bool
+	// spreading is the component call being drawn in a children list whose
+	// Fragment spreads into it (childItems): it's given spread.
+	spreading *cdsl.Expr
+	steps     int
+	parts     map[string]bool
 	// warnings are things that compile but don't work on the web yet.
 	warnings []warning
 	// clientData are the page's Data fetched in the browser (pageRoute):
@@ -415,6 +418,18 @@ func (e *emitter) action(node *cdsl.Expr, s scope) string {
 		e.fail(node, "This action must be a callback or action constructor.")
 	}
 	a := node.Args
+	// A package's action: what its custom/<Module>.tsx's actions do.
+	if pkg, hook := cdsl.FindAction(node.Name); hook != nil {
+		done, failed := "undefined", "undefined"
+		if a.Has("onDone") {
+			done = e.callback(a.Get("onDone"), s)
+		}
+		if a.Has("onError") {
+			failed = e.callback(a.Get("onError"), s)
+		}
+		return "rt.runPackageAction(" + q(pkg.Package) + ", " + e.hookSource(node, pkg, "actions") + "?.[" + q(node.Name[len(pkg.Module)+1:]) + "], " +
+			e.hookParams(node, s) + ", " + done + ", " + failed + ");"
+	}
 	switch node.Name {
 	case "Actions":
 		actions := a.Get("actions")
@@ -583,6 +598,39 @@ func (e *emitter) paramEntries(list *cdsl.Expr, s scope) []string {
 	return entries
 }
 
+// hookSource is a package's triggers or actions: what its custom/<Module>.tsx
+// exports as triggers and actions (undefined, and a warning, without one).
+func (e *emitter) hookSource(node *cdsl.Expr, pkg *cdsl.PackageHooks, what string) string {
+	if _, given := e.in.Custom[pkg.Module]; !given {
+		e.warn(node, "The package "+pkg.Package+" has no custom/"+pkg.Module+".tsx: its "+what+" do nothing on the website.")
+		return "undefined"
+	}
+	local := pkg.Module + "_" + what
+	e.use("../custom/"+pkg.Module, what+" as "+local)
+	return local
+}
+
+// hookParams are what a trigger or an action is given, as an object (its
+// onDone and onError aside).
+func (e *emitter) hookParams(node *cdsl.Expr, s scope) string {
+	if node == nil || node.Kind != cdsl.Call {
+		return "{}"
+	}
+	var entries []string
+	for _, key := range node.Args.Keys() {
+		if node.Name != "" && (key == "onDone" || key == "onError") {
+			if _, hook := cdsl.FindAction(node.Name); hook != nil {
+				continue
+			}
+		}
+		entries = append(entries, q(key)+": "+e.expr(node.Args.Get(key), s))
+	}
+	if len(entries) == 0 {
+		return "{}"
+	}
+	return "{ " + strings.Join(entries, ", ") + " }"
+}
+
 func (e *emitter) callback(node *cdsl.Expr, s scope) string {
 	return "(event: rt.Event) => { " + e.action(node, s) + " }"
 }
@@ -676,7 +724,7 @@ func list(items []string) string {
 }
 
 // children compiles a literal list of widgets into a JS array expression,
-// with If and ForEach expanded in place.
+// with If, ForEach and Fragment expanded in place.
 func (e *emitter) children(node *cdsl.Expr, s scope) string {
 	if node == nil {
 		return "[]"
@@ -684,9 +732,28 @@ func (e *emitter) children(node *cdsl.Expr, s scope) string {
 	if node.Kind != cdsl.List {
 		e.fail(node, "Widget children must be a literal list.")
 	}
+	return list(e.childItems(node, s, "c"))
+}
+
+// childItems is a children list's elements, each keyed by its place
+// (prefix and index): a Fragment's are its parent's, keyed apart.
+func (e *emitter) childItems(node *cdsl.Expr, s scope, prefix string) []string {
 	items := make([]string, 0, len(node.Items))
 	for i, item := range node.Items {
-		key := q("c" + strconv.Itoa(i))
+		key := q(prefix + strconv.Itoa(i))
+		if item.IsCall("Fragment") {
+			if inner := item.Arg("children"); inner != nil && inner.Kind == cdsl.List {
+				items = append(items, e.childItems(inner, s, prefix+strconv.Itoa(i)+"_")...)
+				continue
+			}
+		}
+		// A component that builds a Fragment: its widgets are the list's own.
+		if custom := e.components[item.Name]; item.Kind == cdsl.Call && custom != nil && custom != e.def && spreads(custom.analysis) {
+			e.spreading = item
+			items = append(items, e.widget(item, s, key))
+			e.spreading = nil
+			continue
+		}
 		if item.IsCall("ForEach") {
 			items = append(items, "..."+e.forEach(item, s, key))
 			continue
@@ -702,7 +769,7 @@ func (e *emitter) children(node *cdsl.Expr, s scope) string {
 		}
 		items = append(items, e.widget(item, s, key))
 	}
-	return list(items)
+	return items
 }
 
 // forEach is a ForEach as an array of keyed elements.
@@ -852,9 +919,32 @@ func (e *emitter) widgetElement(node *cdsl.Expr, s scope, key string) string {
 		// On its own, a full-width vertical stack, as the preview lays it out.
 		return element("W.Flex", key, []string{`direction="vertical"`, `crossAxisAlignment="stretch"`,
 			"children={[..." + e.forEach(node, s, q("e")) + "]}"})
+	case "Fragment":
+		// In a children list its children are the list's (childItems); on
+		// its own, a full-width vertical stack, as a ForEach is.
+		return element("W.Flex", key, []string{`direction="vertical"`, `crossAxisAlignment="stretch"`,
+			"children={" + e.children(a.Get("children"), s) + "}"})
 	case "Outlet":
 		// What the component was given (child:), where it goes.
 		return "(props.child ?? null)"
+	case "On":
+		// A package's trigger: what its custom/<Module>.tsx's triggers start, while it's drawn.
+		trigger := a.Get("trigger")
+		name := cdsl.TriggerName(trigger)
+		pkg, hook := cdsl.FindTrigger(name)
+		if hook == nil {
+			e.fail(node, name+" isn't one of the project's packages' triggers.")
+		}
+		props := []string{
+			"pkg={" + q(pkg.Package) + "}",
+			"source={" + e.hookSource(node, pkg, "triggers") + "?.[" + q(name[len(pkg.Module)+1:]) + "]}",
+			"params={" + e.hookParams(trigger, s) + "}",
+			"run={" + e.callback(a.Get("do"), s) + "}",
+		}
+		if a.Has("child") {
+			props = append(props, prop("child", e.widget(a.Get("child"), s, "")))
+		}
+		return element("W.On", key, props)
 	case "Custom":
 		// The project's own widget: src/custom/<Name>.tsx's default export.
 		name := cdsl.LiteralValue(a.Get("name")).String()
@@ -1010,6 +1100,9 @@ func (e *emitter) component(node *cdsl.Expr, custom *definition, s scope, key st
 	if len(handlers) > 0 {
 		props = append(props, "actions={{ "+strings.Join(handlers, ", ")+" }}")
 	}
+	if e.spreading == node {
+		props = append(props, "spread")
+	}
 	return element(custom.name, key, props)
 }
 
@@ -1068,6 +1161,14 @@ func (e *emitter) emit() string {
 		if len(local) > 0 {
 			s = scope{options: "vo", aliases: root.aliases}
 			prelude = "const vo: Record<string, unknown> = { ...o, " + strings.Join(e.defaults(local, root), ", ") + ", ...props.options };\n"
+		}
+		if spreads(analysis) && strings.HasPrefix(e.def.documentID, "component:") {
+			// Its Fragment's widgets: the parent list's own when it's drawn in
+			// one (spread), else a full-width vertical stack.
+			items := e.children(variant.Arg("build").Arg("children"), s)
+			stack := element("W.Flex", "", []string{`direction="vertical"`, `crossAxisAlignment="stretch"`, "children={items}"})
+			bodies = append(bodies, body{cdsl.LiteralValue(variant.Arg("id")).String(), prelude + "const items = " + items + ";\nreturn props.spread ? <>{items}</> : " + stack + ";"})
+			continue
 		}
 		code := e.widget(variant.Arg("build"), s, "")
 		bodies = append(bodies, body{cdsl.LiteralValue(variant.Arg("id")).String(), prelude + "return " + block(code) + ";"})

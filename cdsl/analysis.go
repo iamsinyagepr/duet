@@ -377,6 +377,10 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		case Conditional:
 			return isAction(node.Yes) && isAction(node.No)
 		case Call:
+			// A package's (an unknown one of a package's says so itself).
+			if module, _, found := strings.Cut(node.Name, "."); found && IsModule(module) {
+				return true
+			}
 			entry := registry.Constructors[node.Name]
 			return entry != nil && entry.Group == "Actions"
 		}
@@ -534,8 +538,20 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 		if definition == nil {
 			definition = registry.Functions[node.Name]
 		}
+		// A package's action: Notifications.enable(…).
+		var packageAction *Hook
 		if definition == nil {
-			issue(node, "Unsupported constructor or function: "+node.Name)
+			if _, hook := FindAction(node.Name); hook != nil {
+				packageAction = hook
+				definition = hookEntry(node.Name, hook, true)
+			}
+		}
+		if definition == nil {
+			if module, _, found := strings.Cut(node.Name, "."); found && IsModule(module) {
+				issue(node, module+" has no action "+node.Name[len(module)+1:]+": its package's duet.json lists what it has.")
+			} else {
+				issue(node, "Unsupported constructor or function: "+node.Name)
+			}
 			for _, child := range Children(node) {
 				visit(child, scope, node, "")
 			}
@@ -853,6 +869,30 @@ func AnalyzeSource(source string, ctx Context) *Analysis {
 				continue
 			}
 			if node == root && (key == "route" || key == "data") {
+				continue
+			}
+			// On's trigger: a package's (Notifications.message), and what it's given.
+			if node.Name == "On" && key == "trigger" {
+				checkTrigger(value, scope, visit, issue)
+				continue
+			}
+			// What a trigger's or an action's event holds, where it's given.
+			if node.Name == "On" && key == "do" {
+				next := scope.clone()
+				if _, hook := FindTrigger(triggerName(node.Arg("trigger"))); hook != nil {
+					next["event"] = eventScope(hook.Event)
+				}
+				visit(value, next, node, key)
+				continue
+			}
+			if packageAction != nil && (key == "onDone" || key == "onError") {
+				next := scope.clone()
+				if key == "onDone" {
+					next["event"] = eventScope(packageAction.Event)
+				} else {
+					next["event"] = eventScope(errorEvent)
+				}
+				visit(value, next, node, key)
 				continue
 			}
 			if node == root && key == "seo" {

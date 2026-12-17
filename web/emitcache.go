@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/iamsinyagepr/duet/cdsl"
 	"hash"
 	"sort"
 	"sync"
@@ -49,9 +50,11 @@ func sharedKey(in *Input) hash.Hash {
 	write("entry", in.EntryPageID)
 	write("config", in.Config)
 	write("lib", in.LibSource)
+	write("types", cdsl.ProjectTypesSnapshot())
 	write("messages", in.Messages)
 	write("language", in.Language)
 	write("api", in.APIURL)
+	write("packageSettings", in.PackageSettings)
 	write("store", in.StoreID)
 	write("site", in.Site)
 	write("auth", in.Auth)

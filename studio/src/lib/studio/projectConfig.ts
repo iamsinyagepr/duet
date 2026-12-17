@@ -39,6 +39,31 @@ export interface StudioConfig {
   breakpoints?: { tablet: number; desktop: number };
   /** The typeface everything is set in, a Google Fonts family ("Inter"); absent is Plus Jakarta Sans. */
   font?: string;
+  /** The phone's status bar (top) and navigation bar (bottom, Android): absent leaves them as the system draws them. */
+  systemBars?: SystemBarsStyle;
+}
+
+/** A phone's system bar: its colour (a colour token, or "transparent") and its icons (auto: dark on a light colour, light on a dark one). */
+export interface SystemBarStyle {
+  color?: string;
+  icons?: "auto" | "light" | "dark";
+}
+export interface SystemBarsStyle {
+  status?: SystemBarStyle;
+  navigation?: SystemBarStyle;
+}
+
+/** Whether a systemBars setting is one Config takes: status and navigation, each a token or transparent and an icon style. */
+export function validSystemBars(value: unknown, colors: unknown): value is SystemBarsStyle {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.entries(value as Record<string, unknown>).every(([side, bar]) => {
+    if ((side !== "status" && side !== "navigation") || !bar || typeof bar !== "object" || Array.isArray(bar)) return false;
+    return Object.entries(bar as Record<string, unknown>).every(([key, given]) =>
+      key === "color"
+        ? typeof given === "string" && (given === "transparent" || builtInToken("colors", given) || (!!colors && typeof colors === "object" && Object.hasOwn(colors, given)))
+        : key === "icons" && (given === "auto" || given === "light" || given === "dark"),
+    );
+  });
 }
 
 /** A project's breakpoints: its own, or 768 and 1024. */
@@ -226,11 +251,13 @@ export function validStudioConfig(
           "notice",
           "breakpoints",
           "font",
+          "systemBars",
         ].includes(key),
     ) ||
     (item.font !== undefined && (typeof item.font !== "string" || !FONT_FAMILY.test(item.font))) ||
     (item.breakpoints !== undefined && !validBreakpoints(item.breakpoints)) ||
     (item.notice !== undefined && !validNoticeStyle(item.notice, item.colors)) ||
+    (item.systemBars !== undefined && !validSystemBars(item.systemBars, item.colors)) ||
     (item.googleMapsKey !== undefined && (typeof item.googleMapsKey !== "string" || !GOOGLE_MAPS_KEY.test(item.googleMapsKey))) ||
     typeof item.iconLibrary !== "string" ||
     !Object.hasOwn(iconLibraries, item.iconLibrary) ||

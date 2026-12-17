@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -29,6 +30,8 @@ func runDev(args []string) error {
 	flags := flag.NewFlagSet("dev", flag.ExitOnError)
 	port := flags.Int("port", 5173, "the dev server's port")
 	noEditor := flags.Bool("no-editor", false, "serve the site without the editor over it")
+	// duet code's: the page to open in the browser once it's served (a path and query).
+	openAt := flags.String("open-at", "", "open this path in the browser once the site is served")
 	flags.Parse(flagsAnywhere(args))
 	dir := "."
 	if flags.NArg() > 0 {
@@ -120,7 +123,10 @@ func runDev(args []string) error {
 		// The website alone, compiled once: the page updates as soon as it's
 		// written. The full check (the Flutter app's compile, the slow part)
 		// is reported just after, as duet check reports it.
-		files, diagnostics, err := compileDev(loaded, options)
+		// Nothing built yet: a clash with a package needn't stop the first
+		// build (compileDev); it's still a failure the editor opens on.
+		first := !built(out)
+		files, diagnostics, err := compileDev(loaded, options, first)
 		if edit != nil {
 			edit.setDiagnostics(diagnostics)
 		}
@@ -147,8 +153,17 @@ func runDev(args []string) error {
 			fmt.Fprintln(os.Stderr, "duet:", err)
 			return failed(loaded, nil, err)
 		}
+		if first && hasErrors(diagnostics) {
+			report(os.Stderr, loaded, diagnostics)
+			fmt.Fprintln(os.Stderr, "duet: built with the project's own of each name above; fix them to go on")
+			return failed(loaded, diagnostics, nil)
+		}
 		if edit != nil {
 			edit.builtFrom(loaded)
+		}
+		if changed > 0 && edit != nil {
+			// The app on a phone, if it's running, reloads too.
+			edit.mobileRebuilt()
 		}
 		if changed > 0 {
 			fmt.Printf("duet: rebuilt (%d %s changed) in %dms\n", changed, plural(changed, "file", "files"), time.Since(started).Milliseconds())
@@ -158,7 +173,7 @@ func runDev(args []string) error {
 	}
 
 	if !build(nil) {
-		if _, err := os.Stat(filepath.Join(out, "package.json")); err != nil {
+		if !built(out) {
 			return errors.New("the first build failed; fix the errors and run duet dev again")
 		}
 	}
@@ -170,6 +185,13 @@ func runDev(args []string) error {
 	if edit != nil {
 		// duet-hot's token (hot.go): only duet dev can push to the page.
 		server.Env = append(os.Environ(), "DUET_HOT_TOKEN="+edit.token)
+	} else {
+		server.Env = os.Environ()
+	}
+	// The project's .env, as the site's secrets (SECRET_<NAME>).
+	secrets := siteSecrets(root)
+	for name, value := range secrets {
+		server.Env = append(server.Env, name+"="+value)
 	}
 	server.Stdout, server.Stderr = os.Stdout, os.Stderr
 	if err := server.Start(); err != nil {
@@ -177,6 +199,9 @@ func runDev(args []string) error {
 	}
 	fmt.Printf("duet: serving on http://localhost:%d, watching %s\n", *port, root)
 	serving = true
+	if *openAt != "" {
+		go openWhenServed(fmt.Sprintf("http://localhost:%d", *port), *openAt)
+	}
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt)
@@ -191,6 +216,10 @@ func runDev(args []string) error {
 			now := snapshot(root)
 			if maps.Equal(now, last) {
 				return
+			}
+			envFile := project.EnvFile(root)
+			if edit != nil && now[envFile] != last[envFile] {
+				secrets = pushSecrets(*port, edit.token, root, secrets)
 			}
 			last = now
 		} else {
@@ -228,6 +257,9 @@ func runDev(args []string) error {
 		case <-stop:
 			if server.Process != nil {
 				server.Process.Kill()
+			}
+			if edit != nil {
+				edit.stopMobile()
 			}
 			return nil
 		case err := <-exited:
@@ -268,11 +300,7 @@ func snapshot(root string) map[string]string {
 			}
 			return nil
 		}
-		public := strings.HasPrefix(path, filepath.Join(root, "public")+string(filepath.Separator))
-		// The project's own widgets' code (custom/), too.
-		custom := strings.HasPrefix(path, filepath.Join(root, "custom")+string(filepath.Separator)) ||
-			strings.HasPrefix(path, filepath.Join(root, "messages")+string(filepath.Separator))
-		if project.IsSource(path) || project.IsConfig(d.Name()) || public || custom {
+		if isProjectFile(root, path) {
 			if info, err := d.Info(); err == nil {
 				seen[path] = stamp(info)
 			}
@@ -280,6 +308,20 @@ func snapshot(root string) map[string]string {
 		return nil
 	})
 	return seen
+}
+
+// isProjectFile is whether a file (outside .duet, dist, node_modules and
+// .git) is one of the project's: its sources and config, public/, its own
+// widgets' code (custom/), messages, data files, packages, and its .env.
+func isProjectFile(root, path string) bool {
+	under := func(dir string) bool {
+		return strings.HasPrefix(path, filepath.Join(root, dir)+string(filepath.Separator))
+	}
+	return project.IsSource(path) || project.IsConfig(filepath.Base(path)) ||
+		under("public") || under("custom") || under("messages") ||
+		under("data") || // data files (File(path: …))
+		under(project.PackagesDir) || // its packages' (duet install)
+		path == project.EnvFile(root) // its packages' settings, its site's secrets
 }
 
 func hashFile(path string) string {
@@ -317,13 +359,13 @@ func install(dir string) error {
 	return os.WriteFile(stamp, []byte(want), 0o644)
 }
 
-// ensureIgnored keeps .duet/ and dist/ out of the project's git.
+// ensureIgnored keeps .duet/, dist/ and .env (its secrets) out of the project's git.
 func ensureIgnored(root string) error {
 	path := filepath.Join(root, ".gitignore")
 	raw, _ := os.ReadFile(path)
 	text := string(raw)
 	var add []string
-	for _, line := range []string{".duet/", "dist/"} {
+	for _, line := range []string{".duet/", "dist/", ".env"} {
 		if !strings.Contains(text, line) {
 			add = append(add, line)
 		}
@@ -335,4 +377,38 @@ func ensureIgnored(root string) error {
 		text += "\n"
 	}
 	return os.WriteFile(path, []byte(text+strings.Join(add, "\n")+"\n"), 0o644)
+}
+
+// openWhenServed opens base+at in the browser once the dev server answers
+// (its first page compiles before it does), giving up after three minutes.
+func openWhenServed(base, at string) {
+	client := http.Client{Timeout: 90 * time.Second}
+	for deadline := time.Now().Add(3 * time.Minute); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+		response, err := client.Get(base + "/")
+		if err != nil {
+			continue
+		}
+		response.Body.Close()
+		if err := openBrowser(base + at); err != nil {
+			fmt.Fprintln(os.Stderr, "duet:", err)
+		}
+		return
+	}
+	fmt.Fprintf(os.Stderr, "duet: the site didn't answer in time: open %s%s\n", base, at)
+}
+
+// built is whether duet dev has built the website before (its output has
+// a package.json).
+func built(out string) bool {
+	_, err := os.Stat(filepath.Join(out, "package.json"))
+	return err == nil
+}
+
+func hasErrors(diagnostics []diagnostic) bool {
+	for _, d := range diagnostics {
+		if d.Severity == "error" {
+			return true
+		}
+	}
+	return false
 }

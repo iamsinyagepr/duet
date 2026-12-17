@@ -1,0 +1,9 @@
+[
+  {
+    "name": "notifications",
+    "title": "Notifications",
+    "description": "Order updates on the customer's phone and in their browser, even with the app closed: asks their permission, registers the device with your tenant API, and shows what arrives.",
+    "source": "github.com/iamsinyagepr/duet-notifications",
+    "category": "Engagement"
+  }
+]

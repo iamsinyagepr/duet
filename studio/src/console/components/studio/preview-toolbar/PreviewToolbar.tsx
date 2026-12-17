@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { MdTouchApp, MdMoreHoriz, MdWeb, MdScreenRotation, MdLightMode, MdDarkMode, MdKeyboard, MdKeyboardHide } from "react-icons/md";
+import { MdTouchApp, MdMoreHoriz, MdWeb, MdScreenRotation, MdLightMode, MdDarkMode } from "react-icons/md";
 import { previewScreen } from "../../../../lib/studio/devices";
 import type { PreviewSettings } from "../../../../lib/studio/types";
 import StudioContextMenu, { type MenuItem } from "../../../../components/studio/StudioContextMenu";
@@ -171,22 +171,6 @@ export function PreviewToolbar({
           onClick={() => onChange({ landscape: !settings.landscape })}
         >
           <MdScreenRotation aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="Laptop keyboard"
-          aria-pressed={settings.device === "desktop" && settings.laptopKeyboard !== false}
-          disabled={settings.device !== "desktop"}
-          title={
-            settings.device !== "desktop"
-              ? "Laptop keyboard: desktop only"
-              : settings.laptopKeyboard === false
-                ? "Show the laptop's keyboard (while there's room for it)"
-                : "Hide the laptop's keyboard: a bigger screen"
-          }
-          onClick={() => onChange({ laptopKeyboard: settings.laptopKeyboard === false ? undefined : false })}
-        >
-          {settings.laptopKeyboard === false ? <MdKeyboardHide aria-hidden="true" /> : <MdKeyboard aria-hidden="true" />}
         </button>
         <button
           type="button"

@@ -388,13 +388,22 @@ func importLines(imports []runtimeImport, used map[string]bool) string {
 
 // stylesheet is studio.css with only the rules for classes the site draws
 // (a rule without studio classes, :root or body, always), and the
-// animations those rules name. A rule for duet dev's marks ([data-duet]) is
-// a dev build's (dev) only: a site that ships has no marks.
+// animations those rules name. A selector for duet dev's marks ([data-duet])
+// is a dev build's (dev) only: a site that ships has no marks. A rule that
+// has others too keeps them (.studio-flex.is-horizontal > .studio-text
+// beside its marked twins): the site needs those as much as the preview does.
 func stylesheet(idx *runtimeIndex, classes map[string]bool, dev bool) string {
 	var kept []cssRule
 	for _, rule := range idx.CSS.Rules {
-		if rule.Keyframes != "" || (!dev && strings.Contains(rule.Code, "data-duet")) {
+		if rule.Keyframes != "" {
 			continue
+		}
+		if !dev && strings.Contains(rule.Code, "data-duet") {
+			code, ok := withoutMarks(rule.Code)
+			if !ok {
+				continue
+			}
+			rule.Code = code
 		}
 		for _, selector := range rule.Selectors {
 			all := true
@@ -450,6 +459,44 @@ func stylesheet(idx *runtimeIndex, classes map[string]bool, dev bool) string {
 		b.WriteString("\n" + frame + "\n")
 	}
 	return b.String()
+}
+
+// withoutMarks is a rule without its selectors for duet dev's marks
+// ([data-duet]); false when they were all it had.
+func withoutMarks(code string) (string, bool) {
+	open := strings.Index(code, "{")
+	if open < 0 {
+		return "", false
+	}
+	var selectors []string
+	depth, start := 0, 0
+	prelude := code[:open]
+	for i := 0; i <= len(prelude); i++ {
+		if i < len(prelude) {
+			switch prelude[i] {
+			case '(', '[':
+				depth++
+				continue
+			case ')', ']':
+				depth--
+				continue
+			case ',':
+				if depth != 0 {
+					continue
+				}
+			default:
+				continue
+			}
+		}
+		if selector := strings.TrimSpace(prelude[start:i]); selector != "" && !strings.Contains(selector, "data-duet") {
+			selectors = append(selectors, selector)
+		}
+		start = i + 1
+	}
+	if len(selectors) == 0 || strings.Contains(code[open:], "data-duet") {
+		return "", false
+	}
+	return strings.Join(selectors, ",\n") + " " + code[open:], true
 }
 
 // sortedKeys is a set's members, sorted.

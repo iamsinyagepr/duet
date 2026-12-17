@@ -30,9 +30,14 @@ export interface PageDataImport {
   /**
    * tenant: the business's API (Tenant.x()); external: another API
    * (Http(...)); client: what the app or browser itself holds (Client.x()),
-   * read live, never fetched.
+   * read live, never fetched; file: a JSON file of the project's
+   * (File(path: "data/menu.json")), built into the site and the app.
    */
-  source: "tenant" | "external" | "client";
+  source: "tenant" | "external" | "client" | "file";
+  /** File: the data file's path in the project (data/menu.json). */
+  file?: string;
+  /** File: its JSON, as the project was read; never written to the page's source. */
+  value?: string;
   /** Tenant: one of TENANT_RESOURCES; client: one of CLIENT_RESOURCES. */
   resource?: TenantResource | ClientResource;
   /** External: an https address with {param} placeholders. */
@@ -54,6 +59,8 @@ export interface PageDataImport {
   fetch?: "server" | "client";
   /** Seconds between asking for it again while the page is open (client data only). */
   poll?: number;
+  /** Follows its event stream (LIVE_STREAMS) while the page is open, asked for again as it changes (client tenant data only). */
+  live?: boolean;
   /** A list the API sends a page at a time (client Http data only): LoadMore asks for the next. */
   pages?: PageDataPages;
   /**
@@ -162,6 +169,16 @@ export const CLIENT_RESOURCES = {
 export type ClientResource = keyof typeof CLIENT_RESOURCES;
 
 /** The tenant API's public reads a page can import (pagedata.Resources). */
+/**
+ * The tenant resources with an event stream (live: true): the API's path to
+ * it, its {params} the resource's own. Go's pagedata.LiveStreams says the same.
+ * An order's stream is its customer's; a menu's is its store's staff's.
+ */
+export const LIVE_STREAMS: Record<string, string> = {
+  order: "/orders/{id}/events",
+  menu: "/stores/{store}/menu/events",
+};
+
 export const TENANT_RESOURCES: Record<
   TenantResource,
   {
@@ -252,7 +269,9 @@ export function pageDataProblem(
       if (item.secret && !SECRET.test(item.secret)) return `${item.name}'s secret is named in capitals, such as API_KEY.`;
       if (item.secretHeader && (!HEADER.test(item.secretHeader) || !item.secret))
         return `${item.name} has an invalid secret header.`;
-    } else return `${item.name} must come from the tenant, the client or an external API.`;
+    } else if (item.source === "file") {
+      if (!DATA_FILE_PATH.test(item.file ?? "")) return `${item.name} reads a data file: a .json path in the project's data/ folder.`;
+    } else return `${item.name} must come from the tenant, the client, an external API or a data file.`;
     if (item.select && !SELECT.test(item.select)) return `${item.name}'s selection must be a path such as data or results.0.`;
     const params = item.params ?? [];
     if (params.length > 8) return `${item.name} has more than 8 parameters.`;
@@ -366,5 +385,21 @@ export function importScope(imports: PageDataImport[] | undefined): Record<strin
             ? RESOURCE_TYPES[item.resource as TenantResource]
             : "json"),
     ]),
+  );
+}
+
+/** A data file's path: a .json file in the project's data/ folder (pagedata.DataFilePath). */
+export const DATA_FILE_PATH = /^data\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.json$/;
+
+/**
+ * Pages with each data file they import read in (value: its JSON), from the
+ * project's data/ files: what the compilers build into the site and the app.
+ */
+export function withDataFiles<P extends { data?: PageDataImport[] }>(pages: P[] | undefined, dataFiles: Record<string, string> | undefined): P[] | undefined {
+  if (!pages?.some((page) => page.data?.some((item) => item.source === "file"))) return pages;
+  return pages.map((page) =>
+    page.data?.some((item) => item.source === "file")
+      ? { ...page, data: page.data.map((item) => (item.source === "file" ? { ...item, value: dataFiles?.[item.file ?? ""] } : item)) }
+      : page,
   );
 }

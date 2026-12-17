@@ -6,7 +6,7 @@ import { StudioPanel } from "../../../../components/studio/StudioChrome";
 import { StudioIcon } from "../../../../components/studio/StudioIcon";
 import { Arrow, Button, Card } from "../../../../components/ui";
 import { pageTransitionLabels, pageTransitions, type PageTransition } from "../../../../lib/studio/pageTransitions";
-import { builtInToken, colorVariables, FONT_FAMILY, GOOGLE_MAPS_KEY, customTokens, defaultStudioConfig, iconLibraries, iconNames, MAX_CUSTOM_TOKENS, opaqueHex, sizeDefaults, usesDarkTheme, validHexColor, validStudioConfig, withSameAlpha, type IconLibrary, type StudioConfig, type ThemeMode, type TokenGroup } from "../../../../lib/studio/projectConfig";
+import { builtInToken, colorVariables, FONT_FAMILY, GOOGLE_MAPS_KEY, customTokens, defaultStudioConfig, iconLibraries, iconNames, MAX_CUSTOM_TOKENS, opaqueHex, sizeDefaults, usesDarkTheme, validHexColor, validStudioConfig, withSameAlpha, type IconLibrary, type StudioConfig, type SystemBarStyle, type SystemBarsStyle, type ThemeMode, type TokenGroup } from "../../../../lib/studio/projectConfig";
 import { CONFIG_TABS, sizeGroups } from "../../../constants/studio/config-dialog/index";
 import { colorDefaults } from "../../../functions/studio/config-dialog/index";
 import { AddToken } from "./AddToken";
@@ -248,6 +248,61 @@ export function ConfigDialog({
                   <small className="studio-error">A family's name is letters, digits and spaces, such as Playfair Display.</small>
                 )}
               </label>
+            </Card>
+            <Card>
+              <CardHead title="Phone bars">
+                The status bar at the top and Android's navigation bar at the
+                bottom: a colour from the palette (it follows Light and Dark),
+                and whether their icons are light or dark. Unset leaves them as
+                the phone draws them.
+              </CardHead>
+              {(["status", "navigation"] as const).map((side) => {
+                const bar = draft.systemBars?.[side] ?? {};
+                const set = (change: Partial<SystemBarStyle>) =>
+                  setDraft((previous) => {
+                    const next: SystemBarStyle = { ...(previous.systemBars?.[side] ?? {}), ...change };
+                    (Object.keys(next) as (keyof SystemBarStyle)[]).forEach((key) => next[key] === undefined && delete next[key]);
+                    const bars: SystemBarsStyle = { ...(previous.systemBars ?? {}), [side]: next };
+                    if (!Object.keys(next).length) delete bars[side];
+                    const { systemBars: _, ...rest } = previous;
+                    return Object.keys(bars).length ? { ...rest, systemBars: bars } : rest;
+                  });
+                const label = side === "status" ? "Status bar" : "Navigation bar";
+                return (
+                  <div key={side} className="mb-3 flex flex-wrap gap-3">
+                    <label className="studio-config-field max-w-xs">
+                      <span>{label}</span>
+                      <Select look="studio"
+                        aria-label={`${label} colour`}
+                        value={bar.color ?? ""}
+                        disabled={readOnly}
+                        onChange={(event) => set({ color: event.target.value || undefined })}
+                      >
+                        <option value="">As the phone draws it</option>
+                        <option value="transparent">Transparent (the page shows behind it)</option>
+                        {Object.keys(draft.colors).map((token) => (
+                          <option key={token} value={token}>
+                            {token}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                    <label className="studio-config-field max-w-xs">
+                      <span>Its icons</span>
+                      <Select look="studio"
+                        aria-label={`${label} icons`}
+                        value={bar.icons ?? "auto"}
+                        disabled={readOnly}
+                        onChange={(event) => set({ icons: event.target.value === "auto" ? undefined : (event.target.value as SystemBarStyle["icons"]) })}
+                      >
+                        <option value="auto">Automatic (by the colour)</option>
+                        <option value="light">Light icons</option>
+                        <option value="dark">Dark icons</option>
+                      </Select>
+                    </label>
+                  </div>
+                );
+              })}
             </Card>
             <Card>
               <CardHead title="Colors" />

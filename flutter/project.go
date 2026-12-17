@@ -36,11 +36,13 @@ func init() {
 
 // Input is what the project files need besides the compilation.
 type Input struct {
-	Name        string
-	Description string
-	Pages       []dart.Page
-	EntryPageID string
-	Config      *js.JSON
+	// PackageSettings are its packages' settings, by package: what their code reads.
+	PackageSettings map[string]map[string]string
+	Name            string
+	Description     string
+	Pages           []dart.Page
+	EntryPageID     string
+	Config          *js.JSON
 	// APIURL is the tenant API the app talks to; empty runs on sample data.
 	APIURL string
 	// StoreID is a single-store app's store (id or slug): its menu loads at
@@ -126,6 +128,9 @@ var (
 )
 
 // PackageName is a valid Dart package name from a project name.
+// storeParam is a route's store segment ($storeId, $store), after its slash.
+var storeParam = regexp.MustCompile(`(/)\$(?:storeId|store)\b`)
+
 func PackageName(name string) string {
 	id := strings.ToLower(norm.NFKD.String(name))
 	id = nonAlnum.ReplaceAllString(id, "_")
@@ -376,6 +381,13 @@ func mainSource(compilation dart.Compilation, input Input) string {
 			}
 		}
 	}
+	// Where it opens. A single-store app's entry route names its store
+	// ($storeId): the store's own id there, or the page would ask for a store
+	// called "$storeId".
+	startPath := start.Path
+	if input.StoreID != "" {
+		startPath = storeParam.ReplaceAllString(startPath, "${1}"+input.StoreID)
+	}
 	// Pages get the preview's 16px padding unless they lay out a Scaffold,
 	// directly or in a component they use.
 	sources := map[string]string{}
@@ -594,6 +606,10 @@ PageRouteBuilder<void> _transitionRoute(
 			"  studioDefaultLanguage = " + dartString(language) + ";\n" +
 			"  studioStartLanguage();\n"
 	}
+	// The phone's status and navigation bars, as Config sets them.
+	if bars := systemBars(input.Config); bars != "" {
+		scopes = "StudioSystemBars(style: " + bars + ", child: " + scopes + ")"
+	}
 	account := ""
 	if input.Auth != nil {
 		account = accountSetup(input.Auth)
@@ -605,7 +621,7 @@ PageRouteBuilder<void> _transitionRoute(
 import 'studio_generated.dart';
 
 void main() {
-` + configure + pageDataConfig(routes, input) + `  // Route tokens (Route.cart …) open this project's own page paths.
+` + configure + pageDataConfig(routes, input) + packageConfig(compilation, input) + `  // Route tokens (Route.cart …) open this project's own page paths.
   studioRoutePaths.addAll(const {
 ` + strings.Join(routePaths, "\n") + `
   });
@@ -626,7 +642,7 @@ class StudioApp extends StatelessWidget {
       }` + theme + `),
 ` + dark + `      // The storefront (location, stores, menu, cart) above every page.
       builder: (context, child) => ` + scopes + `,
-      initialRoute: ` + dartString(start.Path) + `,
+      initialRoute: ` + dartString(startPath) + `,
       // Only the first page: not the pages its path is nested under.
       onGenerateInitialRoutes: (initial) => [_route(RouteSettings(name: initial))],
       onGenerateRoute: _route,
@@ -668,7 +684,7 @@ final _shown = _ShownPage();
 /// otherwise.
 Route<dynamic> _route(RouteSettings settings) {
   Widget build(BuildContext context) => _page(
-        settings.name ?? ` + dartString(start.Path) + `,
+        settings.name ?? ` + dartString(startPath) + `,
         settings.arguments is Map<String, dynamic>
             ? settings.arguments as Map<String, dynamic>
             : const {},
@@ -835,6 +851,31 @@ func fontSetting(cfg *js.JSON) string {
 	return "  // The typeface everything is set in (Config's font).\n  studioFontFamily = " + dartString(font.String) + ";\n"
 }
 
+// systemBars is Config's systemBars as a StudioSystemBarsStyle ("" without
+// any): flutterProject.ts's systemBars.
+func systemBars(cfg *js.JSON) string {
+	bars := cfg.Field("systemBars")
+	if bars == nil || !bars.IsObject() {
+		return ""
+	}
+	var parts []string
+	for _, side := range []string{"status", "navigation"} {
+		bar := bars.Field(side)
+		if !bar.IsObject() {
+			continue
+		}
+		for _, key := range []string{"color", "icons"} {
+			if v := bar.Field(key); v != nil && v.Kind == js.JSONString {
+				parts = append(parts, side+strings.ToUpper(key[:1])+key[1:]+": "+dartString(v.String))
+			}
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "const StudioSystemBarsStyle(" + strings.Join(parts, ", ") + ")"
+}
+
 // noticeStyle is main.dart's line setting Config's notice style ("" when it
 // has none): flutterProject.ts's noticeStyle.
 func noticeStyle(cfg *js.JSON) string {
@@ -880,4 +921,47 @@ func dartHexColor(value string) string {
 		return "0x" + value[7:] + value[1:7]
 	}
 	return "0xff" + value[1:7]
+}
+
+// packageUse finds a package's trigger or action in generated code, however it's formatted.
+var packageUse = regexp.MustCompile(`studioRunPackageAction\(\s*context,|StudioOn\(\s*package:`)
+
+// packageConfig is what packages' triggers and actions are given, when the
+// app uses any: the tenant API's address and their settings (duet.json's
+// packageSettings).
+func packageConfig(compilation dart.Compilation, input Input) string {
+	uses := false
+	for _, f := range compilation.Files {
+		// Its pages and components (not the runtime, which defines them).
+		if f.Path == "lib/studio_runtime.dart" || strings.HasPrefix(f.Path, "lib/custom/") {
+			continue
+		}
+		if packageUse.MatchString(f.Source) {
+			uses = true
+		}
+	}
+	if !uses {
+		return ""
+	}
+	out := "  // What its packages' triggers and actions are given: the tenant API, and their settings.\n" +
+		"  studioTenantUrl = " + dartString(input.APIURL) + ";\n"
+	names := make([]string, 0, len(input.PackageSettings))
+	for name := range input.PackageSettings {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		values := input.PackageSettings[name]
+		keys := make([]string, 0, len(values))
+		for key := range values {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		entries := make([]string, len(keys))
+		for i, key := range keys {
+			entries[i] = dartString(key) + ": " + dartString(values[key])
+		}
+		out += "  studioPackageSettings[" + dartString(name) + "] = const {" + strings.Join(entries, ", ") + "};\n"
+	}
+	return out
 }

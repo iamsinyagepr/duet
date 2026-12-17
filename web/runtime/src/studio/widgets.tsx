@@ -824,6 +824,43 @@ export function Shortcut(p: P) {
   return p.child ?? null;
 }
 
+/**
+ * On: run when a package's trigger fires, while it's on screen. source is
+ * the trigger (its custom/<Module>.tsx's), started again when its params
+ * change and stopped when On goes; it draws its child, if it has one.
+ */
+export function On(p: P) {
+  const run = useRef(p.run);
+  run.current = p.run;
+  const source = p.source as rt.PackageTrigger | undefined;
+  const params = JSON.stringify(p.params ?? {});
+  useEffect(() => {
+    if (typeof source !== "function") return;
+    let stopped = false;
+    let stop: (() => void) | undefined;
+    const fire = (event?: rt.Event) => {
+      if (!stopped) run.current?.(event && typeof event === "object" ? event : {});
+    };
+    try {
+      Promise.resolve(source(fire, JSON.parse(params), rt.packageContext(String(p.pkg ?? "")))).then(
+        (end) => {
+          if (typeof end !== "function") return;
+          if (stopped) end();
+          else stop = end;
+        },
+        (failure) => console.error("Duet: a package's trigger failed to start", failure),
+      );
+    } catch (failure) {
+      console.error("Duet: a package's trigger failed to start", failure);
+    }
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  }, [source, params]);
+  return p.child ?? null;
+}
+
 export function Animate(p: P) {
   const curves: Record<string, string> = {
     linear: "linear", ease: "ease", easeIn: "cubic-bezier(0.42, 0, 1, 1)", easeOut: "cubic-bezier(0, 0, 0.58, 1)",
@@ -970,11 +1007,41 @@ function imageSource(value: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Which image frames are on screen (or near): only those shimmer while they
+ * load. One far down a page is lazy, not loading, and a shimmer there would
+ * still be drawn every time anything on the page changes. One observer for all.
+ */
+const frameShown = new Map<Element, (shown: boolean) => void>();
+let frameObserver: IntersectionObserver | undefined;
+function watchFrame(element: Element, onShown: (shown: boolean) => void): () => void {
+  if (typeof IntersectionObserver === "undefined") {
+    onShown(true);
+    return () => {};
+  }
+  frameObserver ??= new IntersectionObserver(
+    (entries) => entries.forEach((entry) => frameShown.get(entry.target)?.(entry.isIntersecting)),
+    { rootMargin: "200px" },
+  );
+  frameShown.set(element, onShown);
+  frameObserver.observe(element);
+  return () => {
+    frameShown.delete(element);
+    frameObserver?.unobserve(element);
+  };
+}
+
 export function Image(p: P) {
   const src = imageSource(p.src);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [shown, setShown] = useState(false);
   const picture = useRef<HTMLImageElement>(null);
+  const frame = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (loaded || !frame.current) return;
+    return watchFrame(frame.current, setShown);
+  }, [loaded, src, failed]);
   useEffect(() => {
     setFailed(false);
     // A page drawn on the server can load its image before this runs (and
@@ -1004,7 +1071,8 @@ export function Image(p: P) {
   const sized = has(p.height) || ratio !== undefined;
   return (
     <span
-      className={"studio-image-frame" + (loaded ? " is-loaded" : "")}
+      ref={frame}
+      className={"studio-image-frame" + (loaded ? " is-loaded" : shown ? " is-shown" : "")}
       style={{ ...style, minHeight: !sized && !loaded ? 96 : undefined }}
     >
       {!loaded && <MdImage className="studio-image-placeholder" aria-hidden="true" />}

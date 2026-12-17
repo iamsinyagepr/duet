@@ -18,10 +18,13 @@
 //
 // Every edit rewrites a .duet file through duet dev, which rebuilds, and the
 // page updates in place.
+import { customStarter } from "./CustomCode";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { bothWindows, boxToChrome, chromeRoot, inChrome, isElement, portalWindow, toChrome } from "../host/portal";
+import { bothWindows, boxToChrome, chromeRoot, inChrome, isElement, portalRoot, portalWindow, toChrome } from "../host/portal";
+import { MdKeyboard, MdMenuBook } from "react-icons/md";
 import { CodeContextMenu } from "../studio/console/components/studio/code-context-menu/CodeContextMenu";
+import PromptAtCard from "../studio/console/components/studio/prompt-at-card/PromptAtCard";
 import type { CodeMenuRequest } from "../studio/components/studio/CodeContextMenu";
 import StudioContextMenu, { type MenuItem } from "../studio/components/studio/StudioContextMenu";
 import { ConfigDialog } from "../studio/console/components/studio/config-dialog/ConfigDialog";
@@ -29,7 +32,13 @@ import { componentStarters } from "../studio/lib/studio/componentTemplates";
 import { migrateImports } from "../studio/lib/studio/migrateImports";
 import { parseSource } from "../studio/lib/studio/parser";
 import { componentReferences } from "../studio/lib/studio/projectComponents";
-import { setActiveProjectConfig, type StudioConfig } from "../studio/lib/studio/projectConfig";
+import { setActiveProjectConfig, breakpointsOf, type StudioConfig } from "../studio/lib/studio/projectConfig";
+import { VIEWPORT_STEP_LABEL, lockEntries, stepExpr, viewportStepFor } from "../studio/lib/studio/viewportLock";
+import { applyEditorTheme, useEditorTheme } from "./theme";
+import { RESIZE_UNIT_LABEL, isScreenSize, sizeLabel, sizeText, useResizeUnit, type ResizeUnit } from "../studio/lib/studio/resizeUnit";
+import { useViewportLocked, useWindowWidth } from "./viewportLock";
+import { applyProjectTypes } from "../studio/lib/studio/projectTypes";
+import { setProjectHooks } from "../studio/lib/studio/hooks";
 import { moveSourceBlock, type DropPlacement } from "../studio/lib/studio/sourceMoves";
 import {
   addDataImport,
@@ -51,15 +60,34 @@ import {
   type SourceEdit,
 } from "../studio/lib/studio/sourceEdits";
 import { nodeLabel, propertyRows } from "../studio/lib/studio/visualModel";
-import { Conflict, getProject, openTerminal, saveConfig, saveSource, subscribe, uploadImage, type ProjectState } from "../host/channel";
+import { Conflict, createFile, deployChanges, getProject, saveConfig, saveSource, subscribe, uploadImage, type BuildProblem, type ProjectState } from "../host/channel";
 import { imports, storeFor, type DataList } from "./dataLists";
 import { Launcher } from "./Launcher";
-import { boxOf, elementFor, elementsFor, markedElementAt, markOf, markValue, parentMarked, parseMark, ATTRIBUTE, type Box, type Mark } from "./marks";
+import { EditorBar } from "./EditorBar";
+import { DataModal, type CustomData } from "./DataModal";
+import { DocsModal } from "./DocsModal";
+import { ShortcutsModal } from "./ShortcutsModal";
+import { PackagesModal } from "./PackagesModal";
+import { DeployTerminal } from "./DeployTerminal";
+import { AssetsModal } from "./AssetsModal";
+import { DialogBoundary } from "./DialogBoundary";
+import { EnvModal } from "./EnvModal";
+import { LiveBuild } from "./LiveBuild";
+import { OPEN_DOCS, openDocs, type DocsPlace } from "../studio/lib/studio/docsMarkdown";
+import { analyzeTypes } from "../studio/lib/studio/projectTypes";
+import { bindingFields } from "../studio/lib/studio/dataBindings";
+import { FRAME_ADDRESS_KEY, pageAt, rememberSeen } from "./pages";
+import { boxOf, sameBoxes, elementFor, elementsFor, markedElementAt, markOf, markValue, parentMarked, parseMark, ATTRIBUTE, type Box, type Mark } from "./marks";
 import { MultiBar, type MoveTarget } from "./MultiBar";
 import { PropertyCard, type PropertyCardRequest } from "./PropertyCard";
 import { Tree, type TreeDocument } from "./Tree";
 import { createSaveQueue } from "./saveQueue";
-import { Devices, DEVICE_FRAME } from "./Devices";
+import { Devices, DEVICE_FRAME, HOST_PAGE, deviceAddress } from "./Devices";
+import { devicesClosed, rememberDevicesClosed } from "./devicesStart";
+import { CodePanel } from "./CodePanel";
+import { onClaudeStep, useDuetClaude } from "./duetClaude";
+import { ClaudeFloat } from "../studio/console/components/studio/claude-float/ClaudeFloat";
+import { ClaudePanel } from "../studio/console/components/studio/claude-panel/ClaudePanel";
 
 const COMPONENT_PREFIX = "component:";
 /** This editor is in a device of the Devices view (an iframe of the page), not on the page itself. */
@@ -219,6 +247,44 @@ export function App({ host }: { host: HTMLElement }) {
   const [cardAt, setCardAt] = useState<{ x: number; y: number }>();
   const [treeOpen, setTreeOpen] = useState(() => remembered("tree") === "1");
   const [themeOpen, setThemeOpen] = useState(false);
+  // Docs: the guides and the reference (DocsModal), from the bar, the menu or ?.
+  const [docsOpen, setDocsOpen] = useState(false);
+  // The shortcuts (ShortcutsModal), from the button at the top right or Ctrl+/.
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Packages (PackagesModal): install, uninstall and update them.
+  const [packagesOpen, setPackagesOpen] = useState(false);
+  // Deploy (DeployTerminal): the deploy kit, a terminal docked at the right.
+  const [deployOpen, setDeployOpen] = useState(false);
+  // Assets (AssetsModal): the website's files and the project's icon.
+  const [assetsOpen, setAssetsOpen] = useState(false);
+  // What's waiting to deploy: the bar's Deploy shows while something is
+  // (files changed since the last deploy, or never deployed), with how many.
+  const [deployWaiting, setDeployWaiting] = useState<{ deployed: boolean; files: number }>();
+  const readDeployWaiting = () => {
+    deployChanges()
+      .then((now) => setDeployWaiting({ deployed: now.deployed, files: now.files.length }))
+      .catch(() => {});
+  };
+  // Asked again a moment after the project changes, and now and then (a change made elsewhere).
+  useEffect(() => {
+    const soon = setTimeout(readDeployWaiting, 1500);
+    const every = setInterval(readDeployWaiting, 60_000);
+    return () => {
+      clearTimeout(soon);
+      clearInterval(every);
+    };
+  }, [project]);
+  const [envOpen, setEnvOpen] = useState(false);
+  // Where Docs opens: a widget's reference or a guide, asked for from a hover card, a hint or a card.
+  const [docsPlace, setDocsPlace] = useState<DocsPlace>({});
+  useEffect(() => {
+    const open = (event: Event) => {
+      setDocsPlace((event as CustomEvent<DocsPlace>).detail ?? {});
+      setDocsOpen(true);
+    };
+    window.addEventListener(OPEN_DOCS, open);
+    return () => window.removeEventListener(OPEN_DOCS, open);
+  }, []);
   // A widget outlined from elsewhere: a row of the tree, a Move to target.
   const [pointed, setPointed] = useState<Mark>();
   const [pointedBox, setPointedBox] = useState<Box>();
@@ -228,8 +294,33 @@ export function App({ host }: { host: HTMLElement }) {
   // An image file dragged over the page: the Image it would replace, or why it can't.
   const [fileDrop, setFileDrop] = useState<{ box?: Box; problem?: string }>();
   const [error, setError] = useState("");
-  // The Devices view open: the page on a device, with its own editor; this one steps back.
-  const [devicesOpen, setDevicesOpen] = useState(false);
+  // The Devices view open (from the start): the page on a device, with its own editor; this one steps back.
+  const [devicesOpen, setDevicesOpen] = useState(!IN_DEVICE && (HOST_PAGE || !devicesClosed()));
+  // Closed on a page of the site, it stays closed in this tab (a reload, another page).
+  useEffect(() => {
+    if (!IN_DEVICE && !HOST_PAGE) rememberDevicesClosed(!devicesOpen);
+  }, [devicesOpen]);
+  // Edits locked to the device's size (the lock above the device, in
+  // Devices): only in the device's frame, whose width is the device's.
+  const viewportLocked = useViewportLocked();
+  const frameWidth = useWindowWidth();
+  const lock = IN_DEVICE && viewportLocked ? viewportStepFor(frameWidth, breakpointsOf(project?.config)) : undefined;
+  /** A property as the locked size sees it: a Responsive's value there. */
+  const atLock = <T,>(arg: T): T => (lock ? (stepExpr(arg as never, lock) as T) : arg);
+  /** Entries to write on a call, locked to the size when the lock is on. */
+  const lockedEntries = (source: string, node: { args: Record<string, unknown> }, entries: [string, string][]): [string, string][] => {
+    if (!lock) return entries;
+    const locked = lockEntries(source, node.args as never, entries, lock, () => "null");
+    if (locked.unlocked.length)
+      setNotice(`Set on every size: ${locked.unlocked.join(", ")} is worked out from data, so it can't change on ${VIEWPORT_STEP_LABEL[lock]} alone.`);
+    return locked.entries as [string, string][];
+  };
+  // The page switcher (in the Devices bar): the project's pages, to go to.
+  const [pagesOpen, setPagesOpen] = useState(false);
+  // Add data: the business's lists, another API's, or a data file.
+  const [dataOpen, setDataOpen] = useState(false);
+  // types.duet just made: opened in the code panel once the project has it.
+  const [typesWanted, setTypesWanted] = useState(false);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   // An edit saved, and the page not yet showing it (duet dev rebuilding,
@@ -307,11 +398,14 @@ export function App({ host }: { host: HTMLElement }) {
   }, [notice]);
 
   const sources = useMemo(() => Object.fromEntries((project?.files ?? []).map((f) => [f.documentId, f.source])), [project]);
+  // The project's components, and its packages' (read-only: no file of the project's).
   const componentSources = useMemo(
-    () =>
-      Object.fromEntries(
+    () => ({
+      ...Object.fromEntries((project?.packages ?? []).flatMap((pkg) => Object.entries(pkg.components ?? {}))),
+      ...Object.fromEntries(
         (project?.files ?? []).filter((f) => f.documentId.startsWith(COMPONENT_PREFIX)).map((f) => [f.documentId.slice(COMPONENT_PREFIX.length), f.source]),
       ),
+    }),
     [project],
   );
   const pageSources = useMemo(
@@ -321,8 +415,21 @@ export function App({ host }: { host: HTMLElement }) {
   const components = useMemo(() => {
     // The language service reads the project's own tokens from here.
     setActiveProjectConfig(project?.config);
+    // And its own types (types.duet): data declared dish<Dish> completes as the API's does.
+    // Its packages' types after its own.
+    // Its packages' triggers and actions: On(trigger: Notifications.message), Notifications.enable().
+    setProjectHooks(
+      (project?.packages ?? [])
+        .filter((pkg) => pkg.module)
+        .map((pkg) => ({ package: pkg.name, module: pkg.module!, triggers: pkg.triggers, actions: pkg.actions })),
+    );
+    applyProjectTypes(
+      [project?.files.find((file) => file.documentId === "types")?.source, ...(project?.packages ?? []).map((pkg) => pkg.types)]
+        .filter((source): source is string => !!source?.trim())
+        .join("\n"),
+    );
     return componentReferences(componentSources);
-  }, [project?.config, componentSources]);
+  }, [project?.config, project?.files, project?.packages, componentSources]);
   const pagePaths = useMemo(() => (project?.pages ?? []).map((p) => p.path).filter((path) => !path.includes("$")), [project]);
   const currentComponent = (documentId: string) =>
     documentId.startsWith(COMPONENT_PREFIX) ? documentId.slice(COMPONENT_PREFIX.length) : undefined;
@@ -447,10 +554,13 @@ export function App({ host }: { host: HTMLElement }) {
     }
     let frame = 0;
     const track = () => {
-      setBoxes(selection.map((mark) => {
+      // Set only when one has moved: each set draws the whole editor again,
+      // and this runs every frame.
+      const now = selection.map((mark) => {
         const element = elementFor(mark);
         return element ? boxOf(element) : undefined;
-      }));
+      });
+      setBoxes((current) => (sameBoxes(current, now) ? current : now));
       const others: Box[] = [];
       const counts = selection.map((mark) => {
         const drawn = elementsFor(mark);
@@ -461,10 +571,11 @@ export function App({ host }: { host: HTMLElement }) {
           });
         return drawn.length;
       });
-      setCopyBoxes((current) => (JSON.stringify(current) === JSON.stringify(others) ? current : others));
+      setCopyBoxes((current) => (sameBoxes(current, others) ? current : others));
       setCopies((current) => (current.join() === counts.join() ? current : counts));
       const element = pointed && elementFor(pointed);
-      setPointedBox(element ? boxOf(element) : undefined);
+      const pointedNow = element ? boxOf(element) : undefined;
+      setPointedBox((current) => (sameBoxes([current], [pointedNow]) ? current : pointedNow));
       frame = requestAnimationFrame(track);
     };
     track();
@@ -857,6 +968,15 @@ export function App({ host }: { host: HTMLElement }) {
     ends.forEach((end) => end());
   };
   const [resizingNow, setResizingNow] = useState(false);
+  // The editor's own light or dark (theme.ts), on its shadow hosts.
+  const { theme: editorTheme } = useEditorTheme();
+  useEffect(() => applyEditorTheme(editorTheme), [editorTheme]);
+  // What a resize writes: pixels, or the screen's share (viewport.width * 0.6),
+  // the screen being this page's window: the device's, in Devices.
+  const [resizeUnit, setResizeUnit] = useResizeUnit();
+  const resizeUnitNow = useRef(resizeUnit);
+  resizeUnitNow.current = resizeUnit;
+  const screenNow = () => ({ width: window.innerWidth, height: window.innerHeight });
 
   // --- Resizing any widget by its handles -----------------------------------------
   // The selected widget has handles on its right edge, bottom edge and corner.
@@ -909,7 +1029,7 @@ export function App({ host }: { host: HTMLElement }) {
     const source = latest.current?.files.find((f) => f.documentId === found.mark.documentId)?.source;
     const node = found.kind === "wrap" || source === undefined ? undefined : locateCall(source, found.mark)?.node;
     const written = (key: "width" | "height") => {
-      const value = node ? writtenNumber(node.args[key] as Parameters<typeof writtenNumber>[0]) : null;
+      const value = node ? writtenNumber(atLock(node.args[key]) as Parameters<typeof writtenNumber>[0]) : null;
       return typeof value === "number" ? String(value) : "";
     };
     setMenu(undefined);
@@ -977,8 +1097,9 @@ export function App({ host }: { host: HTMLElement }) {
         css += ` height: ${r.height}px !important; max-height: none !important;`;
       }
       preview(r.id, r.element, css);
-      const shown = [r.edges.x ? Math.round(r.width) : "auto", r.edges.y ? Math.round(r.height) : "auto"].join(" × ");
-      setNudge({ x: moved.clientX, y: moved.clientY, text: shown + (r.sizer.kind === "wrap" ? " · in a SizedBox" : "") });
+      const unit = resizeUnitNow.current;
+      const shown = [r.edges.x ? sizeLabel("width", r.width, unit, screenNow()) : "auto", r.edges.y ? sizeLabel("height", r.height, unit, screenNow()) : "auto"].join(" × ");
+      setNudge({ x: moved.clientX, y: moved.clientY, text: shown + (unit === "screen" ? " of the screen" : "") + (r.sizer.kind === "wrap" ? " · in a SizedBox" : "") });
     };
     const finish = (save: boolean) => {
       const r = resizing.current;
@@ -1009,14 +1130,15 @@ export function App({ host }: { host: HTMLElement }) {
 
   /** A resize, written: the sides that moved. Whether anything was. */
   function writeSize(r: Resizing): boolean {
-    const wanted: [string, number][] = [];
-    if (r.edges.x && r.sizer.width && Math.round(r.width) !== Math.round(r.from.width)) wanted.push(["width", Math.round(r.width)]);
-    if (r.edges.y && r.sizer.height && Math.round(r.height) !== Math.round(r.from.height)) wanted.push(["height", Math.round(r.height)]);
+    const wanted: [string, string][] = [];
+    const written = (key: "width" | "height", px: number) => sizeText(key, px, resizeUnitNow.current, screenNow());
+    if (r.edges.x && r.sizer.width && Math.round(r.width) !== Math.round(r.from.width)) wanted.push(["width", written("width", r.width)]);
+    if (r.edges.y && r.sizer.height && Math.round(r.height) !== Math.round(r.from.height)) wanted.push(["height", written("height", r.height)]);
     return writeSizes({ mark: r.mark, sizer: r.sizer }, wanted);
   }
 
   /** A size, written where its sizer says (the widget, the box around it, or a new SizedBox), as one change. */
-  function writeSizes(r: { mark: Mark; sizer: Sizer }, wanted: [string, number][]): boolean {
+  function writeSizes(r: { mark: Mark; sizer: Sizer }, wanted: [string, number | string][]): boolean {
     const source = latest.current?.files.find((f) => f.documentId === r.mark.documentId)?.source;
     if (source === undefined || !wanted.length) return false;
     try {
@@ -1025,7 +1147,7 @@ export function App({ host }: { host: HTMLElement }) {
         const root = parseSource(wrapped.source).root;
         const box = root && callLocations(root).find(({ node }) => node.name === "SizedBox" && node.from === r.mark.from)?.node;
         if (!box) throw new Error("The SizedBox around it couldn't be found: try again.");
-        const sized = setArguments(wrapped.source, box, wanted.map(([key, value]) => [key, String(value)]));
+        const sized = setArguments(wrapped.source, box, lockedEntries(wrapped.source, box, wanted.map(([key, value]) => [key, String(value)])));
         apply(r.mark.documentId, sized, childOf(r.mark.documentId, sized));
         setNotice(`Sized in a new SizedBox (${wanted.map(([key, value]) => `${key} ${value}`).join(", ")}): it takes no width or height of its own.`);
         return true;
@@ -1035,13 +1157,14 @@ export function App({ host }: { host: HTMLElement }) {
       const entries: [string, string][] = [];
       const skipped: string[] = [];
       for (const [key, value] of wanted) {
-        if (writtenNumber(node.args[key] as Parameters<typeof writtenNumber>[0]) === undefined)
+        // A number, or a share of the screen a resize wrote, is written over; anything else is worked out.
+        if (writtenNumber(atLock(node.args[key]) as Parameters<typeof writtenNumber>[0]) === undefined && !isScreenSize(atLock(node.args[key]) as Parameters<typeof isScreenSize>[0]))
           skipped.push(`its ${key} is ${source.slice(node.args[key].from, node.args[key].to)}, worked out`);
         else entries.push([key, String(value)]);
       }
       if (skipped.length) setNotice(`Not resized all the way: ${skipped.join("; ")}. Change that in its properties.`);
       if (!entries.length) return false;
-      const edit = setArguments(source, r.sizer.mark, entries);
+      const edit = setArguments(source, r.sizer.mark, lockedEntries(source, node, entries));
       // Resized by the box around it: it stays selected, not the box.
       apply(r.mark.documentId, edit, r.sizer.kind === "parent" ? childOf(r.mark.documentId, edit) : undefined);
       return true;
@@ -1141,7 +1264,7 @@ export function App({ host }: { host: HTMLElement }) {
     const axis = (start: "left" | "top", end: "right" | "bottom", by: number) => {
       if (Math.round(by) === 0) return;
       const values = [start, end].map((key) => {
-        const arg = node.args[key];
+        const arg = atLock(node.args[key]);
         if (!arg) return null;
         // A number as written: 12, or -12 (a minus before one).
         if (arg.type === "literal" && typeof arg.value === "number") return arg.value;
@@ -1270,7 +1393,8 @@ export function App({ host }: { host: HTMLElement }) {
     const source = latest.current?.files.find((f) => f.documentId === n.mark.documentId)?.source;
     if (source === undefined) return false;
     try {
-      const edit = setArguments(source, n.mark, entries);
+      const node = locateCall(source, n.mark)?.node;
+      const edit = setArguments(source, n.mark, node ? lockedEntries(source, node, entries) : entries);
       apply(n.mark.documentId, edit, childOf(n.mark.documentId, edit));
       return true;
     } catch (problem) {
@@ -1341,6 +1465,7 @@ export function App({ host }: { host: HTMLElement }) {
     // The editor's own pieces: here, or (in a Devices frame) in the window around it.
     const ours = (event: Event) => event.composedPath().includes(host) || inChrome(event);
     const active = () => editing && !pausedNow();
+    const hovered: { current: { element?: HTMLElement; mark?: Mark } } = { current: {} };
     const onMove = (event: MouseEvent) => {
       // Ctrl (or Cmd) held with a widget selected: anywhere on the page, a drag would move it.
       document.documentElement.toggleAttribute("data-duet-grab", (event.ctrlKey || event.metaKey) && active() && !ours(event) && !!primary);
@@ -1348,9 +1473,14 @@ export function App({ host }: { host: HTMLElement }) {
         setHoverMark(undefined);
         return setHover(undefined);
       }
+      // Set only when they change: a move within the same widget draws nothing again.
       const element = markedElementAt(event.target);
-      setHover(element ? boxOf(element) : undefined);
-      setHoverMark(element ? markOf(element) : undefined);
+      const box = element ? boxOf(element) : undefined;
+      setHover((current) => (sameBoxes([current], [box]) ? current : box));
+      // Which copy it is (markOf measures each): worked out once per element.
+      if (hovered.current.element !== element) hovered.current = { element, mark: element ? markOf(element) : undefined };
+      const mark = hovered.current.mark;
+      setHoverMark((current) => (current && mark && sameMark(current, mark) && current.instance === mark.instance ? current : mark));
     };
     const onDown = (event: PointerEvent) => {
       pressed.current = undefined;
@@ -1427,7 +1557,10 @@ export function App({ host }: { host: HTMLElement }) {
         return;
       }
       // In the text being edited: placing the caret, not selecting.
-      if (!active() || ours(event) || inTextEdit(event)) return;
+      if (ours(event) || inTextEdit(event)) return;
+      // Ctrl (Cmd) + click selects, inspecting or not: inspecting starts if it hadn't.
+      const picking = (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey;
+      if (!active() && !(picking && !pausedNow())) return;
       const element = markedElementAt(event.target);
       // Alt+click: the selected widget's parent, wherever the click is.
       if (event.altKey && primary) {
@@ -1444,7 +1577,13 @@ export function App({ host }: { host: HTMLElement }) {
       // Alt+click with nothing selected: the widget the click is in.
       const target = event.altKey ? parentMarked(element) ?? element : element;
       const mark = markOf(target);
-      // Ctrl (Cmd) is for moving: a Ctrl+click selects nothing. Shift adds to the selection.
+      // Ctrl (Cmd) + click: that widget, inspecting from now on (a Ctrl+drag
+      // moves the selection instead, and swallows its click above). Shift adds to the selection.
+      if (picking) {
+        if (!editing) setEditing(true);
+        if (mark) select(mark, false);
+        return;
+      }
       if (event.ctrlKey || event.metaKey) return;
       if (mark) select(mark, event.shiftKey);
     };
@@ -1481,8 +1620,18 @@ export function App({ host }: { host: HTMLElement }) {
         cancelNudge();
         return;
       }
-      // The text being edited has its keys (Enter, Esc) to itself.
-      if (textEdit.current) return;
+      // The text being edited has its keys (Enter, Esc) to itself; Docs, open, has all of them.
+      if ((event.ctrlKey || event.metaKey) && event.key === "/" && !textEdit.current) {
+        event.preventDefault();
+        setShortcutsOpen((open) => !open);
+        return;
+      }
+      if (shortcutsOpen && event.key === "Escape") {
+        event.preventDefault();
+        setShortcutsOpen(false);
+        return;
+      }
+      if (textEdit.current || docsOpen || shortcutsOpen || packagesOpen || deployOpen || envOpen || assetsOpen) return;
       const path = event.composedPath();
       const typing = path.some((node) => isElement(node) && (/^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName) || node.isContentEditable));
       if (event.key === "Escape") {
@@ -1510,8 +1659,10 @@ export function App({ host }: { host: HTMLElement }) {
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === "e" || event.key === "E") setEditing((on) => !on);
       else if (event.key === "t" || event.key === "T") setTreeOpen((on) => !on);
-      else if (event.key === "c" || event.key === "C") openCode();
-      else if (event.key === "k" || event.key === "K") openClaude();
+      else if (event.key === "c" || event.key === "C") toggleCode();
+      else if (event.key === "k" || event.key === "K") askClaude();
+      else if (event.key === "?") setDocsOpen(true);
+      else if ((event.key === "p" || event.key === "P") && IN_DEVICE) setPagesOpen((on) => !on);
       else if ((event.key === "d" || event.key === "D") && !IN_DEVICE) setDevicesOpen((on) => !on);
       else if ((event.key === "Delete" || event.key === "Backspace") && active() && selection.length && !card && !ours(event)) {
         event.preventDefault();
@@ -1851,8 +2002,10 @@ export function App({ host }: { host: HTMLElement }) {
     if (!treeOpen) return;
     const read = () => {
       const seen: string[] = [];
+      // Only the file of each: parseMark, not markOf (which finds which copy
+      // it is, measuring every copy: for each mark on a long page, seconds).
       document.querySelectorAll(`[${ATTRIBUTE}]`).forEach((element) => {
-        const mark = markOf(element);
+        const mark = parseMark(element.getAttribute(ATTRIBUTE));
         if (mark && !seen.includes(mark.documentId)) seen.push(mark.documentId);
       });
       setOnScreen((current) => (current.join("|") === seen.join("|") ? current : seen));
@@ -1869,34 +2022,254 @@ export function App({ host }: { host: HTMLElement }) {
     [onScreen, sources], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // --- The code, and Claude: both open the Upskale terminal (upskale-agents) ----------
-  // The code is edited, and Claude runs, in the terminal beside the browser:
-  // agents in tabs and panes and a text editor with Duet's completion and
-  // errors. This overlay keeps to editing the page itself.
-  /** The file the page on screen is drawn from: its first page's. */
+  // --- The code, and Claude: Studio's code editor and Claude panel, here --------
+  // The code is edited in Studio's editor, docked beside the page, and Claude
+  // runs in Studio's panel: the person's own Claude Code, which duet dev runs
+  // in the project's folder (cmd/duet/claude.go). Both start open when the
+  // page is opened by duet code (?duet=code), the first time only: after
+  // that, open or closed is kept for the tab, so a device's page loading
+  // again (another screen size, Reload) keeps them as they were.
+  const startsCoding = new URLSearchParams(location.search).get("duet") === "code";
+  const [codeOpen, setCodeOpen] = useState(() => (remembered("code-open") ?? String(startsCoding)) === "true");
+  const [codeDocument, setCodeDocument] = useState<string>();
+  // The files open in the code, as tabs: the one shown (codeDocument) always
+  // among them. Kept for the project (in this browser), with the one shown:
+  // the code opens again as it was left, closed or reloaded.
+  const [codeTabs, setCodeTabs] = useState<string[]>([]);
+  useEffect(() => {
+    if (codeDocument) setCodeTabs((tabs) => (tabs.includes(codeDocument) ? tabs : [...tabs, codeDocument]));
+  }, [codeDocument]);
+  const tabsKey = project ? `duet-editor:code-tabs:${project.name}` : "";
+  const tabsRestored = useRef(false);
+  useEffect(() => {
+    if (!tabsKey || !tabsRestored.current) return;
+    try {
+      localStorage.setItem(tabsKey, JSON.stringify({ tabs: codeTabs, shown: codeDocument ?? null }));
+    } catch {
+      /* not kept */
+    }
+  }, [tabsKey, codeTabs, codeDocument]);
+  function closeCodeTab(documentId: string) {
+    const at = codeTabs.indexOf(documentId);
+    const rest = codeTabs.filter((id) => id !== documentId);
+    setCodeTabs(rest);
+    if (documentId !== codeDocument) return;
+    const next = rest[Math.min(at, rest.length - 1)];
+    setCodeDocument(next);
+    setCodeReveal(undefined);
+    if (!next) setCodeOpen(false);
+  }
+  const [codeReveal, setCodeReveal] = useState<{ from: number; to: number; nonce: number }>();
+  const [claudeOpen, setClaudeOpen] = useState(() => (remembered("claude-open") ?? String(startsCoding)) === "true");
+  useEffect(() => remember("code-open", String(codeOpen)), [codeOpen]);
+  useEffect(() => remember("claude-open", String(claudeOpen)), [claudeOpen]);
+  const codeCursor = useRef<{ path: string; line: number }>();
+  // The address the page is on (the site's router moves it without a load),
+  // and where each page was seen: the page switcher opens a page with
+  // $parameters where it was, and a device opened next opens where this one is.
+  const [here, setHere] = useState(() => location.pathname + location.search);
+  useEffect(() => {
+    const look = () => setHere((was) => (was === location.pathname + location.search ? was : location.pathname + location.search));
+    const timer = setInterval(look, 400);
+    window.addEventListener("popstate", look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("popstate", look);
+    };
+  }, []);
+  useEffect(() => {
+    if (IN_DEVICE) {
+      try {
+        sessionStorage.setItem(FRAME_ADDRESS_KEY, here);
+      } catch {
+        /* not kept */
+      }
+    }
+    const page = project && pageAt(project.pages, here.split("?")[0]);
+    if (page) rememberSeen(page.id, here);
+  }, [here, project]);
+  // The Devices bar's slot, in the window around the device: the editor's
+  // controls go there, in place of the launcher.
+  const [barSlot, setBarSlot] = useState<HTMLElement>();
+  useEffect(() => {
+    if (!IN_DEVICE) return;
+    const find = () => {
+      const around = chromeRoot()?.getRootNode() as ParentNode | undefined;
+      const slot = around?.querySelector?.<HTMLElement>("[data-duet-bar-tools]");
+      if (slot) setBarSlot(slot);
+      return !!slot;
+    };
+    if (find()) return;
+    const timer = setInterval(() => find() && clearInterval(timer), 200);
+    return () => clearInterval(timer);
+  }, []);
+  /** The file the page on screen is drawn from: the page its address is (by its route), else its first marked page's. */
   const pageOnScreen = () => {
+    const routed = project && pageAt(project.pages, location.pathname);
+    if (routed) return routed.id;
     for (const element of document.querySelectorAll(`[${ATTRIBUTE}]`)) {
-      const mark = markOf(element);
+      const mark = parseMark(element.getAttribute(ATTRIBUTE));
       if (mark && project?.pages.some((page) => page.id === mark.documentId)) return mark.documentId;
     }
     return project?.pages[0]?.id ?? project?.files[0]?.documentId;
   };
-  /** "Code": the selected widget's file at its line, else the page on screen, in the terminal's editor. */
-  function openCode() {
-    const picked = selection[0];
-    const documentId = picked?.documentId ?? pageOnScreen();
-    const file = documentId !== undefined ? fileOf(documentId) : undefined;
-    const line = picked && file ? file.source.slice(0, picked.from).split("\n").length : undefined;
-    openInTerminal(file?.path, line);
-  }
-  /** "Claude": the project's agents, in the terminal. */
-  function openClaude() {
-    openInTerminal();
+  /** "Code": opened again as it was left (its tabs, the one shown), else at the page on screen. */
+  function toggleCode() {
+    setCodeOpen((on) => {
+      if (!on && !codeDocument) setCodeDocument(pageOnScreen());
+      return !on;
+    });
   }
   /**
-   * "Prompt at…" in a widget's menu: a request about it, sent to the
-   * project's agent in the Upskale terminal (foreman) with where it is: the
-   * file, the line and the widget, as Studio's desktop app sends it.
+   * A custom widget's code: custom/<name>.tsx and .dart as tabs, the
+   * website's shown. A half not written yet is started, ready to fill in.
+   */
+  async function openCustom(name: string) {
+    const halves = (["tsx", "dart"] as const).map((language) => ({ language, id: `custom:${name}.${language}` }));
+    try {
+      const missing = halves.filter((half) => !project?.files.some((file) => file.documentId === half.id));
+      for (const half of missing) await createFile(`custom/${name}.${half.language}`, customStarter(name, half.language));
+      if (missing.length) {
+        refresh();
+        setNotice(`Started ${missing.map((half) => `custom/${name}.${half.language}`).join(" and ")}: fill it in, then save.`);
+      }
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : String(problem));
+      return;
+    }
+    setCodeOpen(true);
+    setCodeTabs((tabs) => [...tabs, ...halves.map((half) => half.id).filter((id) => !tabs.includes(id))]);
+    setCodeDocument(halves[0].id);
+    setCodeReveal(undefined);
+  }
+  /** A widget's source in the code: its file as a tab, shown, the widget in view. */
+  function openInCode(mark: Mark) {
+    // A custom widget: its own code, the website's and the app's halves.
+    const custom = /^Custom\s*\([\s\S]*?\bname\s*:\s*"([A-Z][A-Za-z0-9_]*)"/.exec(sources[mark.documentId]?.slice(mark.from, mark.to) ?? "");
+    if (custom) {
+      void openCustom(custom[1]);
+      return;
+    }
+    setCodeOpen(true);
+    setCodeDocument(mark.documentId);
+    setCodeReveal({ from: mark.from, to: mark.to, nonce: Date.now() });
+  }
+  // ?file= is shown once: after that, the tabs are the person's.
+  const handledFile = useRef(false);
+  // Once the project is in: the tabs it had here before, and the file to show,
+  // the one duet code was given (?file=pages/x.duet), else the one shown last,
+  // else the page on screen's.
+  useEffect(() => {
+    if (!project) return;
+    let shown = codeDocument;
+    if (!tabsRestored.current) {
+      tabsRestored.current = true;
+      try {
+        const saved = JSON.parse(localStorage.getItem(tabsKey) ?? "null") as { tabs?: string[]; shown?: string | null } | null;
+        const exists = (id: unknown): id is string => typeof id === "string" && project.files.some((file) => file.documentId === id);
+        const tabs = (saved?.tabs ?? []).filter(exists);
+        if (tabs.length) setCodeTabs((open) => [...tabs, ...open.filter((id) => !tabs.includes(id))]);
+        if (!shown && exists(saved?.shown)) setCodeDocument((shown = saved.shown));
+      } catch {
+        /* nothing kept */
+      }
+    }
+    const given = new URLSearchParams(location.search).get("file");
+    const givenFile = given ? project.files.find((file) => file.path === given) : undefined;
+    if (givenFile && !handledFile.current) {
+      handledFile.current = true;
+      setCodeDocument(givenFile.documentId);
+      return;
+    }
+    if (codeOpen && !shown) setCodeDocument(pageOnScreen());
+  }, [codeOpen, codeDocument, project]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A widget picked while the code is open: its file, and it in view. Only a
+  // new pick: the code opening again keeps the file it had.
+  const seenSelection = useRef(selection);
+  useEffect(() => {
+    const picked = selection[0];
+    const changed = seenSelection.current !== selection;
+    seenSelection.current = selection;
+    if (!codeOpen || !picked || !changed) return;
+    setCodeDocument(picked.documentId);
+    setCodeReveal({ from: picked.from, to: picked.to, nonce: Date.now() });
+  }, [codeOpen, selection]);
+  /** Opens the code at a build's problem, when it's in one of the project's sources. */
+  function openProblem(problem: BuildProblem): boolean {
+    const file = project?.files.find((f) => f.path === problem.path);
+    if (!file) return false;
+    setCodeOpen(true);
+    setCodeDocument(file.documentId);
+    const from = problem.from ?? 0;
+    setCodeReveal({ from, to: Math.max(from, problem.to ?? from), nonce: Date.now() });
+    return true;
+  }
+  /** What the person is looking at, for Claude: the code's cursor, else the selected widget, else the page. */
+  const lookingAt = () => {
+    if (codeOpen && codeCursor.current) return `The person has ${codeCursor.current.path} open, at line ${codeCursor.current.line}.`;
+    const picked = selection[0];
+    const file = picked && fileOf(picked.documentId);
+    if (picked && file) {
+      const line = file.source.slice(0, picked.from).split("\n").length;
+      return `The person has selected a widget in ${file.path}, at line ${line}.`;
+    }
+    const page = pageOnScreen();
+    const shown = page ? fileOf(page) : undefined;
+    return shown ? `The page on screen is ${shown.path} (${location.pathname}).` : undefined;
+  };
+  const claudeMode = useDuetClaude(project, lookingAt);
+  // While Claude works, the page shows it working (LiveBuild): its panel
+  // closes as a request starts, and opens again only when asked for (the
+  // pill's Show conversation, or Claude in the menu), not when it finishes.
+  // Working: its chat says so, and so do its steps (a request starts, it ends).
+  const [claudeStepping, setClaudeStepping] = useState(false);
+  useEffect(
+    () =>
+      onClaudeStep((step) => {
+        if (step.kind === "start") setClaudeStepping(true);
+        else if (step.kind === "end") setClaudeStepping(false);
+      }),
+    [],
+  );
+  const claudeRunning = claudeMode.chat.running || claudeStepping;
+  useEffect(() => {
+    if (claudeRunning) setClaudeOpen(false);
+  }, [claudeRunning]);
+
+  // The bar's Claude (and K): a box to ask in, above the button, as "Prompt
+  // at…" is; the conversation a click away (its expand button). The whole
+  // panel instead while Claude isn't set up yet (where it's set up), or is
+  // working (what it's doing).
+  const [quickAsk, setQuickAsk] = useState<{ x: number; y: number }>();
+  const quickClosed = useRef(0);
+  const askClaude = (anchor?: { x: number; y: number }) => {
+    if (claudeOpen) return setClaudeOpen(false);
+    if (quickAsk) return setQuickAsk(undefined);
+    // The click on the button that just closed it (a click outside it): not to open it again.
+    if (Date.now() - quickClosed.current < 300) return;
+    const { setup } = claudeMode;
+    const ready = claudeMode.available && setup.checked && setup.claude && setup.node && setup.signedIn !== false;
+    if (!ready || claudeRunning) return setClaudeOpen(true);
+    const bar = chromeRoot()?.querySelector<HTMLElement>('.duet-bar-icon[aria-label="Claude"]')?.getBoundingClientRect();
+    setQuickAsk(anchor ?? (bar ? { x: bar.left + bar.width / 2, y: bar.top } : { x: portalWindow().innerWidth / 2, y: portalWindow().innerHeight - 64 }));
+  };
+  // A build stopped by a problem (a clash with a package's name among
+  // them): the code opens at it, to be fixed there. Once for each new
+  // problem, and not while the code is open: never under someone typing.
+  // Nor while Claude is working: a problem mid-way is its to fix (duet check
+  // tells it), and the code opens at one only if it's still there when it's done.
+  const shownProblem = useRef("");
+  useEffect(() => {
+    if (claudeRunning) return;
+    const first = project?.failing[0];
+    const key = first ? `${first.path}:${first.from}:${first.message}` : "";
+    if (key === shownProblem.current) return;
+    shownProblem.current = key;
+    if (first && !codeOpen) openProblem(first);
+  }, [project?.failing, claudeRunning]); // eslint-disable-line react-hooks/exhaustive-deps
+  /**
+   * "Prompt at…" in a widget's menu: a request about it, sent to Claude
+   * here (its panel opens) with where it is: the file, the line and the widget.
    */
   function promptAt(documentId: string) {
     const file = fileOf(documentId);
@@ -1906,54 +2279,131 @@ export function App({ host }: { host: HTMLElement }) {
     return {
       label: where,
       send: async (text: string, at: { offset: number; widget?: string }) => {
+        setClaudeOpen(true);
         const prompt = `<duet-focus>
 Open: ${where(at)}. That's what "this" or "here" means.
 </duet-focus>
 
 ${text.trim()}`;
-        const how = await openTerminal(undefined, undefined, prompt);
-        setNotice(how === "focused" ? "Sent to the Upskale terminal." : "Opening the Upskale terminal with your prompt…");
-        return "foreman" as const;
+        await claudeMode.ask(prompt);
+        return "claude" as const;
       },
     };
-  }
-  function openInTerminal(path?: string, line?: number) {
-    openTerminal(path, line).then(
-      (how) => setNotice(how === "focused" ? "Shown in the Upskale terminal that's already open." : "Opening the Upskale terminal…"),
-      (problem: Error) => setNotice(problem.message),
-    );
   }
 
   // --- Data lists -------------------------------------------------------------------
   /** The page a data list goes on: the selection's, else the page on screen. */
   const dataPage = (): string | undefined => {
     if (primary && isPage(primary.documentId)) return primary.documentId;
+    const routed = project && pageAt(project.pages, location.pathname);
+    if (routed) return routed.id;
     const seen = new Set<string>();
     document.querySelectorAll(`[${ATTRIBUTE}]`).forEach((element) => {
-      const mark = markOf(element);
+      const mark = parseMark(element.getAttribute(ATTRIBUTE));
       if (mark) seen.add(mark.documentId);
     });
     return [...seen].find(isPage);
   };
+
+  /** The page's source with a widget added: after the selected widget when it's in a list, else into the page's first list of children. */
+  function withWidget(doc: string, source: string, widget: string): SourceEdit {
+    const context = contextFor(doc);
+    const root = parseSource(source).root;
+    if (!root) throw new Error("This page's code has an error: fix it first.");
+    const after = primary?.documentId === doc ? callLocations(root).find(({ node }) => node.from === primary.from && node.to === primary.to) : undefined;
+    if (after?.list) return insertWidget(source, { from: after.node.from, to: after.node.to }, "after", widget, context);
+    const host = callLocations(root).find(({ node }) => widgetSlots(node, context).some((slot) => slot.list));
+    if (!host) throw new Error("This page has nothing that takes a list of children: add a Column first.");
+    return insertWidget(source, { from: host.node.from, to: host.node.to }, "inside", widget, context);
+  }
+
+  /** Another API's data, or a data file's, added to the page (and a list showing it, if asked). */
+  async function addCustomData(data: CustomData): Promise<boolean> {
+    const doc = dataPage();
+    const source = doc !== undefined ? sources[doc] : undefined;
+    if (doc === undefined || source === undefined) {
+      setError("Open a page of the site to add data to it.");
+      return false;
+    }
+    if (imports(source, data.name)) {
+      setError(`This page has data named ${data.name} already: name it another way.`);
+      return false;
+    }
+    try {
+      if (data.kind === "file" && data.newFile !== undefined && data.file) await createFile(data.file, data.newFile);
+      const type = data.type + (data.list ? "[]" : "");
+      const src = data.kind === "http" ? `Http(url: ${JSON.stringify(data.url ?? "")})` : `File(path: ${JSON.stringify(data.file ?? "")})`;
+      const entry = `${data.name}<${type}>(src: ${src}${data.select ? `, select: ${JSON.stringify(data.select)}` : ""})`;
+      // What it shows: a text field of its type (its first), else name.
+      const fields = data.type === "Json" ? {} : bindingFields(data.type);
+      const field = Object.entries(fields).find(([, about]) => about.type.replace(/\s*\|.*$/, "") === "string")?.[0] ?? Object.keys(fields)[0] ?? "name";
+      const widget = data.list
+        ? `ForEach(items: ${data.name}, as: "item", child: Text(child: item.${field}), empty: Text(child: "Nothing here yet."))`
+        : `Text(child: ${data.name}.${field})`;
+      let edit: SourceEdit = data.show ? withWidget(doc, source, widget) : { source, selection: { from: 0, to: 0 } as SourceEdit["selection"] };
+      edit = addDataImport(edit.source, entry, data.client);
+      // The list added, selected.
+      const node =
+        data.show && data.list
+          ? callLocations(parseSource(edit.source).root!)
+              .filter(({ node }) => node.name === "ForEach" && node.args.items?.type === "ref" && node.args.items.name === data.name)
+              .at(-1)?.node
+          : undefined;
+      apply(doc, edit, node ? [{ documentId: doc, from: node.from, to: node.to }] : []);
+      setNotice(
+        `${data.name} added: it reads ${data.kind === "http" ? data.url : data.file}${data.type === "Json" ? ", as Json (any field). Give it a type in types.duet to have its fields completed and checked." : "."}`,
+      );
+      return true;
+    } catch (problem) {
+      fail(problem, "That data couldn't be added.");
+      return false;
+    }
+  }
+
+  /** types.duet in the code panel: made first, with an example, when the project has none. */
+  async function editTypes() {
+    setDataOpen(false);
+    if (project?.files.some((file) => file.documentId === "types")) {
+      setCodeDocument("types");
+      setCodeOpen(true);
+      return;
+    }
+    try {
+      await createFile(
+        "types.duet",
+        `// This project's own types: the shape of a data file's or another API's
+// data. A page reads it as one by declaring it: dishes<Dish[]>(src: File(path: "data/dishes.json")).
+// A field is string, number, boolean, Cents, json, one of the API's types
+// (Store, Product…) or another type here; [] for a list, | null if it may be missing.
+Type(name: "Dish", fields: {
+  name: "string",
+  price_cents: "Cents",
+})
+`,
+      );
+      setTypesWanted(true);
+      refresh();
+    } catch (problem) {
+      fail(problem, "types.duet couldn't be made.");
+    }
+  }
+  useEffect(() => {
+    if (!typesWanted || !project?.files.some((file) => file.documentId === "types")) return;
+    setTypesWanted(false);
+    setCodeDocument("types");
+    setCodeOpen(true);
+  }, [typesWanted, project]);
+  const typeNames = useMemo(
+    () => Object.keys(analyzeTypes(project?.files.find((file) => file.documentId === "types")?.source).types),
+    [project],
+  );
 
   function addDataList(list: DataList) {
     const doc = dataPage();
     const source = doc !== undefined ? sources[doc] : undefined;
     if (doc === undefined || source === undefined) return setError("Open a page of the site to add a data list to it.");
     try {
-      const context = contextFor(doc);
-      const root = parseSource(source).root;
-      if (!root) throw new Error("This page's code has an error: fix it first.");
-      // After the selected widget when it's in a list; else into the page's
-      // first list of children.
-      const after = primary?.documentId === doc ? callLocations(root).find(({ node }) => node.from === primary.from && node.to === primary.to) : undefined;
-      let edit: SourceEdit;
-      if (after?.list) edit = insertWidget(source, { from: after.node.from, to: after.node.to }, "after", list.widget, context);
-      else {
-        const host = callLocations(root).find(({ node }) => widgetSlots(node, context).some((slot) => slot.list));
-        if (!host) throw new Error("This page has nothing that takes a list of children: add a Column first.");
-        edit = insertWidget(source, { from: host.node.from, to: host.node.to }, "inside", list.widget, context);
-      }
+      let edit = withWidget(doc, source, list.widget);
       const store = storeFor(edit.source);
       if (!imports(edit.source, list.name)) edit = addDataImport(edit.source, list.entry(store), list.client);
       const added = callLocations(parseSource(edit.source).root!).filter(
@@ -2005,7 +2455,15 @@ ${text.trim()}`;
   if (devicesOpen)
     return (
       <div className="studio-root duet-overlay">
-        <Devices onClose={() => setDevicesOpen(false)} />
+        <Devices
+          // On duet code's own page there's no site behind Devices: closing goes to the page the device is on.
+          onClose={() => {
+            if (!HOST_PAGE) return setDevicesOpen(false);
+            rememberDevicesClosed(true);
+            location.assign(deviceAddress().replace(/([?&])duet=code&?/, "$1").replace(/[?&]$/, ""));
+          }}
+          breakpoints={breakpointsOf(project?.config)}
+        />
       </div>
     );
   return (
@@ -2025,6 +2483,8 @@ ${text.trim()}`;
                 {!multi && index === 0 && sizer && !drag && !nudge?.moving && (
                   <ResizeHandles
                     sizer={sizer}
+                    unit={resizeUnit}
+                    onUnit={setResizeUnit}
                     active={resizingNow}
                     onStart={startResize}
                     onType={(event) => primary && openSizeBox(primary, event.clientX, event.clientY)}
@@ -2100,6 +2560,11 @@ ${text.trim()}`;
           <span className="duet-stale-note">
             The page shows the last version that worked. Editing here picks up again once this is fixed.
           </span>
+          {project?.files.some((f) => f.path === failing[0].path) && (
+            <button type="button" className="duet-stale-fix" onClick={() => openProblem(failing[0])}>
+              Fix in code
+            </button>
+          )}
         </div>
       )}
 
@@ -2128,6 +2593,7 @@ ${text.trim()}`;
           currentComponent={currentComponent(card.documentId)}
           config={project?.config}
           pagePaths={pagePaths}
+          lock={lock}
           onDone={(edit) => {
             apply(card.documentId, edit);
             setCard(undefined);
@@ -2178,6 +2644,8 @@ ${text.trim()}`;
           onClose={() => setMenu(undefined)}
           only={menu.only}
           onProperty={(name, adding) => openCard(menu.mark, name, adding, { x: menu.request.x, y: menu.request.y })}
+          onOpenCode={() => openInCode(menu.mark)}
+          onOpenDocs={(name) => openDocs({ search: name })}
         />
       )}
 
@@ -2234,11 +2702,174 @@ ${text.trim()}`;
         </div>
       )}
 
+      {/* Deploy docks where the code does: the code steps aside while it's open. */}
+      {codeOpen && !deployOpen && project && codeDocument && (
+        <CodePanel
+          project={project}
+          components={components}
+          documentId={codeDocument}
+          tabs={codeTabs}
+          onCloseTab={closeCodeTab}
+          reveal={codeReveal}
+          onDocument={(documentId) => {
+            setCodeDocument(documentId);
+            setCodeReveal(undefined);
+          }}
+          onCursor={(where) => (codeCursor.current = where)}
+          onClose={() => setCodeOpen(false)}
+        />
+      )}
+      {quickAsk && (
+        <PromptAtCard
+          x={quickAsk.x}
+          y={quickAsk.y}
+          above
+          target="Claude"
+          placeholder="What should Claude build or change?"
+          onSend={async (text) => {
+            // Sent, and the box gets out of the way: the page shows Claude working.
+            void claudeMode.ask(text);
+            return "claude";
+          }}
+          onClose={() => {
+            quickClosed.current = Date.now();
+            setQuickAsk(undefined);
+          }}
+          onExpand={() => {
+            setQuickAsk(undefined);
+            setClaudeOpen(true);
+          }}
+        />
+      )}
+      <LiveBuild
+        project={project}
+        sources={sources}
+        watching
+        onShowConversation={() => setClaudeOpen(true)}
+        onStop={claudeMode.cancel}
+      />
+      {claudeOpen && (
+        <ClaudeFloat>
+          <ClaudePanel
+            mode={claudeMode}
+            onClose={() => setClaudeOpen(false)}
+            intro="Ask Claude to change this project. It edits the files here, duet check runs after each edit, and the page rebuilds as it goes."
+            suggestions={["Add a contact page with a form", "Make the header sticky on scroll", "Explain how this page gets its data"]}
+          />
+        </ClaudeFloat>
+      )}
+
+      {!(codeOpen && project && codeDocument) && !deployOpen && createPortal(
+        <div className="duet-corner-buttons">
+          <button type="button" className="duet-shortcuts-button" aria-label="Docs" title="Docs: guides and the widget reference (?)" onClick={() => setDocsOpen(true)}>
+            <MdMenuBook aria-hidden="true" />
+          </button>
+          <button type="button" className="duet-shortcuts-button" aria-label="Shortcuts" title={`Shortcuts (${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"}+/)`} onClick={() => setShortcutsOpen(true)}>
+            <MdKeyboard aria-hidden="true" />
+          </button>
+        </div>,
+        portalRoot(),
+      )}
+      {packagesOpen && (
+        <DialogBoundary name="Packages" onClose={() => setPackagesOpen(false)}>
+          <PackagesModal onClose={() => setPackagesOpen(false)} />
+        </DialogBoundary>
+      )}
+      {deployOpen && (
+        <DialogBoundary name="Deploy" onClose={() => setDeployOpen(false)}>
+          <DeployTerminal projectName={project?.name ?? "duet"} onClose={() => setDeployOpen(false)} onDeployed={readDeployWaiting} />
+        </DialogBoundary>
+      )}
+      {assetsOpen && (
+        <DialogBoundary name="Assets" onClose={() => setAssetsOpen(false)}>
+          <AssetsModal
+            onClose={() => setAssetsOpen(false)}
+            claude={{
+              ready: claudeMode.available && claudeMode.setup.checked && !!claudeMode.setup.claude && !!claudeMode.setup.node && claudeMode.setup.signedIn !== false,
+              running: claudeRunning,
+              ask: (prompt) => void claudeMode.ask(prompt),
+              openPanel: () => {
+                setAssetsOpen(false);
+                setClaudeOpen(true);
+              },
+            }}
+          />
+        </DialogBoundary>
+      )}
+      {envOpen && (
+        <DialogBoundary name="Secrets" onClose={() => setEnvOpen(false)}>
+          <EnvModal onClose={() => setEnvOpen(false)} />
+        </DialogBoundary>
+      )}
+      {shortcutsOpen && <ShortcutsModal inDevice={IN_DEVICE} onClose={() => setShortcutsOpen(false)} />}
+      {docsOpen && (
+        <DocsModal
+          key={`${docsPlace.search ?? ""}|${docsPlace.guide ?? ""}`}
+          initialSearch={docsPlace.search}
+          initialGuide={docsPlace.guide}
+          onClose={() => {
+            setDocsOpen(false);
+            setDocsPlace({});
+          }}
+        />
+      )}
+      {dataOpen && project && (
+        <DataModal
+          dataFiles={project.dataFiles ?? []}
+          projectTypes={typeNames}
+          apiTypes={["Store", "Product", "Category", "Order", "Address"]}
+          why={dataPage() === undefined ? "Open a page of the site to add data to it." : undefined}
+          onPreset={(list) => {
+            setDataOpen(false);
+            addDataList(list);
+          }}
+          onCustom={addCustomData}
+          onEditTypes={() => void editTypes()}
+          onClose={() => setDataOpen(false)}
+        />
+      )}
+      {barSlot ? (
+        <EditorBar
+          slot={barSlot}
+          pages={project?.pages ?? []}
+          here={here.split("?")[0]}
+          onGo={(address) => {
+            setPagesOpen(false);
+            if (address !== location.pathname) location.assign(address);
+          }}
+          pagesOpen={pagesOpen}
+          onPagesOpen={setPagesOpen}
+          editing={editing}
+          onToggleEditing={() => {
+            setEditing((on) => !on);
+            setMenu(undefined);
+          }}
+          treeOpen={treeOpen}
+          onToggleTree={() => setTreeOpen((on) => !on)}
+          codeOpen={codeOpen}
+          onToggleCode={toggleCode}
+          claudeOpen={claudeOpen}
+          onToggleClaude={askClaude}
+          onOpenTheme={() => setThemeOpen(true)}
+          onOpenEnv={() => setEnvOpen(true)}
+          onOpenPackages={() => setPackagesOpen(true)}
+          onOpenDeploy={() => setDeployOpen(true)}
+          onOpenAssets={() => setAssetsOpen(true)}
+          deployWaiting={deployOpen ? undefined : deployWaiting}
+          canAddData={project ? undefined : "Loading the project…"}
+          dataOpen={dataOpen}
+          onOpenData={() => setDataOpen(true)}
+          history={editing && !paused ? { canUndo: history.undo.length > 0, canRedo: history.redo.length > 0 } : undefined}
+          onUndo={() => travel("undo")}
+          onRedo={() => travel("redo")}
+          status={paused ? "Paused: fix the error above" : multi ? `${selection.length} selected` : undefined}
+        />
+      ) : (
       <Launcher
-        codeOpen={false}
-        claudeOpen={false}
-        onToggleCode={openCode}
-        onToggleClaude={openClaude}
+        codeOpen={codeOpen}
+        claudeOpen={claudeOpen}
+        onToggleCode={toggleCode}
+        onToggleClaude={askClaude}
         devicesOpen={devicesOpen}
         onToggleDevices={IN_DEVICE ? undefined : () => setDevicesOpen((on) => !on)}
         editing={editing}
@@ -2251,11 +2882,17 @@ ${text.trim()}`;
         }}
         onToggleTree={() => setTreeOpen((on) => !on)}
         onOpenTheme={() => setThemeOpen(true)}
+        onOpenDocs={() => setDocsOpen(true)}
+        onOpenPackages={() => setPackagesOpen(true)}
+        onOpenDeploy={() => setDeployOpen(true)}
+        onOpenAssets={() => setAssetsOpen(true)}
+        onOpenEnv={() => setEnvOpen(true)}
         onAddData={addDataList}
         history={editing && !paused ? { canUndo: history.undo.length > 0, canRedo: history.redo.length > 0 } : undefined}
         onUndo={() => travel("undo")}
         onRedo={() => travel("redo")}
       />
+      )}
 
       {notice && !error && (
         <p className="duet-notice" role="status">
@@ -2520,11 +3157,15 @@ function dropStyle(target: NonNullable<Drag["target"]>) {
  */
 function ResizeHandles({
   sizer,
+  unit,
+  onUnit,
   active,
   onStart,
   onType,
 }: {
   sizer: Sizer;
+  unit: ResizeUnit;
+  onUnit: (unit: ResizeUnit) => void;
   active: boolean;
   onStart: (event: React.PointerEvent, edges: { x: boolean; y: boolean }) => void;
   onType: (event: React.MouseEvent) => void;
@@ -2539,6 +3180,24 @@ function ResizeHandles({
       {sizer.width && sizer.height && (
         <span className="duet-resize is-xy" title={"Drag to set its width and height" + where} onPointerDown={(event) => onStart(event, { x: true, y: true })} />
       )}
+      {/* What dragging writes: pixels, or a share of the screen. */}
+      <span className="studio-resize-unit duet-resize-unit" role="group" aria-label="Resize in" onDoubleClick={(event) => event.stopPropagation()}>
+        {(["px", "screen"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={unit === option}
+            title={option === "px" ? "Resizing writes pixels: width: 240" : "Resizing writes a share of the screen: width: viewport.width * 0.6, the same share on every device"}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onUnit(option);
+            }}
+          >
+            {RESIZE_UNIT_LABEL[option]}
+          </button>
+        ))}
+      </span>
     </span>
   );
 }

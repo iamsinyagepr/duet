@@ -24,6 +24,13 @@ func ownData(root *cdsl.Expr) []pagedata.Import {
 	return out
 }
 
+// spreads is whether a component's Fragment spreads into a parent's
+// children list (cdsl.FragmentBuild): not one that fetches its own data,
+// kept together as the apps keep it (their data is a widget around it).
+func spreads(a *cdsl.Analysis) bool {
+	return cdsl.FragmentBuild(a) && len(ownData(a.Root)) == 0
+}
+
 // componentData is each component's own data as a page of it
 // ("component:<Name>"), for the site's import table (data.server.ts) and
 // the apps' /studio-data: never routed.
@@ -122,15 +129,26 @@ func (e *emitter) ownDataLines(own []pagedata.Import) []string {
 				"const "+v+"Query = useInfiniteQuery({ queryKey: ["+owner+", "+q(imp.Name)+", "+p+"], queryFn: ({ pageParam }): Promise<rt.ImportPage> => "+ask+", initialPageParam: "+first+" as string | number | null, getNextPageParam: rt.nextPage({ "+next+" }), staleTime: 60_000"+enabled+poll+" });",
 				"rt.usePager("+owner+", "+q(imp.Name)+", "+v+"Query);",
 				"const "+v+" = rt.pagedItems("+v+"Query.data);")
+			lines = append(lines, live(imp, v)...)
 			statuses = append(statuses, q(imp.Name)+": rt.pagedStatus("+v+"Query)")
 		} else {
 			lines = append(lines,
 				"const "+v+"Query = useQuery({ queryKey: ["+owner+", "+q(imp.Name)+", "+p+"], queryFn: () => "+ask+", staleTime: 60_000"+enabled+poll+" });",
 				"const "+v+" = "+v+"Query.data ?? null;")
+			lines = append(lines, live(imp, v)...)
 			statuses = append(statuses, q(imp.Name)+": rt.queryStatus("+v+"Query)")
 		}
 		fields = append(fields, q(imp.Name)+": "+v)
 	}
 	lines = append(lines, "const b = { ...s.bindings, "+strings.Join(fields, ", ")+", imports: { ...(s.bindings.imports as Record<string, unknown>), "+strings.Join(statuses, ", ")+" } };")
 	return lines
+}
+
+// live is the line following an import's event stream (live: true), asking
+// for it again as it changes; none for one that isn't live.
+func live(imp pagedata.Import, v string) []string {
+	if !imp.Live {
+		return nil
+	}
+	return []string{"rt.useLive(" + q(imp.Resource) + ", " + v + "Params, " + v + "Query);"}
 }

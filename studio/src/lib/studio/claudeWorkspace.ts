@@ -6,7 +6,7 @@ import { COMPONENT_PREFIX, SHELL_ID, validAppFiles } from "./appFiles";
 import { analyzeComponents, analyzeSource } from "./languageService";
 import { componentReferences } from "./projectComponents";
 import { validStudioConfig, withProjectConfig, type StudioConfig } from "./projectConfig";
-import { constructors, functions, type ReferenceEntry } from "./registry";
+import { constructors, functions, tokenFamilies, type ReferenceEntry } from "./registry";
 import { entryText, groupsOf, dataTypes, lookupKinds, namesIndex, REFERENCE_KEY } from "./studioLookup";
 import { bindingFields } from "./dataBindings";
 import { CLIENT_RESOURCES, TENANT_RESOURCES, declaredResourceType, type TenantResource } from "./pageData";
@@ -510,7 +510,13 @@ steps, then say what you changed in a sentence or two. No preamble, no plan unle
 - After every edit Studio's checker runs and reports problems back: fix every one before moving on (a page with an
   error doesn't render).
 - Use design tokens (\`Color.primary\`, \`Space.md\`, \`Radius.lg\`), never raw colours or pixel sizes. Colours live in
-  \`config.json\`. Keep each source under 64 KB.${app
+  \`config.json\`. Keep each source under 64 KB.
+- Never ship Duet's default colours. When you start an app, or the first time you build in a project whose
+  \`config.json\` has no \`colors\` of its own, give it a palette that fits what it is (its brand, its logo, its mood)
+  before anything else: every Color token (${(tokenFamilies.Color ?? []).join(", ")}) in \`colors\`, and each again in
+  \`darkColors\` for dark mode (darker backgrounds and surfaces, lighter text, the brand colours adjusted to read on
+  them), with \`"themeMode": "system"\`. Keep text readable on its background in both (4.5:1), and \`primaryInk\`
+  readable on \`primary\`.${app
     ? `
 - A new page is a file in \`pages/\` plus an entry in \`pages.json\` (\`id\` lowercase-with-dashes matching the file name, a \`name\`, a unique \`path\` starting with \`/\`). Exactly one page has \`"entry": true\`.
 - ${project.shellSource?.trim() ? "`shell.duet` wraps" : "There's no `shell.duet` yet: one would wrap"} every page (navigation, header, footer).`

@@ -1,5 +1,6 @@
 import { DocsShell, Layout } from "./components/Layout";
-import { DOC_PAGES } from "./routes/Docs";
+import { DocsArticle } from "./routes/Docs";
+import { guideFor } from "./docs";
 import { Home } from "./routes/Home";
 import { Reference } from "./routes/Reference";
 import { Studio } from "./routes/Studio";
@@ -21,11 +22,10 @@ export function App({ path }: { path: string }) {
         <Reference />
       </DocsShell>
     );
-  else if (DOC_PAGES[page.path]) {
-    const Doc = DOC_PAGES[page.path];
+  else if (guideFor(page.path)) {
     body = (
       <DocsShell page={page}>
-        <Doc />
+        <DocsArticle page={guideFor(page.path)!} />
       </DocsShell>
     );
   } else

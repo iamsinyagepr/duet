@@ -28,6 +28,7 @@ export default defineConfig({
     "import.meta.env.VITE_EDITION": JSON.stringify("studio"),
   },
   // src-tauri: the desktop app's Rust build writes thousands of files there.
-  server: { port: 5175, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
+  // fs: the guides are ../docs/*.md (src/lib/studio/docsGuides.ts).
+  server: { port: 5175, strictPort: true, fs: { allow: [".."] }, watch: { ignored: ["**/src-tauri/**"] } },
   build: { outDir: "dist" },
 });

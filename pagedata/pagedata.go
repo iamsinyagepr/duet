@@ -10,6 +10,7 @@
 package pagedata
 
 import (
+	"encoding/json"
 	"net/url"
 	"regexp"
 	"strings"
@@ -22,10 +23,15 @@ type Import struct {
 	// Name is how the page's Duet reads it: an import named like a built-in
 	// binding (product, store) replaces it on this page.
 	Name string `json:"name"`
-	// Source is "tenant" (Resource), "external" (URL) or "client" (Resource:
-	// one of cdsl.ClientResources, the customer's own, never fetched).
-	Source   string `json:"source"`
-	Resource string `json:"resource,omitempty"`
+	// Source is "tenant" (Resource), "external" (URL), "client" (Resource:
+	// one of cdsl.ClientResources, the customer's own, never fetched) or
+	// "file" (File: a JSON file of the project's, data/menu.json).
+	Source string `json:"source"`
+	// File is a data file's path in the project, and Value its JSON, as the
+	// project was read (project.Load): built into the site and the app.
+	File     string          `json:"file,omitempty"`
+	Value    json.RawMessage `json:"-"`
+	Resource string          `json:"resource,omitempty"`
 	// URL is an external API's address, https, with {param} placeholders.
 	URL string `json:"url,omitempty"`
 	// Select is a dotted path into the answer ("data", "results.0"): the part
@@ -48,6 +54,9 @@ type Import struct {
 	// Poll is the seconds between asking for it again while the page is
 	// open (client data only; 0 is never).
 	Poll int `json:"poll,omitempty"`
+	// Live follows its event stream (LiveStreams) while the page is open,
+	// asking for it again each time it changes (client tenant data only).
+	Live bool `json:"live,omitempty"`
 	// Pages is how the API sends a list a page at a time (client external
 	// data only): LoadMore asks for the next.
 	Pages *Pages `json:"pages,omitempty"`
@@ -148,6 +157,15 @@ var Resources = map[string]Resource{
 	"addresses":       {Label: "The signed-in customer's addresses", Path: "/addresses", Params: []ResourceParam{}, Auth: true},
 }
 
+// LiveStreams are the tenant resources with an event stream (live: true):
+// the API's path to it, its {params} the resource's own. The website's
+// runtime (runtime.tsx's LIVE_STREAMS) and Studio (pageData.ts) say the same.
+// An order's stream is its customer's; a menu's is its store's staff's.
+var LiveStreams = map[string]string{
+	"order": "/orders/{id}/events",
+	"menu":  "/stores/{store}/menu/events",
+}
+
 // Limits on a page's data.
 const (
 	MaxImports       = 8
@@ -241,8 +259,12 @@ func Validate(imports []Import, seo *SEO, routeParams []string) string {
 			if imp.SecretHeader != "" && (!headerName.MatchString(imp.SecretHeader) || imp.Secret == "") {
 				return imp.Name + " has an invalid secret header"
 			}
+		case "file":
+			if !DataFilePath.MatchString(imp.File) {
+				return imp.Name + " reads a data file: a .json path in the project's data/ folder"
+			}
 		default:
-			return imp.Name + " must come from the tenant, the client or an external API"
+			return imp.Name + " must come from the tenant, the client, an external API or a data file"
 		}
 		if imp.Select != "" && !selectPath.MatchString(imp.Select) {
 			return imp.Name + " has an invalid selection: " + imp.Select
@@ -384,3 +406,10 @@ func ImportsResource(pages [][]Import, resource string) bool {
 
 // SchemaType is a schema.org type's name (pageData.ts's SCHEMA_TYPE).
 var SchemaType = regexp.MustCompile(`^[A-Z][A-Za-z]{1,60}$`)
+
+// DataFilePath is a data file's path: a .json file in the project's data/
+// folder (data/menu.json, data/menus/lunch.json).
+var DataFilePath = regexp.MustCompile(`^data/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.json$`)
+
+// MaxDataFileBytes is the most a data file may hold: it's built into the site.
+const MaxDataFileBytes = 1 << 20

@@ -5,7 +5,7 @@
 // website's environment (SECRET_<NAME>), never from the page or the browser.
 
 export interface FetchSpec {
-  source: "tenant" | "external";
+  source: "tenant" | "external" | "file";
   /** Tenant: the API path, its {params} filled in; the others go in the query. */
   path?: string;
   query?: string[];
@@ -21,6 +21,8 @@ export interface FetchSpec {
   pages?: { next?: string };
   /** Sent with the visitor's token (the project's own sign-in): nothing without one. */
   auth?: boolean;
+  /** A data file of the project's (File(path: …)): its JSON, built in. */
+  value?: unknown;
 }
 
 /** A record's fields read: true for one read whole, else the fields read of it. */
@@ -61,6 +63,8 @@ function pick(value: unknown, path: string | undefined): unknown {
 }
 
 export async function fetchSpec(spec: FetchSpec, params: Record<string, string>, tenantApi: string, token: string | null = null): Promise<any> {
+  // A data file's JSON is built in: only the part the page reads.
+  if (spec.source === "file") return pick(spec.value ?? null, spec.select);
   // any: JSON from the network, read by the page as it comes.
   const used = new Set<string>();
   let address: URL;
